@@ -45,14 +45,16 @@ const icono = t => t.icono || TIPOS[t.tipo] || '';
 const enAviso = t => !!t.fecha && t.avisoDias != null && diasHasta(t.fecha) <= t.avisoDias;
 const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
 const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || ORDEN_PRIO[a.prioridad] - ORDEN_PRIO[b.prioridad];
+// En el widget, por fecha: vencidas, hoy, esta semana, lo que viene (todas las tareas con fecha, no solo las que tienen
+// aviso, para que no quede vacío) y al final las sin fecha. Los cumpleaños solo cuando ya están dentro de su aviso.
 function gruposTareas(datos) {
   const h = hoy(), fs = finSemana();
-  const l = (datos.tareas || []).filter(t => t.estado !== 'hecha' && (!t.fecha || t.fecha <= fs || enAviso(t))).sort(porTarea);
+  const l = (datos.tareas || []).filter(t => t.estado !== 'hecha' && (t.tipo !== 'cumple' || enAviso(t))).sort(porTarea);
   return [
     ['Vencidas', COL.red, l.filter(t => t.fecha && t.fecha < h)],
     ['Hoy', COL.accent, l.filter(t => t.fecha === h)],
     ['Esta semana', COL.muted, l.filter(t => t.fecha && t.fecha > h && t.fecha <= fs)],
-    ['Se acerca', COL.muted, l.filter(t => t.fecha && t.fecha > fs)],
+    ['Próximas', COL.muted, l.filter(t => t.fecha && t.fecha > fs)],
     ['Sin fecha', COL.muted, l.filter(t => !t.fecha)],
   ].filter(g => g[2].length);
 }
@@ -138,32 +140,46 @@ function cabecera(w, titulo, derecha) {
 
 function widgetTareas(datos, fam) {
   const w = new ListWidget(); w.backgroundColor = COL.bg; w.url = URL_NORA;
-  w.setPadding(14, 14, 12, 14);
+  const grande = fam === 'large' || fam === 'extraLarge', peq = fam === 'small';
+  w.setPadding(peq ? 12 : 13, 14, peq ? 10 : 11, 14);
   const grupos = gruposTareas(datos), total = grupos.reduce((s, g) => s + g[2].length, 0);
   const venc = grupos.find(g => g[0] === 'Vencidas')?.[2].length || 0, deHoy = grupos.find(g => g[0] === 'Hoy')?.[2].length || 0;
-  cabecera(w, 'Tareas', fam === 'small' ? '' : [deHoy && `${deHoy} hoy`, venc && `${venc} vencida${venc > 1 ? 's' : ''}`].filter(Boolean).join(' · '));
-  w.addSpacer(6);
-  if (!total) { w.addSpacer(); texto(w, 'Nada para esta semana 🎉', { size: 13, color: COL.muted, lineas: 2 }); w.addSpacer(); return w; }
-  const max = { small: 4, medium: 4, large: 13, extraLarge: 13 }[fam] || 4;
+  // Cabecera: «Tareas» y, a la derecha, cuántas vencidas (en rojo) y para hoy
+  const c = w.addStack(); c.centerAlignContent(); c.spacing = 5;
+  texto(c, 'Tareas', { size: peq ? 14 : 15, peso: 'bold' });
+  c.addSpacer();
+  if (venc) etiqueta(c, peq ? String(venc) : `${venc} vencida${venc > 1 ? 's' : ''}`, COL.red);
+  if (deHoy) etiqueta(c, peq ? String(deHoy) : `${deHoy} hoy`, COL.accent);
+  w.addSpacer(peq ? 5 : 6);
+  if (!total) { w.addSpacer(); texto(w, 'Nada pendiente 🎉', { size: 13, color: COL.muted, lineas: 2 }); w.addSpacer(); return w; }
+  const max = { small: 5, medium: 5, large: 13, extraLarge: 13 }[fam] || 5, size = peq ? 11.5 : grande ? 13 : 12;
   let puestas = 0;
   for (const [nombre, color, l] of grupos) {
     if (puestas >= max) break;
-    if (fam === 'large' || fam === 'extraLarge') { texto(w, nombre.toUpperCase(), { size: 10, peso: 'semibold', color }); w.addSpacer(2); }
+    if (grande) { texto(w, nombre.toUpperCase(), { size: 10, peso: 'semibold', color }); w.addSpacer(2); }
     for (const t of l) {
       if (puestas >= max) break;
-      const fila = w.addStack(); fila.centerAlignContent(); fila.spacing = 6;
-      punto(fila, PRIO[t.prioridad] || COL.warn, 6);
-      texto(fila, `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, { size: fam === 'small' ? 12 : 13 });
+      const fila = w.addStack(); fila.centerAlignContent(); fila.spacing = peq ? 5 : 6;
+      // Marca de color a la izquierda: rojo vencida, índigo hoy; si no, la prioridad
+      const barra = fila.addStack(); barra.size = new Size(3, size + 3); barra.cornerRadius = 1.5;
+      barra.backgroundColor = t.fecha && t.fecha < hoy() ? COL.red : t.fecha === hoy() ? COL.accent : PRIO[t.prioridad] || COL.warn;
+      texto(fila, `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, { size });
       fila.addSpacer();
-      if (t.fecha && fam !== 'small') texto(fila, cuando(t.fecha), { size: 11, color: t.fecha < hoy() ? COL.red : COL.muted });
-      w.addSpacer(fam === 'small' ? 3 : 4);
+      if (t.fecha) texto(fila, cuando(t.fecha), { size: size - 1.5, peso: t.fecha <= hoy() ? 'semibold' : 'regular', color: t.fecha < hoy() ? COL.red : t.fecha === hoy() ? COL.accent : COL.muted });
+      w.addSpacer(grande ? 4 : 3);
       puestas++;
     }
-    if (fam === 'large' || fam === 'extraLarge') w.addSpacer(4);
+    if (grande) w.addSpacer(4);
   }
-  if (total > puestas) texto(w, `y ${total - puestas} más`, { size: 11, color: COL.muted });
+  if (total > puestas) texto(w, `y ${total - puestas} más`, { size: 10.5, color: COL.muted });
   w.addSpacer();
   return w;
+}
+// Pastilla de color con texto (cabecera del widget de tareas)
+function etiqueta(st, s, color) {
+  const e = st.addStack(); e.backgroundColor = color; e.cornerRadius = 8; e.setPadding(2, 7, 2, 7);
+  texto(e, s, { size: 11, peso: 'semibold', color: COL.blanco });
+  return e;
 }
 
 // La rejilla del mes se dibuja como imagen (DrawContext): así los números se ven siempre, en cualquier tamaño.

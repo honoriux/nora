@@ -397,7 +397,7 @@ async function gastoRapido() {
   const nota = a.textFieldValue(1).trim();
 
   // 2) Categoría (las de gasto, en el orden de Savey, sin las ocultas)
-  const cats = actual.d.categories.filter(c => c.type === 'expense' && !c.hidden);
+  const cats = actual.d.categories.map((c, i) => [c, i]).filter(([c]) => c.type === 'expense' && !c.hidden).sort((a, b) => (a[0].orden ?? 1000 + a[1]) - (b[0].orden ?? 1000 + b[1])).map(([c]) => c); // el orden de Nora
   const s = new Alert(); s.title = euros(cents); s.message = '¿En qué?';
   cats.forEach(c => s.addAction(`${c.icon || '❔'} ${c.name}`)); s.addCancelAction('Cancelar');
   const ic = await s.presentSheet();
@@ -438,7 +438,7 @@ const nombreCat = c => `${c.icon || '❔'} ${c.name}`;
 const MAX_FRECUENTES = 8;
 function guardarCategorias(d) {
   try {
-    const todas = d.categories.filter(c => c.type === 'expense' && !c.hidden);
+    const todas = d.categories.map((c, i) => [c, i]).filter(([c]) => c.type === 'expense' && !c.hidden).sort((a, b) => (a[0].orden ?? 1000 + a[1]) - (b[0].orden ?? 1000 + b[1])).map(([c]) => c); // el orden de Nora
     const desde = new Date(Date.now() - 183 * 864e5).toISOString(), usos = {};
     for (const x of d.transactions) if (x.type === 'expense' && x.date >= desde && x.cat) usos[x.cat] = (usos[x.cat] || 0) + 1;
     const frec = todas.filter(c => usos[c.id]).sort((a, b) => usos[b.id] - usos[a.id]).slice(0, MAX_FRECUENTES);

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-28.7';
+const APP_VERSION = 'panel-2026-11-28.8';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1299,9 +1299,11 @@ $('#view').addEventListener('touchend', e => {
    como en las apps del móvil. Si el dedo se mueve antes, es un desplazamiento normal. Al soltar se guarda el nuevo
    orden («orden» = posición) de todo el grupo. */
 let reordenando = null;
-$('#view').addEventListener('pointerdown', ev => {
-  const row = ev.target.closest('[data-oid]');
-  if (!row || ev.button > 0 || !['listas', 'tareas'].includes(ui.tab)) return;
+// (también en hojas: filas con data-ocol, como las categorías de Savey)
+document.addEventListener('pointerdown', ev => {
+  const row = ev.target.closest?.('[data-oid]');
+  if (!row || ev.button > 0) return;
+  if (!row.dataset.ocol && !($('#view').contains(row) && ['listas', 'tareas'].includes(ui.tab))) return;
   const x0 = ev.clientX, y0 = ev.clientY;
   const cancelar = () => { clearTimeout(timer); window.removeEventListener('pointermove', previo); window.removeEventListener('pointerup', cancelar); window.removeEventListener('pointercancel', cancelar); };
   const previo = e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancelar(); };
@@ -1322,9 +1324,14 @@ function empezarArrastre(row, y0) {
   };
   const soltar = () => {
     window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar); window.removeEventListener('pointercancel', soltar);
-    const ids = filas().map(n => n.dataset.oid), coleccion = ui.tab === 'tareas' ? db.tareas : ui.lista ? db.elementos : db.listas;
-    ids.forEach((id, i) => { const x = coleccion.find(c => c.id === id); if (x) x.orden = i; });
-    save(); render();
+    const ids = filas().map(n => n.dataset.oid);
+    row.classList.remove('arrastrando'); row.style.transform = '';
+    if (row.dataset.ocol === 'cats') Savey.reordenarCats(ids);
+    else {
+      const coleccion = ui.tab === 'tareas' ? db.tareas : ui.lista ? db.elementos : db.listas;
+      ids.forEach((id, i) => { const x = coleccion.find(c => c.id === id); if (x) x.orden = i; });
+      save(); render();
+    }
     setTimeout(() => { reordenando = null; }, 0); // el clic que llega al soltar no abre nada
   };
   window.addEventListener('pointermove', mover); window.addEventListener('pointerup', soltar); window.addEventListener('pointercancel', soltar);

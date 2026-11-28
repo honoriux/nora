@@ -136,6 +136,10 @@ const dayLabel = d => `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()
 const longDate = d => `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''}`;
 const inMonth = (iso, y, m) => { const d = new Date(iso); return d.getFullYear() === y && d.getMonth() === m; };
 const cat = id => db.categories.find(c => c.id === id);
+// Categorías de un tipo en su orden: «orden» (puesto al arrastrar en Categorías, se sincroniza como un cambio más)
+// y, si no lo tienen, su posición; las nuevas, al final
+const catsDe = tp => db.categories.map((c, i) => [c, i]).filter(([c]) => c.type === tp).sort((a, b) => (a[0].orden ?? 1000 + a[1]) - (b[0].orden ?? 1000 + b[1])).map(([c]) => c);
+function reordenarCats(ids) { ids.forEach((id, i) => { const c = cat(id); if (c) c.orden = i; }); save(); render(); }
 const acc = id => db.accounts.find(a => a.id === id);
 const soft = (hex, a = .2) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
 /* Cuentas que son tu dinero (personal, por defecto) y las que no (préstamos…). Una transferencia entre dos cuentas tuyas
@@ -408,7 +412,7 @@ function pickCategory(type, current, onPick) {
     cls: 'full',
     render: () => `${head('Seleccionar categoría', '', `<button class="iconbtn" data-act="manage">${I.gear}</button>`)}
       <div class="seg lg"><button class="${tp === 'income' ? 'on income' : ''}" data-act="tp" data-t="income">Ingresos</button><button class="${tp === 'expense' ? 'on expense' : ''}" data-act="tp" data-t="expense">Gasto</button></div>
-      <div class="catgrid">${db.categories.filter(c => c.type === tp && !c.hidden).map(c => `<button data-act="pick" data-id="${c.id}">${ico(c, 'lg')}<span>${esc(c.name)}</span></button>`).join('')}</div>`,
+      <div class="catgrid">${catsDe(tp).filter(c => !c.hidden).map(c => `<button data-act="pick" data-id="${c.id}">${ico(c, 'lg')}<span>${esc(c.name)}</span></button>`).join('')}</div>`,
     actions: {
       tp: (t, s) => { tp = t.dataset.t; s.refresh(); },
       pick: (t, s) => { s.close(); onPick(t.dataset.id); },
@@ -659,26 +663,19 @@ function openCategories(type = 'expense', onChange) {
   openSheet({
     cls: 'full',
     render: () => {
-      const list = db.categories.filter(c => c.type === tp);
+      const list = catsDe(tp);
       return `${head('Categorías')}
       <div class="seg lg"><button class="${tp === 'income' ? 'on income' : ''}" data-act="tp" data-t="income">Ingresos</button><button class="${tp === 'expense' ? 'on expense' : ''}" data-act="tp" data-t="expense">Gasto</button></div>
-      ${list.map(c => `<div style="display:flex;align-items:center"><button class="row" style="flex:1" data-act="edit" data-id="${c.id}">${ico(c)}<div class="main"><div class="name">${esc(c.name)}${c.hidden ? ' <span class="small">(oculta)</span>' : ''}</div></div></button>
-        <button class="iconbtn" style="width:34px" data-act="up" data-id="${c.id}">▲</button><button class="iconbtn" style="width:34px" data-act="dn" data-id="${c.id}">▼</button></div>`).join('')}
+      <div class="small" style="margin:8px 0 2px">Mantén pulsada una categoría y arrástrala para cambiar el orden (es el de la lista al apuntar y el del atajo de gastos).</div>
+      ${list.map(c => `<div class="row" data-oid="${c.id}" data-ogrp="${tp}" data-ocol="cats"><button class="rowmain" data-act="edit" data-id="${c.id}">${ico(c)}<div class="main"><div class="name">${esc(c.name)}${c.hidden ? ' <span class="small">(oculta)</span>' : ''}</div></div><span class="chev">≡</span></button></div>`).join('')}
       <div class="form-foot"><button class="btn ${tp === 'income' ? 'green' : 'pink'}" data-act="add">+ Nueva categoría</button></div>`;
     },
     actions: {
       tp: (t, s) => { tp = t.dataset.t; s.refresh(); },
       edit: (t, s) => openCategoryEdit(cat(t.dataset.id), tp, () => { s.refresh(); onChange?.(); }),
       add: (t, s) => openCategoryEdit(null, tp, () => { s.refresh(); onChange?.(); }),
-      up: (t, s) => moveCat(t.dataset.id, -1, s), dn: (t, s) => moveCat(t.dataset.id, 1, s),
     },
   });
-}
-function moveCat(id, d, s) {
-  const c = cat(id); const same = db.categories.filter(x => x.type === c.type);
-  const i = same.indexOf(c), j = i + d; if (j < 0 || j >= same.length) return;
-  const a = db.categories.indexOf(same[i]), b = db.categories.indexOf(same[j]);
-  [db.categories[a], db.categories[b]] = [db.categories[b], db.categories[a]]; save(); render();
 }
 function openCategoryEdit(c, type, onDone) {
   const isNew = !c;
@@ -1140,6 +1137,7 @@ return {
   resumenMes: () => { const d = new Date(), s = monthStats(d.getFullYear(), d.getMonth(), 'all'); return { ...s, mes: MONTHS_L[d.getMonth()], gastado: money(s.exp), balance: money(s.bal, { sign: true }) }; },
   // Al abrir la app o tras un rato sin usarla: Línea temporal del mes actual
   reiniciar: () => { const d = new Date(); ui.tab = 'timeline'; ui.y = d.getFullYear(); ui.m = d.getMonth(); saveUi(); },
+  reordenarCats,
   irAlMes: () => { const d = new Date(); ui.y = d.getFullYear(); ui.m = d.getMonth(); ui.tab = 'home'; },
   swipe: dx => { if (ui.tab !== 'accounts') (dx < 0 ? mainActions.nextMonth : mainActions.prevMonth)(); },
   alVolver: () => { if (processRecurring()) render(); syncNow(); },

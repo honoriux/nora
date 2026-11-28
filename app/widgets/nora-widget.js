@@ -45,8 +45,10 @@ const icono = t => t.icono || TIPOS[t.tipo] || '';
 const enAviso = t => !!t.fecha && t.avisoDias != null && diasHasta(t.fecha) <= t.avisoDias;
 const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
 const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || ORDEN_PRIO[a.prioridad] - ORDEN_PRIO[b.prioridad];
-// En el widget, por fecha: vencidas, hoy, esta semana, lo que viene (todas las tareas con fecha, no solo las que tienen
-// aviso, para que no quede vacío) y al final las sin fecha. Los cumpleaños solo cuando ya están dentro de su aviso.
+// En el widget, por fecha: vencidas, hoy, esta semana, lo que viene en los próximos DIAS_PROXIMAS días (o ya dentro de su
+// aviso; lo que queda muy lejos, como una renovación dentro de dos años, no sale) y al final las sin fecha.
+// Los cumpleaños solo cuando ya están dentro de su aviso.
+const DIAS_PROXIMAS = 30;
 function gruposTareas(datos) {
   const h = hoy(), fs = finSemana();
   const l = (datos.tareas || []).filter(t => t.estado !== 'hecha' && (t.tipo !== 'cumple' || enAviso(t))).sort(porTarea);
@@ -54,7 +56,7 @@ function gruposTareas(datos) {
     ['Vencidas', COL.red, l.filter(t => t.fecha && t.fecha < h)],
     ['Hoy', COL.accent, l.filter(t => t.fecha === h)],
     ['Esta semana', COL.muted, l.filter(t => t.fecha && t.fecha > h && t.fecha <= fs)],
-    ['Próximas', COL.muted, l.filter(t => t.fecha && t.fecha > fs)],
+    ['Próximas', COL.muted, l.filter(t => t.fecha && t.fecha > fs && (diasHasta(t.fecha) <= DIAS_PROXIMAS || enAviso(t)))],
     ['Sin fecha', COL.muted, l.filter(t => !t.fecha)],
   ].filter(g => g[2].length);
 }

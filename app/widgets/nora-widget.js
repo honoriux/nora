@@ -224,7 +224,19 @@ function proximos(datos, y, m) {
       c: a.tipo === 'festivo' ? COL.nac : { ok: COL.ok, pend: COL.pend, plan: COL.plan }[CLASE[e]] || COL.ok, k: a.tipo === 'festivo' ? 'nac' : CLASE[e] || 'ok' });
   }
   for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= desde && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.accent, k: 'tarea' });
+  // Las vencidas, aunque sean de otro mes: primero y en rojo
+  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha < h) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.red, k: 'vencida', venc: true });
   return out.sort((a, b) => a.f.localeCompare(b.f));
+}
+// Una línea de la lista: punto, día (aparte y en gris; en rojo si está vencida) y el nombre
+function filaProximo(st, x, size, conMes) {
+  const r = st.addStack(); r.centerAlignContent(); r.spacing = 6;
+  punto(r, x.c, size < 12 ? 6 : 7);
+  const f = r.addStack(); f.size = new Size(conMes || x.f.slice(0, 7) !== hoy().slice(0, 7) ? size * 3 : size * 1.5, 0);
+  texto(f, conMes || x.f.slice(0, 7) !== hoy().slice(0, 7) ? `${x.f.slice(8)}/${x.f.slice(5, 7)}` : x.f.slice(8), { size, peso: 'semibold', color: x.venc ? COL.red : COL.muted });
+  texto(r, x.t, { size });
+  r.addSpacer();
+  return r;
 }
 // Al tocarlo se abre Scriptable con el calendario a pantalla completa, donde se puede cambiar de mes
 const URL_MES = 'scriptable:///run/Nora?vista=mes';
@@ -248,7 +260,7 @@ function widgetMes(datos, fam) {
     der.addSpacer(6);
     const l = proximos(datos, y, m);
     if (!l.length) texto(der, 'Nada más este mes', { size: 12, color: COL.muted });
-    for (const x of l.slice(0, 5)) { const r = der.addStack(); r.centerAlignContent(); r.spacing = 5; punto(r, x.c, 6); texto(r, `${x.f.slice(8)} ${x.t}`, { size: 11 }); der.addSpacer(3); }
+    for (const x of l.slice(0, 5)) { filaProximo(der, x, 11, false); der.addSpacer(3); }
     if (l.length > 5) texto(der, `y ${l.length - 5} más`, { size: 10, color: COL.muted });
     der.addSpacer();
     return w;
@@ -259,7 +271,7 @@ function widgetMes(datos, fam) {
   rejillaMes(w, datos, y, m, W - 28, 250);
   w.addSpacer(8);
   const l = proximos(datos, y, m);
-  for (const x of l.slice(0, 3)) { const r = w.addStack(); r.centerAlignContent(); r.spacing = 6; punto(r, x.c, 7); texto(r, `${x.f.slice(8)}/${x.f.slice(5, 7)}  ${x.t}`, { size: 12 }); w.addSpacer(3); }
+  for (const x of l.slice(0, 3)) { filaProximo(w, x, 12, true); w.addSpacer(3); }
   if (!l.length) texto(w, 'Nada más este mes', { size: 12, color: COL.muted });
   w.addSpacer();
   return w;
@@ -296,7 +308,7 @@ h1{font:600 22px Georgia,serif;margin:0}h1 b{color:var(--accent);font-weight:600
 <div class="nav"><button id="a">‹</button><h1 id="t"></h1><button id="s">›</button></div>
 <div class="cal" id="c"></div><div class="l" id="l"></div>
 <script>
-const D=${json};let y=D.y,m=D.m;const C={nac:'#e2555e',ok:'#3fae8c',pend:'#f0c541',plan:'#5b8def',tarea:'var(--accent)'};
+const D=${json};let y=D.y,m=D.m;const C={nac:'#e2555e',ok:'#3fae8c',pend:'#f0c541',plan:'#5b8def',tarea:'var(--accent)',vencida:'#e0605f'};
 function pinta(){const k=y+'-'+m,M=D.meses[k];if(!M)return;document.getElementById('t').innerHTML=M.t;
 document.getElementById('c').innerHTML=['L','M','X','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('')+M.dias.map(([n,o,c,me,ta,f])=>'<div class="d '+c+(me?' medio':'')+(o?' o':'')+(f===D.hoy?' hoy':'')+(ta?' t':'')+'">'+n+'</div>').join('');
 document.getElementById('l').innerHTML=M.l.length?M.l.map(x=>'<div class="r"><span class="p" style="background:'+C[x.k]+'"></span><span class="f">'+x.f.slice(8)+'/'+x.f.slice(5,7)+'</span><span>'+x.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></div>').join(''):'<div class="vacio">Nada este mes</div>';}
@@ -314,7 +326,7 @@ function proximosTodo(datos, y, m) {
     if (hasta < ini || a.desde > fin) continue;
     out.push({ f: a.desde < ini ? ini : a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Ausencia'), k: a.tipo === 'festivo' ? 'nac' : CLASE[estadoReal(a)] || 'ok' });
   }
-  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= ini && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, k: 'tarea' });
+  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= ini && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, k: t.fecha < hoy() ? 'vencida' : 'tarea' });
   return out.sort((a, b) => a.f.localeCompare(b.f));
 }
 
@@ -370,18 +382,7 @@ async function gastoRapido() {
   let cfg = leerSavey();
   if (!cfg) cfg = await configurarSavey(null);
   if (!cfg?.token) return;
-  const api = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/datos.json`;
-  const cab = accept => ({ Authorization: `Bearer ${cfg.token}`, Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' });
-  // sha (para no pisar cambios) y contenido tal cual (UTF-8, con emojis)
-  async function leer() {
-    const m = new Request(api); m.headers = cab('application/vnd.github+json');
-    const meta = await m.loadJSON();
-    if (m.response.statusCode !== 200) throw new Error(m.response.statusCode === 404 ? 'No se encuentra savey-data (revisa usuario, repositorio y token).' : `GitHub ${m.response.statusCode}: revisa el token.`);
-    const r = new Request(api); r.headers = cab('application/vnd.github.raw+json');
-    const d = JSON.parse(await r.loadString());
-    if (!Array.isArray(d.transactions) || !Array.isArray(d.categories)) throw new Error('Ese datos.json no es de Savey.');
-    return { sha: meta.sha, d };
-  }
+  const { leer, guardar } = saveyApi(cfg);
   let actual;
   try { actual = await leer(); } catch (e) { return aviso('No se ha podido leer Savey', e.message); }
 
@@ -415,22 +416,76 @@ async function gastoRapido() {
     if (i === -1) return;
     acc = orden[i];
   }
-  try { Keychain.set('nora.savey.cuenta', acc.id); } catch (e) { }
 
-  // 4) Guardar en savey-data (si otro dispositivo guardó a la vez, se vuelve a leer y se repite)
-  const tx = { id: uidGasto(), type: 'expense', amount: cents, cat: cat.id, acc: acc.id, to: null, note: nota, date: new Date().toISOString(), u: Date.now() };
-  for (let intento = 0; intento < 4; intento++) {
-    if (intento) { try { actual = await leer(); } catch (e) { return aviso('No se ha podido guardar', e.message); } }
-    const d = { ...actual.d, transactions: [...actual.d.transactions, tx] };
-    const p = new Request(api); p.method = 'PUT';
-    p.headers = { ...cab('application/vnd.github+json'), 'Content-Type': 'application/json' };
-    p.body = JSON.stringify({ message: 'Gasto rápido desde el iPhone (Scriptable)', content: Data.fromString(JSON.stringify(d)).toBase64String(), sha: actual.sha });
-    await p.loadString();
-    const st = p.response.statusCode;
-    if (st === 200 || st === 201) return aviso('Apuntado ✓', `${euros(cents)} · ${cat.icon || ''} ${cat.name}${nota ? ` · ${nota}` : ''}\n${acc.icon || ''} ${acc.name}`);
-    if (st !== 409 && st !== 422) return aviso('No se ha podido guardar', `GitHub ${st}. Revisa que el token tenga permiso de escritura en savey-data.`);
+  // 4) Guardar en savey-data
+  guardarCategorias(actual.d);
+  const res = await guardar(actual, { id: uidGasto(), type: 'expense', amount: cents, cat: cat.id, acc: acc.id, to: null, note: nota, date: new Date().toISOString(), u: Date.now() });
+  if (res === true) return aviso('Apuntado ✓', `${euros(cents)} · ${cat.icon || ''} ${cat.name}${nota ? ` · ${nota}` : ''}\n${acc.icon || ''} ${acc.name}`);
+  return aviso('No se ha podido guardar', res);
+}
+
+// ---------- Gasto rápido con las ventanas de Atajos (sin abrir Scriptable) ----------
+// En Atajos, acción «Ejecutar script» de Scriptable (script Nora, sin «Ejecutar en la app»):
+//  - parámetro «categorias» → devuelve la lista de categorías de gasto («🛒 Supermercado»…) para «Elegir de la lista».
+//    Sale al momento de la última copia guardada (se refresca en cada gasto); la primera vez, de GitHub.
+//  - parámetro = diccionario { importe, categoria, nota } → apunta el gasto (cuenta: la última usada o la tuya única)
+//    y devuelve el texto «Apuntado ✓ …» para mostrarlo en una notificación.
+const cacheCats = fm.joinPath(fm.documentsDirectory(), 'nora-categorias.json');
+const nombreCat = c => `${c.icon || '❔'} ${c.name}`;
+function guardarCategorias(d) { try { fm.writeString(cacheCats, JSON.stringify(d.categories.filter(c => c.type === 'expense' && !c.hidden).map(c => ({ id: c.id, n: nombreCat(c) })))); } catch (e) { } }
+async function gastoAtajo(param) {
+  const cfg = leerSavey();
+  if (!cfg?.token) return 'Falta configurar el gasto rápido: abre Scriptable, ejecuta Nora → Configurar el gasto rápido.';
+  const api = saveyApi(cfg);
+  if (param === 'categorias') {
+    if (fm.fileExists(cacheCats)) return JSON.parse(fm.readString(cacheCats)).map(c => c.n);
+    try { const { d } = await api.leer(); guardarCategorias(d); return JSON.parse(fm.readString(cacheCats)).map(c => c.n); } catch (e) { return [`Error: ${e.message}`]; }
   }
-  return aviso('No se ha podido guardar', 'Otro dispositivo estaba guardando a la vez. Inténtalo otra vez.');
+  const p = typeof param === 'string' ? (() => { try { return JSON.parse(param); } catch (e) { return {}; } })() : param || {};
+  const cents = Math.round(parseFloat(String(p.importe ?? '').replace(/\s/g, '').replace(',', '.')) * 100);
+  if (!(cents > 0)) return 'No apuntado: falta el importe.';
+  let actual;
+  try { actual = await api.leer(); } catch (e) { return `No apuntado: ${e.message}`; }
+  guardarCategorias(actual.d);
+  const nombre = String(p.categoria || '').trim();
+  const cat = actual.d.categories.find(c => c.type === 'expense' && (nombreCat(c) === nombre || c.name === nombre)) ;
+  if (!cat) return `No apuntado: no encuentro la categoría «${nombre}».`;
+  const mias = actual.d.accounts.filter(x => x.personal !== false);
+  let ultima = null; try { ultima = Keychain.contains('nora.savey.cuenta') ? Keychain.get('nora.savey.cuenta') : null; } catch (e) { }
+  const acc = mias.find(x => x.id === ultima) || mias[0];
+  if (!acc) return 'No apuntado: no hay ninguna cuenta.';
+  const nota = String(p.nota || '').trim();
+  const r = await api.guardar(actual, { id: uidGasto(), type: 'expense', amount: cents, cat: cat.id, acc: acc.id, to: null, note: nota, date: new Date().toISOString(), u: Date.now() });
+  return r === true ? `Apuntado ✓ ${euros(cents)} · ${nombreCat(cat)}${nota ? ' · ' + nota : ''} (${acc.name})` : `No apuntado: ${r}`;
+}
+// Lectura y escritura de datos.json de savey-data (con su sha; si otro dispositivo guardó a la vez, se repite)
+function saveyApi(cfg) {
+  const url = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/datos.json`;
+  const cab = accept => ({ Authorization: `Bearer ${cfg.token}`, Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' });
+  async function leer() {
+    const m = new Request(url); m.headers = cab('application/vnd.github+json');
+    const meta = await m.loadJSON();
+    if (m.response.statusCode !== 200) throw new Error(m.response.statusCode === 404 ? 'No se encuentra savey-data (revisa usuario, repositorio y token).' : `GitHub ${m.response.statusCode}: revisa el token.`);
+    const q = new Request(url); q.headers = cab('application/vnd.github.raw+json');
+    const d = JSON.parse(await q.loadString());
+    if (!Array.isArray(d.transactions) || !Array.isArray(d.categories)) throw new Error('Ese datos.json no es de Savey.');
+    return { sha: meta.sha, d };
+  }
+  async function guardar(actual, tx) {
+    for (let intento = 0; intento < 4; intento++) {
+      if (intento) { try { actual = await leer(); } catch (e) { return e.message; } }
+      const d = { ...actual.d, transactions: [...actual.d.transactions, tx] };
+      const p = new Request(url); p.method = 'PUT';
+      p.headers = { ...cab('application/vnd.github+json'), 'Content-Type': 'application/json' };
+      p.body = JSON.stringify({ message: 'Gasto rápido desde el iPhone (Scriptable)', content: Data.fromString(JSON.stringify(d)).toBase64String(), sha: actual.sha });
+      await p.loadString();
+      const st = p.response.statusCode;
+      if (st === 200 || st === 201) { try { Keychain.set('nora.savey.cuenta', tx.acc); } catch (e) { } return true; }
+      if (st !== 409 && st !== 422) return `GitHub ${st}. Revisa que el token tenga permiso de escritura en savey-data.`;
+    }
+    return 'otro dispositivo estaba guardando a la vez; inténtalo otra vez.';
+  }
+  return { leer, guardar };
 }
 
 async function verCalendario(cfg) {
@@ -439,8 +494,13 @@ async function verCalendario(cfg) {
   const wv = new WebView(); await wv.loadHTML(htmlCalendario(datos)); await wv.present(true);
 }
 async function run() {
-  // Gasto rápido: desde Atajos (scriptable:///run/Nora?accion=gasto) o con el parámetro «gasto»
-  if (args.queryParameters?.accion === 'gasto' || args.shortcutParameter === 'gasto') { await gastoRapido(); return Script.complete(); }
+  // Gasto rápido con las ventanas de Atajos: el atajo pide los datos y aquí solo se guardan (no se abre Scriptable)
+  const sp = args.shortcutParameter;
+  if (sp === 'categorias' || (sp && typeof sp === 'object') || (typeof sp === 'string' && sp.trim().startsWith('{'))) {
+    Script.setShortcutOutput(await gastoAtajo(sp)); return Script.complete();
+  }
+  // Gasto rápido con ventanas de Scriptable: scriptable:///run/Nora?accion=gasto, o el parámetro «gasto»
+  if (args.queryParameters?.accion === 'gasto' || sp === 'gasto') { await gastoRapido(); return Script.complete(); }
   let cfg = leerConfig();
   // Al tocar el widget del mes: calendario a pantalla completa, con flechas para cambiar de mes
   if (config.runsInApp && cfg && args.queryParameters?.vista === 'mes') { await verCalendario(cfg); return Script.complete(); }

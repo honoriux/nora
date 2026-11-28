@@ -114,7 +114,18 @@ Dos widgets para la pantalla de inicio, con los colores de Nora (claro y oscuro)
 Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes varias tuyas; la última usada sale primero). Va directo a `savey-data` y Nora lo recibe al sincronizar.
 1. Crea otro token: [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), nombre `nora-gastos`, solo `savey-data`, *Contents*: **Read and write**.
 2. En Scriptable, ejecuta **Nora** → **Configurar el gasto rápido** y ponlo (usuario, `savey-data` y el token; se guarda solo en el llavero).
-3. En **Atajos**: nuevo atajo «Gasto» con la acción **Abrir URL** → `scriptable:///run/Nora?accion=gasto`.
+3. En **Atajos**, crea el atajo «Gasto». Hay dos formas:
+   - **Rápida (recomendada)**: las ventanas son las de Atajos y Scriptable no llega a abrirse. Acciones, en orden:
+     1. **Ejecutar script** (de Scriptable) → *Script*: **Nora**, *Parámetro*: `categorias`, y **desactiva «Ejecutar en la app»**.
+     2. **Elegir de la lista** → *Lista*: «Resultado del script»; *Indicación*: «¿En qué?».
+     3. **Solicitar entrada** → *Tipo*: **Número** (con decimales); *Indicación*: «Importe».
+     4. (Opcional) **Solicitar entrada** → *Tipo*: Texto; *Indicación*: «Nota». Si la dejas vacía, no pasa nada.
+     5. **Diccionario** con tres claves de texto: `importe` = «Entrada proporcionada» del paso 3, `categoria` = «Elemento elegido», `nota` = la entrada del paso 4 (o déjala vacía).
+     6. **Ejecutar script** → *Script*: **Nora**, *Parámetro*: el «Diccionario», **sin** «Ejecutar en la app».
+     7. **Mostrar notificación** → «Resultado del script» (sale «Apuntado ✓ 12,50 € · 🛒 Supermercado (Cuenta)»).
+
+     La cuenta es la última que usaste (o la tuya, si solo hay una). La lista de categorías sale al momento: se guarda en el iPhone y se actualiza con cada gasto.
+   - **Sencilla**: una sola acción **Abrir URL** → `scriptable:///run/Nora?accion=gasto` (abre Scriptable y pregunta allí, también la cuenta si tienes varias).
 4. En la pantalla de bloqueo: mantén pulsado → **Personalizar** → pantalla de bloqueo → toca uno de los botones de abajo (linterna/cámara) → **Atajo** → «Gasto». También vale para el botón de acción o el Centro de control.
 
 El código del widget vive en este repositorio (`app/widgets/nora-widget.js`): cuando lo cambiemos, el iPhone lo coge solo. Tocar el widget **del mes** abre Scriptable con el calendario a pantalla completa, donde se cambia de mes con ‹ › o deslizando (los widgets no admiten botones). Tocar el de **tareas** abre Nora en Safari (iOS no deja abrir la app instalada desde un widget de otra app).
@@ -134,7 +145,7 @@ Los cambios tardan como mucho una hora en llegar. Si tienes prisa: **Configuraci
 2. **Activa la API:** *APIs y servicios → Biblioteca →* **Google Calendar API** → *Habilitar*.
 3. **Cuenta de servicio** (el «usuario robot» de Nora): *IAM y administración → Cuentas de servicio → Crear cuenta de servicio*, nombre `nora`, sin roles → *Listo*. Ábrela → *Claves → Agregar clave → Crear clave nueva → JSON*: se descarga un archivo. Copia también su correo (`nora@….iam.gserviceaccount.com`).
 4. **Calendario «Nora»:** en [Google Calendar](https://calendar.google.com) (en el ordenador) → *Otros calendarios → + → Crear calendario* → «Nora». En su *Configuración y uso compartido*: *Compartir con determinadas personas → Añadir* el correo de la cuenta de servicio con permiso **Hacer cambios en eventos**. Más abajo, en *Integrar el calendario*, copia el **ID del calendario**.
-5. **Cumpleaños:** el calendario «Cumpleaños» de Google sale de Contactos y la cuenta de servicio no puede verlo (tampoco compartiendo tu calendario principal: probado). Crea otro calendario, por ejemplo «Cumples», compártelo con la cuenta de servicio con permiso **Hacer cambios en eventos** (para que los cumpleaños que crees en Nora también lleguen a Google), copia su ID y apunta en él cada cumpleaños como evento de día completo que se repite **cada año**.
+5. **Cumpleaños:** el calendario «Cumpleaños» de Google sale de Contactos y la cuenta de servicio no puede verlo (tampoco compartiendo tu calendario principal: probado). Crea otro calendario, por ejemplo «Cumples», compártelo con la cuenta de servicio con permiso **Hacer cambios y ver todos los detalles de los eventos** (para que los cumpleaños que crees en Nora también lleguen a Google), copia su ID y apunta en él cada cumpleaños como evento de día completo que se repite **cada año**.
 6. **Secrets** en `panel-data` (*Settings → Secrets and variables → Actions → New repository secret*):
    - `GOOGLE_SA_KEY`: el **contenido entero** del archivo JSON descargado.
    - `GCAL_NORA`: el ID del calendario «Nora».

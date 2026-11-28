@@ -80,6 +80,14 @@ La hora y cuándo salen las tareas con aviso y las vencidas se eligen en ⚙️ 
 
 GitHub lo lanza cada hora con unos minutos de retraso (y, como a veces se salta alguna, también cada 15 minutos entre las 5 y las 9 UTC, alrededor de las 7 de España); si un envío falla, lo reintenta cada hora ese mismo día. Si al final no se ha podido enviar (o no se ha llegado a ejecutar), Panel lo dice con un aviso ⚠️ en Inicio y en Configuración → Avisos por WhatsApp. El motivo está en el registro de **Actions** de `panel-data` (por ejemplo, si faltan los Secrets o CallMeBot rechazó el mensaje). Cada aviso guarda su resultado en `avisos-estado.json`, así que `panel-data` tiene un commit automático al día.
 
+## Notificaciones de Nora
+
+Además del WhatsApp, el aviso diario puede llegar como **notificación de Nora** (con su icono; al tocarla se abre la app). Va cifrada: Apple, Google o Microsoft solo la entregan, no pueden leerla.
+
+En cada dispositivo donde la quieras: **Configuración → Notificaciones → Activar en este dispositivo** y acepta el permiso. En el iPhone hace falta iOS 16.4 o posterior y abrir Nora desde su icono de la pantalla de inicio (en Safari no se puede). Para probarlo: **Actions → Avisos por WhatsApp → Run workflow** (llega la notificación y el WhatsApp de prueba).
+
+No hace falta crear Secrets: la clave que firma los envíos se crea sola la primera vez y se guarda en `notificaciones.json` de `panel-data` (privado). Para dejar de recibirlas en un dispositivo, «Desactivar» ahí mismo (o quitar el permiso en los ajustes del dispositivo).
+
 ## 6. Google Calendar
 
 Cada hora (en la misma ejecución que los avisos), `panel-data` sincroniza con tu Google Calendar:

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-28.1';
+const APP_VERSION = 'panel-2026-11-28.2';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -943,6 +943,7 @@ function openSettings() {
   // (antes se guardaba aquí y, tras sincronizar, los cambios de tema iban a un objeto viejo y no se aplicaban).
   const st = new Proxy({}, { get: (o, k) => db.settings[k], set: (o, k, v) => { db.settings[k] = v; return true; } });
   nuevaVersion = null;
+  if (notifActiva === null) comprobarNotif().then(() => sheets.forEach(x => x.live && x.refreshLive()));
   comprobarVersion().then(() => sheets.forEach(x => x.live && x.refreshLive()));
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   openSheet({
@@ -954,6 +955,7 @@ function openSettings() {
       <button class="set-row" data-act="syncSetup"><span class="ic">⇅</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
       ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">⟳</span><span class="t">Sincronizar ahora</span></button>
         <button class="set-row" data-act="monthly"><span class="ic">🗓</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
+      <button class="set-row" data-act="notifSetup"><span class="ic">🔔</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
       <button class="set-row" data-act="avisosSetup"><span class="ic">✉︎</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
       <div class="set-h">Savey (gastos)</div>
       <button class="set-row" data-act="saveySetup"><span class="ic">€</span><span class="t">Savey<div class="small">${(e => e.conectado ? esc(e.repo) + ' · ' + esc(e.texto) : 'Sin conectar con savey-data')(Savey.estado())}</div></span>›</button>
@@ -969,6 +971,7 @@ function openSettings() {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
+      notifSetup: () => openNotificaciones(),
       saveySetup: () => Savey.ajustes(),
       syncNow: (t, s) => {
         const p = syncNow(); s.refresh();
@@ -1038,6 +1041,101 @@ function openAvisos() {
       },
     },
   });
+}
+
+/* ---------------- Notificaciones (Web Push) ----------------
+   El mismo aviso diario del WhatsApp llega también como notificación de Nora, a la vez. Lo manda la Action de avisos
+   de panel-data (scripts/push.mjs), cifrado de extremo a extremo: Apple (o el navegador) solo lo entrega.
+   En iPhone solo funciona con Nora instalada en la pantalla de inicio (iOS 16.4 o posterior).
+   notificaciones.json en panel-data: { vapid: { publicKey, privateJwk }, suscripciones: { [idDispositivo]: { endpoint, keys, dispositivo, creada } } }.
+   La clave VAPID (la que firma los envíos) se crea aquí la primera vez y se guarda en el repositorio privado. */
+const NOTIF_FILE = 'notificaciones.json';
+const idDispositivo = () => {
+  let id = localStorage.getItem('panel.dispositivo');
+  if (!id) { id = uid(); try { localStorage.setItem('panel.dispositivo', id); } catch (e) { } }
+  return id;
+};
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const deB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
+const pushPosible = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const esInstalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+let notifActiva = null; // null = sin comprobar
+async function comprobarNotif() {
+  try { notifActiva = pushPosible() && Notification.permission === 'granted' && !!(await (await navigator.serviceWorker.ready).pushManager.getSubscription()); }
+  catch (e) { notifActiva = false; }
+  return notifActiva;
+}
+function textoNotif() {
+  if (!pushPosible()) return /iPhone|iPad/.test(navigator.userAgent) && !esInstalada() ? 'Solo con Nora instalada en la pantalla de inicio' : 'Este navegador no las admite';
+  if (Notification.permission === 'denied') return 'Bloqueadas en los ajustes del dispositivo';
+  return notifActiva ? 'Activadas en este dispositivo' : notifActiva === false ? 'Desactivadas en este dispositivo' : 'Comprobando…';
+}
+async function leerNotif() { const { sha, text } = await getFile(NOTIF_FILE); return { sha, d: text ? JSON.parse(text) : {} }; }
+async function escribirNotif(cambiar, mensaje) {
+  for (let i = 0; i < 4; i++) {
+    const { sha, d } = await leerNotif();
+    await cambiar(d);
+    const r = await gh(`/contents/${NOTIF_FILE}`, { method: 'PUT', body: JSON.stringify({ message: mensaje, content: b64enc(JSON.stringify(d, null, 1) + '\n'), ...(sha ? { sha } : {}) }) });
+    if (r.ok) return d;
+    if (r.status !== 409 && r.status !== 422) throw new Error(ghError(r));
+  }
+  throw new Error('GitHub no ha dejado guardarlo; inténtalo otra vez');
+}
+async function activarNotif() {
+  if (!sync?.token) throw new Error('Primero conecta la sincronización con panel-data (Configuración → Sincronización).');
+  // El permiso se pide lo primero, en el mismo toque (el iPhone lo exige)
+  if (await Notification.requestPermission() !== 'granted') throw new Error('No has dado permiso. Puedes darlo en Ajustes del iPhone → Notificaciones → Nora.');
+  const reg = await navigator.serviceWorker.ready;
+  await escribirNotif(async d => {
+    if (!d.vapid) {
+      const k = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign']);
+      d.vapid = { publicKey: b64u(await crypto.subtle.exportKey('raw', k.publicKey)), privateJwk: await crypto.subtle.exportKey('jwk', k.privateKey) };
+    }
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options?.applicationServerKey && b64u(sub.options.applicationServerKey) !== d.vapid.publicKey) { await sub.unsubscribe(); sub = null; }
+    sub = sub || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: deB64u(d.vapid.publicKey) });
+    const j = sub.toJSON();
+    d.suscripciones = { ...(d.suscripciones || {}), [idDispositivo()]: { endpoint: j.endpoint, keys: j.keys, dispositivo: deviceName, creada: new Date().toISOString() } };
+  }, `Notificaciones activadas en ${deviceName}`);
+  notifActiva = true;
+}
+async function desactivarNotif() {
+  const sub = await (await navigator.serviceWorker.ready).pushManager.getSubscription();
+  if (sub) await sub.unsubscribe();
+  if (sync?.token) await escribirNotif(d => { if (d.suscripciones) delete d.suscripciones[idDispositivo()]; }, `Notificaciones desactivadas en ${deviceName}`);
+  notifActiva = false;
+}
+function openNotificaciones() {
+  let ocupado = false;
+  const s = openSheet({
+    cls: 'full',
+    render: () => `${head('Notificaciones')}
+      <p class="small">El aviso diario llega también como notificación de Nora, a la misma hora y con lo mismo que el WhatsApp (que sigue llegando). Va cifrado: solo lo puede leer este dispositivo. Al tocarla se abre Nora.</p>
+      <div class="set-row"><span class="t">En este dispositivo<div class="small">${esc(textoNotif())}</div></span></div>
+      ${!pushPosible() ? `<p class="small">${/iPhone|iPad/.test(navigator.userAgent) ? 'En el iPhone, las notificaciones solo funcionan abriendo Nora desde su icono de la pantalla de inicio (Safari → Compartir → Añadir a pantalla de inicio), con iOS 16.4 o posterior.' : 'Prueba con Edge o Chrome, o con Nora instalada como app.'}</p>` : ''}
+      ${pushPosible() && notifActiva ? '<button class="set-row" data-act="probar"><span class="t">Ver cómo se ve<div class="small">Muestra una notificación de ejemplo en este dispositivo</div></span>›</button>' : ''}
+      <p class="small">Para probar el envío de verdad: en GitHub, panel-data → Actions → Avisos por WhatsApp → Run workflow (manda también el WhatsApp de prueba).</p>
+      <div class="form-foot">${pushPosible() && Notification.permission !== 'denied' ? (notifActiva
+        ? `<button class="btn ghost" data-act="off" ${ocupado ? 'disabled' : ''}>Desactivar</button>`
+        : `<button class="btn navy" data-act="on" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Activando…' : 'Activar en este dispositivo'}</button>`) : ''}</div>`,
+    actions: {
+      on: async (t, s) => {
+        ocupado = true; s.refresh();
+        try { await activarNotif(); toast('Notificaciones activadas'); } catch (e) { alert(e.message || String(e)); }
+        ocupado = false; s.refresh(); render();
+      },
+      off: async (t, s) => {
+        ocupado = true; s.refresh();
+        try { await desactivarNotif(); toast('Notificaciones desactivadas'); } catch (e) { alert(e.message || String(e)); }
+        ocupado = false; s.refresh(); render();
+      },
+      probar: async () => {
+        const reg = await navigator.serviceWorker.ready;
+        reg.showNotification('2 para hoy · 1 se acerca', { body: 'Hoy\n• Llamar al banco\n• Recoger el paquete\n\nSe acerca\n• ITV coche (02/12, en 4 días)', icon: 'icons/icon-192.png', tag: 'nora-ejemplo' });
+      },
+    },
+  });
+  comprobarNotif().then(() => sheets.includes(s) && s.refreshLive());
 }
 
 /* ---------------- Copias de seguridad (como en Savey) ---------------- */

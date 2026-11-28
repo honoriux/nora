@@ -114,7 +114,7 @@ Dos widgets para la pantalla de inicio, con los colores de Nora (claro y oscuro)
 Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes varias tuyas; la última usada sale primero). Va directo a `savey-data` y Nora lo recibe al sincronizar.
 1. Crea otro token: [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), nombre `nora-gastos`, solo `savey-data`, *Contents*: **Read and write**.
 2. En Scriptable, ejecuta **Nora** → **Configurar el gasto rápido** y ponlo (usuario, `savey-data` y el token; se guarda solo en el llavero).
-3. En **Atajos**, crea el atajo «Gasto». Hay dos formas:
+3. En **Atajos**, añade el atajo ya hecho: **[Añadir gasto a Nora](https://www.icloud.com/shortcuts/d6720f7b94a04ece9472d5873f2103cf)** (no lleva ningún token: el de gastos está en el llavero de Scriptable). Si prefieres montarlo a mano, hay dos formas:
    - **Rápida (recomendada)**: las ventanas son las de Atajos y Scriptable no llega a abrirse. Acciones, en orden:
      1. **Ejecutar script** (de Scriptable) → *Script*: **Nora**, *Parámetro*: `categorias`, y **desactiva «Ejecutar en la app»**.
      2. **Dividir texto** → «Resultado del script» por **Saltos de línea** (así la lista muestra el nombre de cada categoría, sin números delante).
@@ -125,7 +125,7 @@ Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes v
      7. **Ejecutar script** → *Script*: **Nora**, *Parámetro* (JSON Input): el «Diccionario», **sin** «Ejecutar en la app».
      8. **Mostrar notificación** → «Resultado del script» (sale «Apuntado ✓ 12,50 € · 🛒 Supermercado (Cuenta)»).
 
-     La cuenta es la última que usaste (o la tuya, si solo hay una). La lista trae solo tus **8 categorías más usadas** en los últimos 6 meses, la más usada primero (si usas menos, se completa con las primeras de Savey); para verlas todas, pon `todas` en vez de `categorias` en el paso 1. Sale al momento: se guarda en el iPhone y se actualiza con cada gasto.
+     La cuenta es la última que usaste (o la tuya, si solo hay una). La lista trae **todas tus categorías de gasto en el orden de Nora**: para tener arriba las que usas fuera de casa, ordénalas en **Gastos → ☰ → Categorías** (flechas ↑↓). Si prefieres solo las 8 más usadas en los últimos 6 meses, pon `frecuentes` en vez de `categorias` en el paso 1. Sale al momento: se guarda en el iPhone y se actualiza con cada gasto.
    - **Sencilla**: una sola acción **Abrir URL** → `scriptable:///run/Nora?accion=gasto` (abre Scriptable y pregunta allí, también la cuenta si tienes varias).
 4. En la pantalla de bloqueo: mantén pulsado → **Personalizar** → pantalla de bloqueo → toca uno de los botones de abajo (linterna/cámara) → **Atajo** → «Gasto». También vale para el botón de acción o el Centro de control.
 

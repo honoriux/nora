@@ -426,8 +426,8 @@ async function gastoRapido() {
 
 // ---------- Gasto rápido con las ventanas de Atajos (sin abrir Scriptable) ----------
 // En Atajos, acción «Ejecutar script» de Scriptable (script Nora, sin «Ejecutar en la app»):
-//  - parámetro «categorias» → las categorías de gasto que más usas (8), una por línea («🛒 Supermercado»…), para
-//    «Dividir texto» + «Elegir de la lista»; «todas» → todas. Salen al momento de la copia del iPhone (se refresca en
+//  - parámetro «categorias» → todas las categorías de gasto en el orden de Savey (se cambia en Gastos → ☰ → Categorías),
+//    una por línea («🛒 Supermercado»…), para «Dividir texto» + «Elegir de la lista»; «frecuentes» → las 8 más usadas. Salen al momento de la copia del iPhone (se refresca en
 //    cada gasto); la primera vez, de GitHub.
 //  - parámetro = diccionario { importe, categoria, nota } → apunta el gasto (cuenta: la última usada o la tuya única)
 //    y devuelve el texto «Apuntado ✓ …» para mostrarlo en una notificación.
@@ -450,13 +450,13 @@ function guardarCategorias(d) {
 // y no un número delante (una lista devuelta tal cual le llega a Atajos como diccionario 0, 1, 2…)
 function listaCategorias(cual) {
   const c = JSON.parse(fm.readString(cacheCats));
-  return (Array.isArray(c) ? c.map(x => x.n) : c[cual === 'todas' ? 'todas' : 'frecuentes']).join('\n');
+  return (Array.isArray(c) ? c.map(x => x.n) : c[cual === 'frecuentes' ? 'frecuentes' : 'todas']).join('\n');
 }
 async function gastoAtajo(param) {
   const cfg = leerSavey();
   if (!cfg?.token) return 'Falta configurar el gasto rápido: abre Scriptable, ejecuta Nora → Configurar el gasto rápido.';
   const api = saveyApi(cfg);
-  if (param === 'categorias' || param === 'todas') {
+  if (param === 'categorias' || param === 'todas' || param === 'frecuentes') {
     if (fm.fileExists(cacheCats)) { const c = JSON.parse(fm.readString(cacheCats)); if (!Array.isArray(c)) return listaCategorias(param); }
     try { const { d } = await api.leer(); guardarCategorias(d); return listaCategorias(param); } catch (e) { return `Error: ${e.message}`; }
   }
@@ -518,7 +518,7 @@ async function run() {
   let sp = args.shortcutParameter;
   if (Array.isArray(sp) && sp.length === 1) sp = sp[0];
   if (typeof sp === 'string') sp = sp.trim();
-  if (sp === 'categorias' || sp === 'todas' || (sp && typeof sp === 'object') || (typeof sp === 'string' && sp.trim().startsWith('{'))) {
+  if (sp === 'categorias' || sp === 'todas' || sp === 'frecuentes' || (sp && typeof sp === 'object') || (typeof sp === 'string' && sp.trim().startsWith('{'))) {
     Script.setShortcutOutput(await gastoAtajo(sp)); return Script.complete();
   }
   // Gasto rápido con ventanas de Scriptable: scriptable:///run/Nora?accion=gasto, o el parámetro «gasto»

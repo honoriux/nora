@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-28.4';
+const APP_VERSION = 'panel-2026-11-28.5';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -520,7 +520,7 @@ function openElementoForm(e) {
    laborable para las demás peticiones. */
 const TIPOS_AUS = {
   vacaciones: { n: 'Vacaciones', icon: '🏖️', color: '#e8659b' },
-  asuntos_propios: { n: 'Libre disposición', icon: '🗓️', color: '#5b9cf0' },
+  asuntos_propios: { n: 'Libre disposición', icon: '🗓️', color: '#5b9cf0' }, // ya no se ofrece al pedir días (cuenta igual que vacaciones); se conserva para las antiguas
   festivo: { n: 'Festivo', icon: '🎉', color: '#e0605f' },
   otro: { n: 'Otro (no descuenta)', icon: '📄', color: '#7a7f8c' },
 };
@@ -663,7 +663,7 @@ function openAusForm(existing, preset = {}) {
       const t = TIPOS_AUS[f.tipo], fes = f.tipo === 'festivo', n = diasLaborables(f.desde, f.hasta || f.desde) * (unDia() && f.medio ? .5 : 1);
       const años = [...new Set([y0 - 1, y0, y0 + 1, f['año']])].sort();
       return `${head(isEdit ? 'Editar' : fes ? 'Añadir festivo' : 'Pedir días')}
-      <div class="frow"><span>Tipo</span><span class="v">${ico(t)} ${t.n} ›</span><select class="overlay" data-on="tipo">${Object.entries(TIPOS_AUS).map(([k, v]) => `<option value="${k}" ${k === f.tipo ? 'selected' : ''}>${v.icon} ${v.n}</option>`).join('')}</select></div>
+      <div class="frow"><span>Tipo</span><span class="v">${ico(t)} ${t.n} ›</span><select class="overlay" data-on="tipo">${Object.entries(TIPOS_AUS).filter(([k]) => k !== 'asuntos_propios' || k === f.tipo).map(([k, v]) => `<option value="${k}" ${k === f.tipo ? 'selected' : ''}>${v.icon} ${v.n}</option>`).join('')}</select></div>
       <div class="field"><label>Nombre (opcional)</label><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Navidad en casa"></div>
       ${dateRow('desde', 'Desde')}
       ${dateRow('hasta', 'Hasta')}

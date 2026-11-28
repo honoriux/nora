@@ -107,7 +107,7 @@ Dos widgets para la pantalla de inicio, con los colores de Nora (claro y oscuro)
    await importModule(ruta).run();
    ```
 4. Ejecútalo (▶) → **Configurar**: usuario `honoriux`, repositorio `panel-data` y el token. Se guarda solo en el llavero del iPhone. Desde ahí mismo puedes ver los widgets en cada tamaño.
-5. En la pantalla de inicio: mantén pulsado → **+** → Scriptable → elige el tamaño → **Editar widget**: *Script* = **Nora** y *Parámetro* = `tareas` o `mes`.
+5. En la pantalla de inicio: mantén pulsado → **+** → Scriptable → elige el tamaño → **Editar widget**: *Script* = **Nora** y *Parámetro* = `tareas` o `mes` (tema oscuro), o `tareas claro` / `mes claro` (tema claro). En la pantalla de inicio iOS no le dice al widget si el iPhone está en modo oscuro, por eso el tema se elige aquí; no depende del tema de Nora.
 
 El código del widget vive en este repositorio (`app/widgets/nora-widget.js`): cuando lo cambiemos, el iPhone lo coge solo. Tocar el widget **del mes** abre Scriptable con el calendario a pantalla completa, donde se cambia de mes con ‹ › o deslizando (los widgets no admiten botones). Tocar el de **tareas** abre Nora en Safari (iOS no deja abrir la app instalada desde un widget de otra app).
 

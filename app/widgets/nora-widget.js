@@ -1,7 +1,7 @@
 // NORA_WIDGET · Widgets de Nora para el iPhone, con Scriptable (app gratuita).
 // Lo descarga el cargador «Nora» de Scriptable (ver LEEME) y lo ejecuta: así se actualiza solo.
 // Lee datos.json de panel-data con un token de SOLO LECTURA guardado en el llavero del iPhone (Keychain de Scriptable).
-// Parámetro del widget: «tareas» (por defecto) o «mes» (calendario como la vista Mes de Trabajo).
+// Parámetro del widget: «tareas» (por defecto) o «mes» (calendario como la vista Mes de Trabajo); añade «claro» para el tema claro (por defecto, oscuro).
 // Tamaños: pequeño, mediano y grande; en la pantalla de bloqueo, rectangular, circular y en línea (tareas).
 // No envía nada a ningún sitio: solo lee de la API de GitHub.
 
@@ -9,14 +9,18 @@ const URL_NORA = 'https://honoriux.github.io/panel/';
 const CLAVE = 'nora.widget.config'; // { owner, repo, token } en el llavero
 
 // ---------- Colores (los de Nora, claro y oscuro) ----------
-const C = (claro, oscuro) => Color.dynamic(new Color(claro), new Color(oscuro));
-const COL = {
+// En la pantalla de inicio iOS no le dice al widget si el iPhone está en modo oscuro, así que el tema se elige en el
+// parámetro: «mes», «tareas» (oscuro) o «mes claro», «tareas claro». Dentro de Scriptable sigue el modo del iPhone.
+let TEMA = null; // null = seguir el iPhone (solo fiable dentro de la app); 'claro' | 'oscuro' = fijo
+const C = (claro, oscuro) => TEMA === 'claro' ? new Color(claro) : TEMA === 'oscuro' ? new Color(oscuro) : Color.dynamic(new Color(claro), new Color(oscuro));
+const hacerCOL = () => ({
   bg: C('#f2f1f7', '#15141f'), card: C('#fbfaff', '#1f1d2c'), text: C('#23213a', '#ecebf3'), muted: C('#8a879c', '#8e8ba3'),
   line: C('#e1dfec', '#2d2b3d'), accent: C('#6c63d9', '#7c74e6'), red: C('#e0605f', '#ef7d7d'), income: C('#3fae8c', '#3fae8c'),
   warn: C('#f2b84b', '#f2b84b'), nac: C('#e2555e', '#e2555e'), ok: C('#3fae8c', '#3fae8c'), pend: C('#f0c541', '#f0c541'),
   plan: C('#5b8def', '#5b8def'), planBg: C('#dbe6fb', '#24304a'), blanco: C('#ffffff', '#ffffff'), oscuro: C('#23213a', '#23213a'),
-};
-const PRIO = { alta: COL.red, media: COL.warn, baja: COL.muted };
+});
+let COL = hacerCOL(), PRIO = { alta: COL.red, media: COL.warn, baja: COL.muted };
+function ponerTema(t) { TEMA = t; COL = hacerCOL(); PRIO = { alta: COL.red, media: COL.warn, baja: COL.muted }; }
 
 // ---------- Fechas (día local, AAAA-MM-DD), como en la app ----------
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -168,7 +172,7 @@ const HEX = {
   oscuro: { card: '#1f1d2c', text: '#ecebf3', muted: '#8e8ba3', line: '#2d2b3d', accent: '#7c74e6', planBg: '#24304a' },
   fijo: { nac: '#e2555e', ok: '#3fae8c', pend: '#f0c541', plan: '#5b8def', blanco: '#ffffff', oscuro: '#23213a' },
 };
-const esOscuro = () => { try { return Device.isUsingDarkAppearance(); } catch (e) { return false; } };
+const esOscuro = () => { if (TEMA) return TEMA === 'oscuro'; try { return Device.isUsingDarkAppearance(); } catch (e) { return false; } };
 function imagenMes(datos, y, m, ancho, alto) {
   const P = { ...(esOscuro() ? HEX.oscuro : HEX.claro), ...HEX.fijo };
   const col = (hex, a = 1) => new Color(hex, a);
@@ -364,13 +368,15 @@ async function run() {
     return Script.complete();
   }
   const fam = config.widgetFamily || 'medium';
+  const param = (args.widgetParameter || '').toLowerCase();
+  ponerTema(/claro|light/.test(param) ? 'claro' : 'oscuro'); // en la pantalla de inicio el tema va fijo (ver arriba)
   let w;
   if (!cfg) w = widgetAviso('Abre Scriptable y ejecuta «Nora» para poner el token de lectura.');
   else {
     const { datos, error, viejo } = await cargarDatos(cfg);
     if (!datos) w = widgetAviso(`No se ha podido leer panel-data: ${error}`);
     else if (fam.startsWith('accessory')) w = widgetBloqueo(datos, fam);
-    else w = (args.widgetParameter || '').toLowerCase().startsWith('mes') ? widgetMes(datos, fam) : widgetTareas(datos, fam);
+    else w = param.startsWith('mes') ? widgetMes(datos, fam) : widgetTareas(datos, fam);
     if (viejo) console.log('Sin conexión: datos de la última vez. ' + error);
   }
   w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);
@@ -378,4 +384,4 @@ async function run() {
   Script.complete();
 }
 
-module.exports = { run, widgetTareas, widgetMes, widgetBloqueo, htmlCalendario };
+module.exports = { run, widgetTareas, widgetMes, widgetBloqueo, htmlCalendario, ponerTema };

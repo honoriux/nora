@@ -88,6 +88,29 @@ En cada dispositivo donde la quieras: **Configuración → Notificaciones → Ac
 
 No hace falta crear Secrets: la clave que firma los envíos se crea sola la primera vez y se guarda en `notificaciones.json` de `panel-data` (privado). Para dejar de recibirlas en un dispositivo, «Desactivar» ahí mismo (o quitar el permiso en los ajustes del dispositivo).
 
+## Widgets del iPhone (Scriptable)
+
+Dos widgets para la pantalla de inicio, con los colores de Nora (claro y oscuro): **Tareas** (lo mismo que Inicio: vencidas, hoy, esta semana, lo que se acerca y sin fecha) y **Mes** (como la vista Mes de Trabajo: festivos en rojo, días libres por estado, hoy rodeado y un punto en los días con tareas). En la pantalla de bloqueo, el de tareas (rectangular, circular o en línea). Se actualizan cada 15 minutos más o menos (lo decide iOS) con lo que haya en `panel-data`.
+
+**Una sola vez:**
+1. Instala **Scriptable** (gratis) desde la App Store.
+2. Crea un token de solo lectura: [Fine-grained tokens → Generate new token](https://github.com/settings/personal-access-tokens/new), nombre `nora-widget`, *Only select repositories* → `panel-data`, *Contents*: **Read-only** (nada más).
+3. En Scriptable, **+** (script nuevo), llámalo **Nora** y pega esto:
+   ```js
+   // Nora · widgets (cargador): descarga la última versión del widget y la ejecuta.
+   const fm = FileManager.local(), ruta = fm.joinPath(fm.documentsDirectory(), 'nora-widget.js');
+   try {
+     const r = new Request('https://honoriux.github.io/panel/widgets/nora-widget.js?v=' + Date.now());
+     const code = await r.loadString();
+     if (r.response.statusCode === 200 && code.includes('NORA_WIDGET')) fm.writeString(ruta, code);
+   } catch (e) {}
+   await importModule(ruta).run();
+   ```
+4. Ejecútalo (▶) → **Configurar**: usuario `honoriux`, repositorio `panel-data` y el token. Se guarda solo en el llavero del iPhone. Desde ahí mismo puedes ver los widgets en cada tamaño.
+5. En la pantalla de inicio: mantén pulsado → **+** → Scriptable → elige el tamaño → **Editar widget**: *Script* = **Nora** y *Parámetro* = `tareas` o `mes`.
+
+El código del widget vive en este repositorio (`app/widgets/nora-widget.js`): cuando lo cambiemos, el iPhone lo coge solo. Tocar el widget abre Nora en Safari (iOS no deja abrir la app instalada desde un widget de otra app).
+
 ## 6. Google Calendar
 
 Cada hora (en la misma ejecución que los avisos), `panel-data` sincroniza con tu Google Calendar:

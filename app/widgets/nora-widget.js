@@ -1,0 +1,304 @@
+// NORA_WIDGET · Widgets de Nora para el iPhone, con Scriptable (app gratuita).
+// Lo descarga el cargador «Nora» de Scriptable (ver LEEME) y lo ejecuta: así se actualiza solo.
+// Lee datos.json de panel-data con un token de SOLO LECTURA guardado en el llavero del iPhone (Keychain de Scriptable).
+// Parámetro del widget: «tareas» (por defecto) o «mes» (calendario como la vista Mes de Trabajo).
+// Tamaños: pequeño, mediano y grande; en la pantalla de bloqueo, rectangular, circular y en línea (tareas).
+// No envía nada a ningún sitio: solo lee de la API de GitHub.
+
+const URL_NORA = 'https://honoriux.github.io/panel/';
+const CLAVE = 'nora.widget.config'; // { owner, repo, token } en el llavero
+
+// ---------- Colores (los de Nora, claro y oscuro) ----------
+const C = (claro, oscuro) => Color.dynamic(new Color(claro), new Color(oscuro));
+const COL = {
+  bg: C('#f2f1f7', '#15141f'), card: C('#fbfaff', '#1f1d2c'), text: C('#23213a', '#ecebf3'), muted: C('#8a879c', '#8e8ba3'),
+  line: C('#e1dfec', '#2d2b3d'), accent: C('#6c63d9', '#7c74e6'), red: C('#e0605f', '#ef7d7d'), income: C('#3fae8c', '#3fae8c'),
+  warn: C('#f2b84b', '#f2b84b'), nac: C('#e2555e', '#e2555e'), ok: C('#3fae8c', '#3fae8c'), pend: C('#f0c541', '#f0c541'),
+  plan: C('#5b8def', '#5b8def'), planBg: C('#dbe6fb', '#24304a'), blanco: C('#ffffff', '#ffffff'), oscuro: C('#23213a', '#23213a'),
+};
+const PRIO = { alta: COL.red, media: COL.warn, baja: COL.muted };
+
+// ---------- Fechas (día local, AAAA-MM-DD), como en la app ----------
+const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const parseDia = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+const hoy = () => dayKey(new Date());
+const diasHasta = s => Math.round((parseDia(s) - parseDia(hoy())) / 864e5);
+const finSemana = () => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return dayKey(d); };
+const DIAS = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+function cuando(f) {
+  const n = diasHasta(f);
+  if (n === 0) return 'hoy'; if (n === 1) return 'mañana'; if (n === -1) return 'ayer';
+  if (n < 0) return `hace ${-n} d`;
+  if (n < 7) return DIAS[parseDia(f).getDay()];
+  return `${f.slice(8)}/${f.slice(5, 7)}`;
+}
+
+// ---------- Tareas: lo mismo que Inicio ----------
+const TIPOS = { vehiculo: '🚗', documento: '🪪', seguro: '🛡️', impuesto: '🧾', garantia: '📦', suscripcion: '📺', cumple: '🎂', otro: '📄' };
+const icono = t => t.icono || TIPOS[t.tipo] || '';
+const enAviso = t => !!t.fecha && t.avisoDias != null && diasHasta(t.fecha) <= t.avisoDias;
+const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
+const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || ORDEN_PRIO[a.prioridad] - ORDEN_PRIO[b.prioridad];
+function gruposTareas(datos) {
+  const h = hoy(), fs = finSemana();
+  const l = (datos.tareas || []).filter(t => t.estado !== 'hecha' && (!t.fecha || t.fecha <= fs || enAviso(t))).sort(porTarea);
+  return [
+    ['Vencidas', COL.red, l.filter(t => t.fecha && t.fecha < h)],
+    ['Hoy', COL.accent, l.filter(t => t.fecha === h)],
+    ['Esta semana', COL.muted, l.filter(t => t.fecha && t.fecha > h && t.fecha <= fs)],
+    ['Se acerca', COL.muted, l.filter(t => t.fecha && t.fecha > fs)],
+    ['Sin fecha', COL.muted, l.filter(t => !t.fecha)],
+  ].filter(g => g[2].length);
+}
+
+// ---------- Calendario: lo mismo que la vista Mes de Trabajo ----------
+function pascua(y) {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  return new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+}
+const NACIONALES = ['01-01', '01-06', '05-01', '08-15', '10-12', '11-01', '12-06', '12-08', '12-25'], EMPRESA = ['12-24', '12-31'];
+const _fiestas = {};
+function fiestas(y) {
+  if (_fiestas[y]) return _fiestas[y];
+  const vs = pascua(y); vs.setDate(vs.getDate() - 2);
+  return _fiestas[y] = new Set([...NACIONALES, ...EMPRESA].map(md => `${y}-${md}`).concat(dayKey(vs)));
+}
+const estadoReal = a => { const e = a.tipo === 'festivo' ? 'aprobado' : a.estado; return e === 'aprobado' && a.hasta < hoy() ? 'disfrutado' : e; };
+const CLASE = { disfrutado: 'ok', aprobado: 'ok', pedido: 'pend', por_pedir: 'plan' };
+function infoDia(datos, f) {
+  const d = parseDia(f), finde = d.getDay() === 0 || d.getDay() === 6;
+  const aus = (datos.trabajo?.ausencias || []).filter(a => a.desde <= f && (a.hasta || a.desde) >= f);
+  let cls = '';
+  if (fiestas(d.getFullYear()).has(f) && !finde) cls = 'nac';
+  else if (!finde && aus.some(a => a.tipo === 'festivo')) cls = 'nac';
+  else if (finde) cls = 'fin';
+  else if (aus.length) cls = CLASE[estadoReal(aus[0])] || 'ok';
+  const tareas = (datos.tareas || []).filter(t => t.estado !== 'hecha' && t.fecha === f).length;
+  return { cls, medio: !!aus[0]?.medio && cls !== 'nac', tareas };
+}
+
+// ---------- Datos ----------
+const fm = FileManager.local();
+const cache = fm.joinPath(fm.documentsDirectory(), 'nora-datos.json');
+function leerConfig() { try { return Keychain.contains(CLAVE) ? JSON.parse(Keychain.get(CLAVE)) : null; } catch (e) { return null; } }
+async function configurar(previa) {
+  const a = new Alert();
+  a.title = 'Widget de Nora';
+  a.message = 'Para leer tus tareas hace falta un token de GitHub de SOLO LECTURA de panel-data (Contents: Read-only). Se guarda solo en el llavero de este iPhone.';
+  a.addTextField('Usuario de GitHub', previa?.owner || 'honoriux');
+  a.addTextField('Repositorio', previa?.repo || 'panel-data');
+  a.addSecureTextField('Token (github_pat_…)', '');
+  a.addAction('Guardar'); a.addCancelAction('Cancelar');
+  if (await a.presentAlert() === -1) return previa;
+  const cfg = { owner: a.textFieldValue(0).trim(), repo: a.textFieldValue(1).trim(), token: a.textFieldValue(2).trim() || previa?.token || '' };
+  Keychain.set(CLAVE, JSON.stringify(cfg));
+  return cfg;
+}
+async function cargarDatos(cfg) {
+  try {
+    const r = new Request(`https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/datos.json`);
+    r.headers = { Authorization: `Bearer ${cfg.token}`, Accept: 'application/vnd.github.raw+json', 'X-GitHub-Api-Version': '2022-11-28' };
+    r.timeoutInterval = 20;
+    const txt = await r.loadString();
+    if (r.response.statusCode !== 200) throw new Error(`GitHub ${r.response.statusCode}`);
+    const datos = JSON.parse(txt);
+    if (!Array.isArray(datos.tareas)) throw new Error('No es el datos.json de Nora');
+    fm.writeString(cache, txt);
+    return { datos, viejo: false };
+  } catch (e) {
+    if (fm.fileExists(cache)) return { datos: JSON.parse(fm.readString(cache)), viejo: true, error: e.message };
+    return { datos: null, error: e.message };
+  }
+}
+
+// ---------- Dibujo ----------
+// Tamaños en puntos (iPhone de 6,1"); en otros modelos, iOS ajusta un poco.
+const TAM = { small: [158, 158], medium: [338, 158], large: [338, 354], extraLarge: [715, 354] };
+function texto(st, s, { size = 13, peso = 'regular', color = COL.text, lineas = 1, escala = 0.8 } = {}) {
+  const t = st.addText(String(s));
+  t.font = peso === 'bold' ? Font.boldSystemFont(size) : peso === 'semibold' ? Font.semiboldSystemFont(size) : peso === 'medium' ? Font.mediumSystemFont(size) : Font.systemFont(size);
+  t.textColor = color; t.lineLimit = lineas; t.minimumScaleFactor = escala;
+  return t;
+}
+function punto(st, color, n = 7) { const p = st.addStack(); p.size = new Size(n, n); p.cornerRadius = n / 2; p.backgroundColor = color; return p; }
+function cabecera(w, titulo, derecha) {
+  const c = w.addStack(); c.centerAlignContent();
+  texto(c, titulo, { size: 15, peso: 'bold' });
+  c.addSpacer();
+  if (derecha) texto(c, derecha, { size: 11, color: COL.muted });
+  return c;
+}
+
+function widgetTareas(datos, fam) {
+  const w = new ListWidget(); w.backgroundColor = COL.bg; w.url = URL_NORA;
+  w.setPadding(14, 14, 12, 14);
+  const grupos = gruposTareas(datos), total = grupos.reduce((s, g) => s + g[2].length, 0);
+  const venc = grupos.find(g => g[0] === 'Vencidas')?.[2].length || 0, deHoy = grupos.find(g => g[0] === 'Hoy')?.[2].length || 0;
+  cabecera(w, 'Tareas', fam === 'small' ? '' : [deHoy && `${deHoy} hoy`, venc && `${venc} vencida${venc > 1 ? 's' : ''}`].filter(Boolean).join(' · '));
+  w.addSpacer(6);
+  if (!total) { w.addSpacer(); texto(w, 'Nada para esta semana 🎉', { size: 13, color: COL.muted, lineas: 2 }); w.addSpacer(); return w; }
+  const max = { small: 4, medium: 4, large: 13, extraLarge: 13 }[fam] || 4;
+  let puestas = 0;
+  for (const [nombre, color, l] of grupos) {
+    if (puestas >= max) break;
+    if (fam === 'large' || fam === 'extraLarge') { texto(w, nombre.toUpperCase(), { size: 10, peso: 'semibold', color }); w.addSpacer(2); }
+    for (const t of l) {
+      if (puestas >= max) break;
+      const fila = w.addStack(); fila.centerAlignContent(); fila.spacing = 6;
+      punto(fila, PRIO[t.prioridad] || COL.warn, 6);
+      texto(fila, `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, { size: fam === 'small' ? 12 : 13 });
+      fila.addSpacer();
+      if (t.fecha && fam !== 'small') texto(fila, cuando(t.fecha), { size: 11, color: t.fecha < hoy() ? COL.red : COL.muted });
+      w.addSpacer(fam === 'small' ? 3 : 4);
+      puestas++;
+    }
+    if (fam === 'large' || fam === 'extraLarge') w.addSpacer(4);
+  }
+  if (total > puestas) texto(w, `y ${total - puestas} más`, { size: 11, color: COL.muted });
+  w.addSpacer();
+  return w;
+}
+
+function celdaDia(fila, dia, info, lado, esHoy, otro) {
+  const c = fila.addStack(); c.size = new Size(lado, lado); c.cornerRadius = Math.round(lado * 0.28); c.centerAlignContent(); c.layoutVertically();
+  const fondo = { nac: COL.nac, ok: COL.ok, pend: COL.pend, plan: COL.planBg, fin: COL.line }[info.cls] || COL.card;
+  c.backgroundColor = info.medio ? new Color('#000000', 0) : fondo;
+  if (info.medio) { c.borderWidth = 2; c.borderColor = fondo; }
+  if (info.cls === 'plan') { c.borderWidth = 1.5; c.borderColor = COL.plan; }
+  if (esHoy) { c.borderWidth = 2; c.borderColor = COL.text; }
+  const color = info.medio ? COL.text : info.cls === 'nac' || info.cls === 'ok' ? COL.blanco : info.cls === 'pend' ? COL.oscuro : info.cls === 'fin' ? COL.muted : COL.text;
+  const h = c.addStack(); h.addSpacer();
+  const t = texto(h, dia, { size: Math.max(9, Math.round(lado * 0.42)), peso: esHoy ? 'bold' : 'medium', color, escala: 0.6 });
+  if (otro) t.textOpacity = 0.35;
+  h.addSpacer();
+  if (info.tareas && lado >= 16) { const p = c.addStack(); p.addSpacer(); punto(p, info.cls === 'nac' || info.cls === 'ok' ? COL.blanco : COL.accent, Math.max(3, Math.round(lado * 0.14))); p.addSpacer(); }
+}
+function rejillaMes(st, datos, y, m, ancho, alto) {
+  const first = new Date(y, m, 1), pad = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(), filas = Math.ceil((pad + n) / 7), h = hoy();
+  const gap = 3, lado = Math.floor(Math.min((ancho - gap * 6) / 7, (alto - 12 - gap * filas) / filas));
+  const cab = st.addStack(); cab.spacing = gap;
+  for (const x of ['L', 'M', 'X', 'J', 'V', 'S', 'D']) { const s = cab.addStack(); s.size = new Size(lado, 11); s.addSpacer(); texto(s, x, { size: 8, color: COL.muted }); s.addSpacer(); }
+  st.addSpacer(2);
+  for (let f = 0; f < filas; f++) {
+    const fila = st.addStack(); fila.spacing = gap;
+    for (let c = 0; c < 7; c++) {
+      const i = f * 7 + c - pad + 1;
+      if (i < 1 || i > n) { const v = fila.addStack(); v.size = new Size(lado, lado); continue; }
+      const k = dayKey(new Date(y, m, i));
+      celdaDia(fila, i, infoDia(datos, k), lado, k === h, false);
+    }
+    if (f < filas - 1) st.addSpacer(gap);
+  }
+}
+// Lo que hay este mes (días libres, festivos y tareas con fecha), para el lado del calendario
+function proximos(datos, y, m) {
+  const h = hoy(), fin = dayKey(new Date(y, m + 1, 0)), out = [];
+  for (const a of datos.trabajo?.ausencias || []) {
+    const hasta = a.hasta || a.desde;
+    if (hasta < h || a.desde > fin) continue;
+    const e = estadoReal(a);
+    out.push({ f: a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Ausencia'),
+      c: a.tipo === 'festivo' ? COL.nac : { ok: COL.ok, pend: COL.pend, plan: COL.plan }[CLASE[e]] || COL.ok });
+  }
+  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= h && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.accent });
+  return out.sort((a, b) => a.f.localeCompare(b.f));
+}
+function widgetMes(datos, fam) {
+  const w = new ListWidget(); w.backgroundColor = COL.bg; w.url = URL_NORA;
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth();
+  const [W, H] = TAM[fam] || TAM.medium;
+  if (fam === 'small') {
+    w.setPadding(10, 10, 10, 10);
+    texto(w, MESES[m], { size: 12, peso: 'bold', color: COL.accent }); w.addSpacer(3);
+    rejillaMes(w, datos, y, m, W - 20, H - 20 - 18);
+    return w;
+  }
+  if (fam === 'medium') {
+    w.setPadding(12, 12, 12, 12);
+    const fila = w.addStack(); fila.spacing = 12;
+    const izq = fila.addStack(); izq.layoutVertically();
+    const lado = H - 24;
+    rejillaMes(izq, datos, y, m, lado * 1.15, lado);
+    const der = fila.addStack(); der.layoutVertically();
+    const t = der.addStack(); texto(t, MESES[m], { size: 15, peso: 'bold' }); t.addSpacer(4); texto(t, String(y), { size: 15, peso: 'bold', color: COL.accent });
+    der.addSpacer(6);
+    const l = proximos(datos, y, m);
+    if (!l.length) texto(der, 'Nada este mes', { size: 12, color: COL.muted });
+    for (const x of l.slice(0, 5)) { const r = der.addStack(); r.centerAlignContent(); r.spacing = 5; punto(r, x.c, 6); texto(r, `${x.f.slice(8)} ${x.t}`, { size: 11 }); der.addSpacer(3); }
+    if (l.length > 5) texto(der, `y ${l.length - 5} más`, { size: 10, color: COL.muted });
+    der.addSpacer();
+    return w;
+  }
+  w.setPadding(14, 14, 12, 14);
+  const t = w.addStack(); t.centerAlignContent(); texto(t, MESES[m], { size: 18, peso: 'bold' }); t.addSpacer(5); texto(t, String(y), { size: 18, peso: 'bold', color: COL.accent });
+  w.addSpacer(8);
+  const g = w.addStack(); g.addSpacer(); const gi = g.addStack(); gi.layoutVertically(); g.addSpacer(); // rejilla centrada
+  rejillaMes(gi, datos, y, m, W - 28, 252);
+  w.addSpacer(8);
+  const l = proximos(datos, y, m);
+  for (const x of l.slice(0, 3)) { const r = w.addStack(); r.centerAlignContent(); r.spacing = 6; punto(r, x.c, 7); texto(r, `${x.f.slice(8)}/${x.f.slice(5, 7)}  ${x.t}`, { size: 12 }); w.addSpacer(3); }
+  if (!l.length) texto(w, 'Nada más este mes', { size: 12, color: COL.muted });
+  w.addSpacer();
+  return w;
+}
+
+// Pantalla de bloqueo (solo tareas): rectangular (3 líneas), circular (número) y en línea
+function widgetBloqueo(datos, fam) {
+  const w = new ListWidget(); w.url = URL_NORA;
+  const grupos = gruposTareas(datos), l = grupos.flatMap(g => g[2]);
+  const venc = grupos.find(g => g[0] === 'Vencidas')?.[2].length || 0, deHoy = grupos.find(g => g[0] === 'Hoy')?.[2].length || 0;
+  if (fam === 'accessoryCircular') {
+    w.addAccessoryWidgetBackground = true;
+    const s = w.addStack(); s.layoutVertically(); s.centerAlignContent();
+    const a = s.addStack(); a.addSpacer(); texto(a, String(deHoy + venc), { size: 22, peso: 'bold', color: Color.white() }); a.addSpacer();
+    const b = s.addStack(); b.addSpacer(); texto(b, 'Nora', { size: 9, color: Color.white() }); b.addSpacer();
+    return w;
+  }
+  if (fam === 'accessoryInline') { texto(w, l.length ? `${deHoy} hoy${venc ? ` · ${venc} vencida${venc > 1 ? 's' : ''}` : ''} · ${l[0].titulo}` : 'Nora: nada para hoy', { color: Color.white() }); return w; }
+  texto(w, `Nora · ${deHoy} hoy${venc ? ` · ${venc} venc.` : ''}`, { size: 12, peso: 'semibold', color: Color.white() });
+  for (const t of l.slice(0, 2)) texto(w, `• ${t.titulo}`, { size: 12, color: Color.white() });
+  if (!l.length) texto(w, 'Nada para esta semana', { size: 12, color: Color.white() });
+  return w;
+}
+
+function widgetAviso(msg) {
+  const w = new ListWidget(); w.backgroundColor = COL.bg; w.setPadding(14, 14, 14, 14);
+  texto(w, 'Nora', { size: 15, peso: 'bold' }); w.addSpacer(6);
+  texto(w, msg, { size: 12, color: COL.muted, lineas: 4 });
+  return w;
+}
+
+async function run() {
+  let cfg = leerConfig();
+  if (config.runsInApp) {
+    const a = new Alert(); a.title = 'Nora';
+    a.addAction('Ver widget de tareas'); a.addAction('Ver widget del mes'); a.addAction(cfg ? 'Cambiar el token' : 'Configurar'); a.addCancelAction('Cerrar');
+    const op = await a.presentSheet();
+    if (op === 2 || (!cfg && op >= 0)) cfg = await configurar(cfg);
+    if (op === -1 || !cfg) return Script.complete();
+    const { datos, error } = await cargarDatos(cfg);
+    if (!datos) { const e = new Alert(); e.title = 'No se ha podido leer'; e.message = error; e.addAction('Vale'); await e.presentAlert(); return Script.complete(); }
+    const size = new Alert(); size.title = 'Tamaño'; ['Pequeño', 'Mediano', 'Grande'].forEach(x => size.addAction(x)); const s = await size.presentSheet();
+    const fam = ['small', 'medium', 'large'][s] || 'medium';
+    const w = op === 1 ? widgetMes(datos, fam) : widgetTareas(datos, fam);
+    await w[`present${fam[0].toUpperCase()}${fam.slice(1)}`]();
+    return Script.complete();
+  }
+  const fam = config.widgetFamily || 'medium';
+  let w;
+  if (!cfg) w = widgetAviso('Abre Scriptable y ejecuta «Nora» para poner el token de lectura.');
+  else {
+    const { datos, error, viejo } = await cargarDatos(cfg);
+    if (!datos) w = widgetAviso(`No se ha podido leer panel-data: ${error}`);
+    else if (fam.startsWith('accessory')) w = widgetBloqueo(datos, fam);
+    else w = (args.widgetParameter || '').toLowerCase().startsWith('mes') ? widgetMes(datos, fam) : widgetTareas(datos, fam);
+    if (viejo) console.log('Sin conexión: datos de la última vez. ' + error);
+  }
+  w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);
+  Script.setWidget(w);
+  Script.complete();
+}
+
+module.exports = { run, widgetTareas, widgetMes, widgetBloqueo };

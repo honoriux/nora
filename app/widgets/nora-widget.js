@@ -161,71 +161,88 @@ function widgetTareas(datos, fam) {
   return w;
 }
 
-function celdaDia(fila, dia, info, lado, esHoy, otro) {
-  const c = fila.addStack(); c.size = new Size(lado, lado); c.cornerRadius = Math.round(lado * 0.28); c.centerAlignContent(); c.layoutVertically();
-  const fondo = { nac: COL.nac, ok: COL.ok, pend: COL.pend, plan: COL.planBg, fin: COL.line }[info.cls] || COL.card;
-  c.backgroundColor = info.medio ? new Color('#000000', 0) : fondo;
-  if (info.medio) { c.borderWidth = 2; c.borderColor = fondo; }
-  if (info.cls === 'plan') { c.borderWidth = 1.5; c.borderColor = COL.plan; }
-  if (esHoy) { c.borderWidth = 2; c.borderColor = COL.text; }
-  const color = info.medio ? COL.text : info.cls === 'nac' || info.cls === 'ok' ? COL.blanco : info.cls === 'pend' ? COL.oscuro : info.cls === 'fin' ? COL.muted : COL.text;
-  const h = c.addStack(); h.addSpacer();
-  const t = texto(h, dia, { size: Math.max(9, Math.round(lado * 0.42)), peso: esHoy ? 'bold' : 'medium', color, escala: 0.6 });
-  if (otro) t.textOpacity = 0.35;
-  h.addSpacer();
-  if (info.tareas && lado >= 16) { const p = c.addStack(); p.addSpacer(); punto(p, info.cls === 'nac' || info.cls === 'ok' ? COL.blanco : COL.accent, Math.max(3, Math.round(lado * 0.14))); p.addSpacer(); }
+// La rejilla del mes se dibuja como imagen (DrawContext): así los números se ven siempre, en cualquier tamaño.
+// Colores fijos según el modo (claro u oscuro) del iPhone al dibujarla; el widget se redibuja cada 15 min.
+const HEX = {
+  claro: { card: '#fbfaff', text: '#23213a', muted: '#8a879c', line: '#e1dfec', accent: '#6c63d9', planBg: '#dbe6fb' },
+  oscuro: { card: '#1f1d2c', text: '#ecebf3', muted: '#8e8ba3', line: '#2d2b3d', accent: '#7c74e6', planBg: '#24304a' },
+  fijo: { nac: '#e2555e', ok: '#3fae8c', pend: '#f0c541', plan: '#5b8def', blanco: '#ffffff', oscuro: '#23213a' },
+};
+const esOscuro = () => { try { return Device.isUsingDarkAppearance(); } catch (e) { return false; } };
+function imagenMes(datos, y, m, ancho, alto) {
+  const P = { ...(esOscuro() ? HEX.oscuro : HEX.claro), ...HEX.fijo };
+  const col = (hex, a = 1) => new Color(hex, a);
+  const first = new Date(y, m, 1), pad = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate();
+  const filas = Math.ceil((pad + n) / 7), h = hoy();
+  const cabH = Math.max(9, Math.round(alto * 0.07)), gap = Math.max(2, Math.round(Math.min(ancho, alto) / 70));
+  const lado = Math.floor(Math.min((ancho - gap * 6) / 7, (alto - cabH - gap * filas) / filas));
+  const x0 = Math.floor((ancho - (lado * 7 + gap * 6)) / 2), r = Math.round(lado * 0.26);
+  const ctx = new DrawContext(); ctx.size = new Size(ancho, alto); ctx.opaque = false; ctx.respectScreenScale = true;
+  // Letras de los días
+  ctx.setFont(Font.mediumSystemFont(Math.max(7, Math.round(cabH * 0.85)))); ctx.setTextColor(col(P.muted)); ctx.setTextAlignedCenter();
+  ['L', 'M', 'X', 'J', 'V', 'S', 'D'].forEach((x, i) => ctx.drawTextInRect(x, new Rect(x0 + i * (lado + gap), 0, lado, cabH + 2)));
+  const fs = Math.max(7, Math.round(lado * 0.45));
+  for (let f = 0; f < filas; f++) for (let c = 0; c < 7; c++) {
+    const d = new Date(y, m, f * 7 + c - pad + 1), k = dayKey(d), otro = d.getMonth() !== m; // días del mes anterior y siguiente, apagados
+    const info = infoDia(datos, k), a = otro ? 0.35 : 1;
+    const rx = x0 + c * (lado + gap), ry = cabH + gap + f * (lado + gap), rect = new Rect(rx, ry, lado, lado);
+    const fondo = { nac: P.nac, ok: P.ok, pend: P.pend, plan: P.planBg, fin: P.line }[info.cls] || P.card;
+    const caja = new Path(); caja.addRoundedRect(rect, r, r);
+    ctx.addPath(caja); ctx.setFillColor(col(info.medio ? P.card : fondo, a)); ctx.fillPath();
+    if (info.medio) { // medio día: media celda en diagonal, como en la app
+      const tri = new Path(); tri.move(new Point(rx, ry)); tri.addLine(new Point(rx + lado, ry)); tri.addLine(new Point(rx, ry + lado)); tri.closeSubpath();
+      ctx.addPath(tri); ctx.setFillColor(col(fondo, a)); ctx.fillPath();
+    }
+    if (info.cls === 'plan') { ctx.addPath(caja); ctx.setStrokeColor(col(P.plan, a)); ctx.setLineWidth(1.5); ctx.strokePath(); }
+    const texto = info.medio ? P.text : info.cls === 'nac' || info.cls === 'ok' ? P.blanco : info.cls === 'pend' ? P.oscuro : info.cls === 'fin' ? P.muted : P.text;
+    ctx.setFont(k === h ? Font.boldSystemFont(fs) : Font.mediumSystemFont(fs)); ctx.setTextColor(col(texto, a)); ctx.setTextAlignedCenter();
+    const conPunto = info.tareas && lado >= 15;
+    ctx.drawTextInRect(String(d.getDate()), new Rect(rx, ry + (lado - fs * 1.25) / 2 - (conPunto ? lado * 0.08 : 0), lado, fs * 1.3));
+    if (conPunto) { const p = Math.max(3, lado * 0.13); ctx.setFillColor(col(info.cls === 'nac' || info.cls === 'ok' ? P.blanco : P.accent, a)); ctx.fillEllipse(new Rect(rx + (lado - p) / 2, ry + lado * 0.74, p, p)); }
+    if (k === h) { const i = Math.max(1.5, lado * 0.06); ctx.setStrokeColor(col(P.text)); ctx.setLineWidth(Math.max(1.5, lado * 0.06)); ctx.strokeEllipse(new Rect(rx + i, ry + i, lado - 2 * i, lado - 2 * i)); }
+  }
+  return ctx.getImage();
 }
 function rejillaMes(st, datos, y, m, ancho, alto) {
-  const first = new Date(y, m, 1), pad = (first.getDay() + 6) % 7, n = new Date(y, m + 1, 0).getDate(), filas = Math.ceil((pad + n) / 7), h = hoy();
-  const gap = 3, lado = Math.floor(Math.min((ancho - gap * 6) / 7, (alto - 12 - gap * filas) / filas));
-  const cab = st.addStack(); cab.spacing = gap;
-  for (const x of ['L', 'M', 'X', 'J', 'V', 'S', 'D']) { const s = cab.addStack(); s.size = new Size(lado, 11); s.addSpacer(); texto(s, x, { size: 8, color: COL.muted }); s.addSpacer(); }
-  st.addSpacer(2);
-  for (let f = 0; f < filas; f++) {
-    const fila = st.addStack(); fila.spacing = gap;
-    for (let c = 0; c < 7; c++) {
-      const i = f * 7 + c - pad + 1;
-      if (i < 1 || i > n) { const v = fila.addStack(); v.size = new Size(lado, lado); continue; }
-      const k = dayKey(new Date(y, m, i));
-      celdaDia(fila, i, infoDia(datos, k), lado, k === h, false);
-    }
-    if (f < filas - 1) st.addSpacer(gap);
-  }
+  const img = st.addImage(imagenMes(datos, y, m, Math.round(ancho), Math.round(alto)));
+  img.imageSize = new Size(Math.round(ancho), Math.round(alto));
+  return img;
 }
-// Lo que hay este mes (días libres, festivos y tareas con fecha), para el lado del calendario
+// Lo que hay en ese mes (días libres, festivos y tareas con fecha desde hoy), para el lado del calendario
 function proximos(datos, y, m) {
-  const h = hoy(), fin = dayKey(new Date(y, m + 1, 0)), out = [];
+  const h = hoy(), ini = dayKey(new Date(y, m, 1)), fin = dayKey(new Date(y, m + 1, 0)), desde = h > ini ? h : ini, out = [];
   for (const a of datos.trabajo?.ausencias || []) {
     const hasta = a.hasta || a.desde;
-    if (hasta < h || a.desde > fin) continue;
+    if (hasta < desde || a.desde > fin) continue;
     const e = estadoReal(a);
-    out.push({ f: a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Ausencia'),
-      c: a.tipo === 'festivo' ? COL.nac : { ok: COL.ok, pend: COL.pend, plan: COL.plan }[CLASE[e]] || COL.ok });
+    out.push({ f: a.desde < ini ? ini : a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Ausencia'),
+      c: a.tipo === 'festivo' ? COL.nac : { ok: COL.ok, pend: COL.pend, plan: COL.plan }[CLASE[e]] || COL.ok, k: a.tipo === 'festivo' ? 'nac' : CLASE[e] || 'ok' });
   }
-  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= h && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.accent });
+  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= desde && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.accent, k: 'tarea' });
   return out.sort((a, b) => a.f.localeCompare(b.f));
 }
+// Al tocarlo se abre Scriptable con el calendario a pantalla completa, donde se puede cambiar de mes
+const URL_MES = 'scriptable:///run/Nora?vista=mes';
 function widgetMes(datos, fam) {
-  const w = new ListWidget(); w.backgroundColor = COL.bg; w.url = URL_NORA;
+  const w = new ListWidget(); w.backgroundColor = COL.bg; w.url = URL_MES;
   const d = new Date(), y = d.getFullYear(), m = d.getMonth();
   const [W, H] = TAM[fam] || TAM.medium;
   if (fam === 'small') {
-    w.setPadding(10, 10, 10, 10);
-    texto(w, MESES[m], { size: 12, peso: 'bold', color: COL.accent }); w.addSpacer(3);
-    rejillaMes(w, datos, y, m, W - 20, H - 20 - 18);
+    w.setPadding(9, 9, 9, 9);
+    const t = w.addStack(); texto(t, MESES[m], { size: 12, peso: 'bold', color: COL.accent }); t.addSpacer();
+    w.addSpacer(3);
+    rejillaMes(w, datos, y, m, W - 18, H - 18 - 18);
     return w;
   }
   if (fam === 'medium') {
-    w.setPadding(12, 12, 12, 12);
+    w.setPadding(11, 12, 11, 12);
     const fila = w.addStack(); fila.spacing = 12;
-    const izq = fila.addStack(); izq.layoutVertically();
-    const lado = H - 24;
-    rejillaMes(izq, datos, y, m, lado * 1.15, lado);
+    rejillaMes(fila, datos, y, m, 168, H - 22);
     const der = fila.addStack(); der.layoutVertically();
     const t = der.addStack(); texto(t, MESES[m], { size: 15, peso: 'bold' }); t.addSpacer(4); texto(t, String(y), { size: 15, peso: 'bold', color: COL.accent });
     der.addSpacer(6);
     const l = proximos(datos, y, m);
-    if (!l.length) texto(der, 'Nada este mes', { size: 12, color: COL.muted });
+    if (!l.length) texto(der, 'Nada más este mes', { size: 12, color: COL.muted });
     for (const x of l.slice(0, 5)) { const r = der.addStack(); r.centerAlignContent(); r.spacing = 5; punto(r, x.c, 6); texto(r, `${x.f.slice(8)} ${x.t}`, { size: 11 }); der.addSpacer(3); }
     if (l.length > 5) texto(der, `y ${l.length - 5} más`, { size: 10, color: COL.muted });
     der.addSpacer();
@@ -234,14 +251,66 @@ function widgetMes(datos, fam) {
   w.setPadding(14, 14, 12, 14);
   const t = w.addStack(); t.centerAlignContent(); texto(t, MESES[m], { size: 18, peso: 'bold' }); t.addSpacer(5); texto(t, String(y), { size: 18, peso: 'bold', color: COL.accent });
   w.addSpacer(8);
-  const g = w.addStack(); g.addSpacer(); const gi = g.addStack(); gi.layoutVertically(); g.addSpacer(); // rejilla centrada
-  rejillaMes(gi, datos, y, m, W - 28, 252);
+  rejillaMes(w, datos, y, m, W - 28, 250);
   w.addSpacer(8);
   const l = proximos(datos, y, m);
   for (const x of l.slice(0, 3)) { const r = w.addStack(); r.centerAlignContent(); r.spacing = 6; punto(r, x.c, 7); texto(r, `${x.f.slice(8)}/${x.f.slice(5, 7)}  ${x.t}`, { size: 12 }); w.addSpacer(3); }
   if (!l.length) texto(w, 'Nada más este mes', { size: 12, color: COL.muted });
   w.addSpacer();
   return w;
+}
+
+// Calendario a pantalla completa en Scriptable (al tocar el widget del mes): ‹ › cambian de mes, deslizar también.
+function htmlCalendario(datos) {
+  const meses = {};
+  const d0 = new Date(); d0.setDate(1);
+  for (let i = -12; i <= 24; i++) {
+    const d = new Date(d0.getFullYear(), d0.getMonth() + i, 1), y = d.getFullYear(), m = d.getMonth();
+    const pad = (d.getDay() + 6) % 7, filas = Math.ceil((pad + new Date(y, m + 1, 0).getDate()) / 7), dias = [];
+    for (let j = 0; j < filas * 7; j++) { const x = new Date(y, m, j - pad + 1), k = dayKey(x), inf = infoDia(datos, k); dias.push([x.getDate(), x.getMonth() !== m ? 1 : 0, inf.cls, inf.medio ? 1 : 0, inf.tareas, k]); }
+    meses[`${y}-${m}`] = { t: `${MESES[m]} <b>${y}</b>`, dias, l: proximosTodo(datos, y, m) };
+  }
+  const json = JSON.stringify({ meses, hoy: hoy(), y: d0.getFullYear(), m: d0.getMonth() }).replace(/</g, '\\u003c');
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+:root{--bg:#f2f1f7;--card:#fbfaff;--text:#23213a;--muted:#8a879c;--line:#e1dfec;--accent:#6c63d9;--planbg:#dbe6fb}
+@media(prefers-color-scheme:dark){:root{--bg:#15141f;--card:#1f1d2c;--text:#ecebf3;--muted:#8e8ba3;--line:#2d2b3d;--accent:#7c74e6;--planbg:#24304a}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;padding:18px 16px 40px;background:var(--bg);color:var(--text);font:15px -apple-system,system-ui,sans-serif}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.nav button{background:var(--card);border:1px solid var(--line);color:var(--text);width:44px;height:44px;border-radius:12px;font-size:22px}
+h1{font:600 22px Georgia,serif;margin:0}h1 b{color:var(--accent);font-weight:600}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.h{font-size:11px;color:var(--muted);text-align:center}
+.d{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:15px;position:relative;background:var(--card);border:1px solid var(--line)}
+.d.o{opacity:.35}.fin{background:var(--line);border-color:transparent;color:var(--muted)}.nac{background:#e2555e;border-color:transparent;color:#fff}
+.ok{background:#3fae8c;border-color:transparent;color:#fff}.pend{background:#f0c541;border-color:transparent;color:#23213a}.plan{background:var(--planbg);border:2px dashed #5b8def}
+.medio.ok{background:linear-gradient(135deg,#3fae8c 50%,var(--card) 50%);color:var(--text)}.medio.pend{background:linear-gradient(135deg,#f0c541 50%,var(--card) 50%);color:var(--text)}
+.hoy::after{content:"";position:absolute;inset:3px;border:2px solid var(--text);border-radius:50%}.t::before{content:"";position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
+.nac.t::before,.ok.t::before{background:#fff}
+.l{margin-top:18px}.r{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.p{width:9px;height:9px;border-radius:50%;flex:none}.f{color:var(--muted);font-size:13px;width:44px;flex:none}
+.vacio{color:var(--muted);font-size:14px;padding:10px 0}
+</style></head><body>
+<div class="nav"><button id="a">‹</button><h1 id="t"></h1><button id="s">›</button></div>
+<div class="cal" id="c"></div><div class="l" id="l"></div>
+<script>
+const D=${json};let y=D.y,m=D.m;const C={nac:'#e2555e',ok:'#3fae8c',pend:'#f0c541',plan:'#5b8def',tarea:'var(--accent)'};
+function pinta(){const k=y+'-'+m,M=D.meses[k];if(!M)return;document.getElementById('t').innerHTML=M.t;
+document.getElementById('c').innerHTML=['L','M','X','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('')+M.dias.map(([n,o,c,me,ta,f])=>'<div class="d '+c+(me?' medio':'')+(o?' o':'')+(f===D.hoy?' hoy':'')+(ta?' t':'')+'">'+n+'</div>').join('');
+document.getElementById('l').innerHTML=M.l.length?M.l.map(x=>'<div class="r"><span class="p" style="background:'+C[x.k]+'"></span><span class="f">'+x.f.slice(8)+'/'+x.f.slice(5,7)+'</span><span>'+x.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></div>').join(''):'<div class="vacio">Nada este mes</div>';}
+function mover(n){const d=new Date(y,m+n,1);if(!D.meses[d.getFullYear()+'-'+d.getMonth()])return;y=d.getFullYear();m=d.getMonth();pinta();}
+document.getElementById('a').onclick=()=>mover(-1);document.getElementById('s').onclick=()=>mover(1);document.getElementById('t').onclick=()=>{y=D.y;m=D.m;pinta();};
+let sx=null;addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60)mover(dx<0?1:-1);},{passive:true});
+pinta();
+</script></body></html>`;
+}
+// Para el calendario a pantalla completa: todo lo del mes (no solo desde hoy)
+function proximosTodo(datos, y, m) {
+  const ini = dayKey(new Date(y, m, 1)), fin = dayKey(new Date(y, m + 1, 0)), out = [];
+  for (const a of datos.trabajo?.ausencias || []) {
+    const hasta = a.hasta || a.desde;
+    if (hasta < ini || a.desde > fin) continue;
+    out.push({ f: a.desde < ini ? ini : a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Ausencia'), k: a.tipo === 'festivo' ? 'nac' : CLASE[estadoReal(a)] || 'ok' });
+  }
+  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= ini && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, k: 'tarea' });
+  return out.sort((a, b) => a.f.localeCompare(b.f));
 }
 
 // Pantalla de bloqueo (solo tareas): rectangular (3 líneas), circular (número) y en línea
@@ -270,14 +339,22 @@ function widgetAviso(msg) {
   return w;
 }
 
+async function verCalendario(cfg) {
+  const { datos, error } = await cargarDatos(cfg);
+  if (!datos) { const e = new Alert(); e.title = 'No se ha podido leer'; e.message = error; e.addAction('Vale'); await e.presentAlert(); return; }
+  const wv = new WebView(); await wv.loadHTML(htmlCalendario(datos)); await wv.present(true);
+}
 async function run() {
   let cfg = leerConfig();
+  // Al tocar el widget del mes: calendario a pantalla completa, con flechas para cambiar de mes
+  if (config.runsInApp && cfg && args.queryParameters?.vista === 'mes') { await verCalendario(cfg); return Script.complete(); }
   if (config.runsInApp) {
     const a = new Alert(); a.title = 'Nora';
-    a.addAction('Ver widget de tareas'); a.addAction('Ver widget del mes'); a.addAction(cfg ? 'Cambiar el token' : 'Configurar'); a.addCancelAction('Cerrar');
+    a.addAction('Ver widget de tareas'); a.addAction('Ver widget del mes'); a.addAction(cfg ? 'Cambiar el token' : 'Configurar'); a.addAction('Calendario'); a.addCancelAction('Cerrar');
     const op = await a.presentSheet();
     if (op === 2 || (!cfg && op >= 0)) cfg = await configurar(cfg);
     if (op === -1 || !cfg) return Script.complete();
+    if (op === 3) { await verCalendario(cfg); return Script.complete(); }
     const { datos, error } = await cargarDatos(cfg);
     if (!datos) { const e = new Alert(); e.title = 'No se ha podido leer'; e.message = error; e.addAction('Vale'); await e.presentAlert(); return Script.complete(); }
     const size = new Alert(); size.title = 'Tamaño'; ['Pequeño', 'Mediano', 'Grande'].forEach(x => size.addAction(x)); const s = await size.presentSheet();
@@ -301,4 +378,4 @@ async function run() {
   Script.complete();
 }
 
-module.exports = { run, widgetTareas, widgetMes, widgetBloqueo };
+module.exports = { run, widgetTareas, widgetMes, widgetBloqueo, htmlCalendario };

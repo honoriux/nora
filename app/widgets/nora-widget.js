@@ -495,7 +495,10 @@ async function verCalendario(cfg) {
 }
 async function run() {
   // Gasto rápido con las ventanas de Atajos: el atajo pide los datos y aquí solo se guardan (no se abre Scriptable)
-  const sp = args.shortcutParameter;
+  // (Atajos puede mandar el texto como lista de un elemento: «Text Input» con un ítem)
+  let sp = args.shortcutParameter;
+  if (Array.isArray(sp) && sp.length === 1) sp = sp[0];
+  if (typeof sp === 'string') sp = sp.trim();
   if (sp === 'categorias' || (sp && typeof sp === 'object') || (typeof sp === 'string' && sp.trim().startsWith('{'))) {
     Script.setShortcutOutput(await gastoAtajo(sp)); return Script.complete();
   }

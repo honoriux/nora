@@ -125,7 +125,7 @@ Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes v
      7. **Ejecutar script** → *Script*: **Nora**, *Parámetro* (JSON Input): el «Diccionario», **sin** «Ejecutar en la app».
      8. **Mostrar notificación** → «Resultado del script» (sale «Apuntado ✓ 12,50 € · 🛒 Supermercado (Cuenta)»).
 
-     La cuenta es la última que usaste (o la tuya, si solo hay una). La lista trae **todas tus categorías de gasto en el orden de Nora**: para tener arriba las que usas fuera de casa, ordénalas en **Gastos → ☰ → Categorías** (flechas ↑↓). Si prefieres solo las 8 más usadas en los últimos 6 meses, pon `frecuentes` en vez de `categorias` en el paso 1. Sale al momento: se guarda en el iPhone y se actualiza con cada gasto.
+     La cuenta es la última que usaste (o la tuya, si solo hay una). La lista trae **todas tus categorías de gasto en el orden de Nora**: para tener arriba las que usas fuera de casa, ordénalas en **Gastos → ☰ → Categorías** (flechas ↑↓). Si prefieres solo las 8 más usadas en los últimos 6 meses, pon `frecuentes` en vez de `categorias` en el paso 1. Se lee cada vez de GitHub, así que un cambio de orden en Nora sale en cuanto Nora sincroniza; sin conexión, usa la última lista guardada en el iPhone.
    - **Sencilla**: una sola acción **Abrir URL** → `scriptable:///run/Nora?accion=gasto` (abre Scriptable y pregunta allí, también la cuenta si tienes varias).
 4. En la pantalla de bloqueo: mantén pulsado → **Personalizar** → pantalla de bloqueo → toca uno de los botones de abajo (linterna/cámara) → **Atajo** → «Gasto». También vale para el botón de acción o el Centro de control.
 

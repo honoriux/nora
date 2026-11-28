@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-28.8';
+const APP_VERSION = 'panel-2026-11-28.9';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1327,6 +1327,7 @@ function empezarArrastre(row, y0) {
     const ids = filas().map(n => n.dataset.oid);
     row.classList.remove('arrastrando'); row.style.transform = '';
     if (row.dataset.ocol === 'cats') Savey.reordenarCats(ids);
+    else if (row.dataset.ocol === 'accs') Savey.reordenarAccs(ids);
     else {
       const coleccion = ui.tab === 'tareas' ? db.tareas : ui.lista ? db.elementos : db.listas;
       ids.forEach((id, i) => { const x = coleccion.find(c => c.id === id); if (x) x.orden = i; });

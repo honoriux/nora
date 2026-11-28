@@ -405,7 +405,7 @@ async function gastoRapido() {
   const cat = cats[ic];
 
   // 3) Cuenta: si solo hay una tuya, esa; si no, se elige (la última usada, primero)
-  const mias = actual.d.accounts.filter(x => x.personal !== false);
+  const mias = actual.d.accounts.map((a, i) => [a, i]).filter(([a]) => a.personal !== false).sort((x, y) => (x[0].orden ?? 1000 + x[1]) - (y[0].orden ?? 1000 + y[1])).map(([a]) => a); // el orden de Nora
   let ultima = null; try { ultima = Keychain.contains('nora.savey.cuenta') ? Keychain.get('nora.savey.cuenta') : null; } catch (e) { }
   let acc = mias.length === 1 ? mias[0] : null;
   if (!acc) {

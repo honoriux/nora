@@ -139,6 +139,9 @@ const cat = id => db.categories.find(c => c.id === id);
 // Categorías de un tipo en su orden: «orden» (puesto al arrastrar en Categorías, se sincroniza como un cambio más)
 // y, si no lo tienen, su posición; las nuevas, al final
 const catsDe = tp => db.categories.map((c, i) => [c, i]).filter(([c]) => c.type === tp).sort((a, b) => (a[0].orden ?? 1000 + a[1]) - (b[0].orden ?? 1000 + b[1])).map(([c]) => c);
+// Cuentas en su orden (igual que las categorías: «orden» al arrastrar en Editar cuentas; sin él, su posición)
+const accsOrden = () => db.accounts.map((a, i) => [a, i]).sort((x, y) => (x[0].orden ?? 1000 + x[1]) - (y[0].orden ?? 1000 + y[1])).map(([a]) => a);
+function reordenarAccs(ids) { ids.forEach((id, i) => { const a = acc(id); if (a) a.orden = i; }); save(); render(); }
 function reordenarCats(ids) { ids.forEach((id, i) => { const c = cat(id); if (c) c.orden = i; }); save(); render(); }
 const acc = id => db.accounts.find(a => a.id === id);
 const soft = (hex, a = .2) => hex + Math.round(a * 255).toString(16).padStart(2, '0');
@@ -384,7 +387,7 @@ function viewIdeas() {
 function viewAccounts() {
   const b = balances();
   return `<div class="networth"><div class="v">${money(netWorth())}</div><div class="small">Valor neto</div></div>
-    ${db.accounts.map(a => `<button class="acard" data-act="editAcc" data-id="${a.id}"><div><div class="n">${esc(a.name)}${a.personal === false ? ' <span class="small">· no es tu dinero</span>' : ''}</div><div class="b">${money(b[a.id] || 0)}</div></div>
+    ${accsOrden().map(a => `<button class="acard" data-act="editAcc" data-id="${a.id}"><div><div class="n">${esc(a.name)}${a.personal === false ? ' <span class="small">· no es tu dinero</span>' : ''}</div><div class="b">${money(b[a.id] || 0)}</div></div>
       <span class="sq" style="background:${soft(a.color, .65)}">${a.icon}</span></button>`).join('')}
     <button class="addcard" data-act="newAcc">+ Toque para agregar una cuenta</button>
     <div style="margin-top:16px"><button class="btn blue" style="width:100%" data-act="newTransfer">⇄ Realizar una transferencia</button></div>`;
@@ -403,7 +406,7 @@ function pickList(title, items, current, onPick) {
 }
 function pickAccount(current, onPick, withAll = false) {
   const b = balances();
-  const items = (withAll ? [['all', 'Todas las cuentas']] : []).concat(db.accounts.map(a => [a.id, `${a.icon} ${esc(a.name)} <span class="small">${money(b[a.id] || 0)}</span>`]));
+  const items = (withAll ? [['all', 'Todas las cuentas']] : []).concat(accsOrden().map(a => [a.id, `${a.icon} ${esc(a.name)} <span class="small">${money(b[a.id] || 0)}</span>`]));
   pickList('Seleccionar cuenta', items, current, onPick);
 }
 function pickCategory(type, current, onPick) {
@@ -641,20 +644,15 @@ function openAccountEdit(a) {
 function openAccountsList() {
   openSheet({
     cls: 'full',
-    render: () => { const b = balances(); return `${head('Cuentas')}${db.accounts.map((a, i) => `<div style="display:flex;gap:6px;align-items:center"><button class="acard" style="flex:1" data-act="edit" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="b">${money(b[a.id] || 0)}</div></div><span class="sq" style="background:${soft(a.color, .65)}">${a.icon}</span></button>
-        <div style="display:flex;flex-direction:column;margin-bottom:12px"><button class="iconbtn" style="height:30px" data-act="up" data-i="${i}">▲</button><button class="iconbtn" style="height:30px" data-act="dn" data-i="${i}">▼</button></div></div>`).join('')}
+    render: () => { const b = balances(); return `${head('Cuentas')}<div class="small" style="margin:4px 0 10px">Mantén pulsada una cuenta y arrástrala para cambiar el orden.</div>
+      <div>${accsOrden().map(a => `<div data-oid="${a.id}" data-ogrp="accs" data-ocol="accs" style="border-radius:14px"><button class="acard" style="width:100%" data-act="edit" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="b">${money(b[a.id] || 0)}</div></div><span class="sq" style="background:${soft(a.color, .65)}">${a.icon}</span></button></div>`).join('')}</div>
       <button class="addcard" data-act="add">+ Toque para agregar una cuenta</button>
       <div class="form-foot"><button class="btn blue" data-act="transfer">⇄ Realizar una transferencia</button></div>`; },
     actions: {
       edit: (t, s) => openAccountEdit(acc(t.dataset.id)), add: () => openAccountEdit(null),
       transfer: () => openTxForm(null, 'tx', { type: 'transfer' }),
-      up: (t, s) => move(db.accounts, +t.dataset.i, -1, s), dn: (t, s) => move(db.accounts, +t.dataset.i, 1, s),
     },
   });
-}
-function move(arr, i, d, s) {
-  const j = i + d; if (j < 0 || j >= arr.length) return;
-  [arr[i], arr[j]] = [arr[j], arr[i]]; save(); render();
 }
 
 /* ---------------- Categorías ---------------- */
@@ -883,8 +881,8 @@ function openMenu() {
       ${Object.entries(PANTALLAS).map(([k, [n, ic]]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="ir" data-p="${k}"><span style="color:var(--accent);width:24px">${I[ic]}</span>${n}</button>`).join('')}
       <div class="menu-sep"></div>
       <button data-act="rec"><span style="color:var(--accent);width:24px">${I.repeat}</span>Recurrente</button>
-      <button data-act="accs"><span style="color:var(--accent);width:24px">${I.wallet}</span>Editar cuentas</button>
-      <button data-act="cats"><span style="color:var(--accent);width:24px">${I.shapes}</span>Categorías</button></div>`,
+      <button data-act="cats"><span style="color:var(--accent);width:24px">${I.shapes}</span>Categorías</button>
+      <button data-act="accs"><span style="color:var(--accent);width:24px">${I.wallet}</span>Editar cuentas</button></div>`,
     actions: {
       ir: (t, s) => { s.close(); ui.tab = t.dataset.p; render(); window.scrollTo(0, 0); },
       rec: (t, s) => { s.close(); openRecurringList(); },
@@ -1137,7 +1135,7 @@ return {
   resumenMes: () => { const d = new Date(), s = monthStats(d.getFullYear(), d.getMonth(), 'all'); return { ...s, mes: MONTHS_L[d.getMonth()], gastado: money(s.exp), balance: money(s.bal, { sign: true }) }; },
   // Al abrir la app o tras un rato sin usarla: Línea temporal del mes actual
   reiniciar: () => { const d = new Date(); ui.tab = 'timeline'; ui.y = d.getFullYear(); ui.m = d.getMonth(); saveUi(); },
-  reordenarCats,
+  reordenarCats, reordenarAccs,
   irAlMes: () => { const d = new Date(); ui.y = d.getFullYear(); ui.m = d.getMonth(); ui.tab = 'home'; },
   swipe: dx => { if (ui.tab !== 'accounts') (dx < 0 ? mainActions.nextMonth : mainActions.prevMonth)(); },
   alVolver: () => { if (processRecurring()) render(); syncNow(); },

@@ -3,7 +3,8 @@
 // Lee datos.json de panel-data con un token de SOLO LECTURA guardado en el llavero del iPhone (Keychain de Scriptable).
 // Parámetro del widget: «tareas» (por defecto) o «mes» (calendario como la vista Mes de Trabajo); añade «claro» para el tema claro (por defecto, oscuro).
 // Tamaños: pequeño, mediano y grande; en la pantalla de bloqueo, rectangular, circular y en línea (tareas).
-// No envía nada a ningún sitio: solo lee de la API de GitHub.
+// Además, «Gasto rápido» (scriptable:///run/Nora?accion=gasto, desde Atajos): apunta un gasto en savey-data sin abrir Nora.
+// Solo habla con la API de GitHub: lee panel-data y, en el gasto rápido, lee y escribe savey-data.
 
 const URL_NORA = 'https://honoriux.github.io/panel/';
 const CLAVE = 'nora.widget.config'; // { owner, repo, token } en el llavero
@@ -343,19 +344,113 @@ function widgetAviso(msg) {
   return w;
 }
 
+// ---------- Gasto rápido (desde Atajos o la pantalla de bloqueo) ----------
+// scriptable:///run/Nora?accion=gasto → importe y nota, categoría y (si hay varias) cuenta, y lo apunta directamente
+// en savey-data (datos.json), como un gasto más: Nora (Gastos) lo recibe al sincronizar.
+// Usa otro token (savey-data, Contents: lectura y escritura), también solo en el llavero del iPhone.
+const CLAVE_SAVEY = 'nora.savey.config';
+const leerSavey = () => { try { return Keychain.contains(CLAVE_SAVEY) ? JSON.parse(Keychain.get(CLAVE_SAVEY)) : null; } catch (e) { return null; } };
+async function configurarSavey(previa) {
+  const a = new Alert();
+  a.title = 'Gasto rápido';
+  a.message = 'Para apuntar gastos hace falta un token de GitHub de savey-data con Contents: Read and write. Se guarda solo en el llavero de este iPhone.';
+  a.addTextField('Usuario de GitHub', previa?.owner || leerConfig()?.owner || 'honoriux');
+  a.addTextField('Repositorio', previa?.repo || 'savey-data');
+  a.addSecureTextField('Token (github_pat_…)', '');
+  a.addAction('Guardar'); a.addCancelAction('Cancelar');
+  if (await a.presentAlert() === -1) return previa;
+  const cfg = { owner: a.textFieldValue(0).trim(), repo: a.textFieldValue(1).trim(), token: a.textFieldValue(2).trim() || previa?.token || '' };
+  Keychain.set(CLAVE_SAVEY, JSON.stringify(cfg));
+  return cfg;
+}
+async function aviso(titulo, msg) { const a = new Alert(); a.title = titulo; a.message = msg; a.addAction('Vale'); await a.presentAlert(); }
+const uidGasto = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const euros = c => (c / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' €';
+async function gastoRapido() {
+  let cfg = leerSavey();
+  if (!cfg) cfg = await configurarSavey(null);
+  if (!cfg?.token) return;
+  const api = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/datos.json`;
+  const cab = accept => ({ Authorization: `Bearer ${cfg.token}`, Accept: accept, 'X-GitHub-Api-Version': '2022-11-28' });
+  // sha (para no pisar cambios) y contenido tal cual (UTF-8, con emojis)
+  async function leer() {
+    const m = new Request(api); m.headers = cab('application/vnd.github+json');
+    const meta = await m.loadJSON();
+    if (m.response.statusCode !== 200) throw new Error(m.response.statusCode === 404 ? 'No se encuentra savey-data (revisa usuario, repositorio y token).' : `GitHub ${m.response.statusCode}: revisa el token.`);
+    const r = new Request(api); r.headers = cab('application/vnd.github.raw+json');
+    const d = JSON.parse(await r.loadString());
+    if (!Array.isArray(d.transactions) || !Array.isArray(d.categories)) throw new Error('Ese datos.json no es de Savey.');
+    return { sha: meta.sha, d };
+  }
+  let actual;
+  try { actual = await leer(); } catch (e) { return aviso('No se ha podido leer Savey', e.message); }
+
+  // 1) Importe y nota
+  const a = new Alert(); a.title = 'Nuevo gasto';
+  const imp = a.addTextField('Importe (€)', ''); imp.setDecimalPadKeyboard();
+  a.addTextField('Nota (opcional)', '');
+  a.addAction('Siguiente'); a.addCancelAction('Cancelar');
+  if (await a.presentAlert() === -1) return;
+  const cents = Math.round(parseFloat(a.textFieldValue(0).replace(/\s/g, '').replace(',', '.')) * 100);
+  if (!(cents > 0)) return aviso('Importe no válido', 'Escribe el importe, por ejemplo 12,50.');
+  const nota = a.textFieldValue(1).trim();
+
+  // 2) Categoría (las de gasto, en el orden de Savey, sin las ocultas)
+  const cats = actual.d.categories.filter(c => c.type === 'expense' && !c.hidden);
+  const s = new Alert(); s.title = euros(cents); s.message = '¿En qué?';
+  cats.forEach(c => s.addAction(`${c.icon || '❔'} ${c.name}`)); s.addCancelAction('Cancelar');
+  const ic = await s.presentSheet();
+  if (ic === -1) return;
+  const cat = cats[ic];
+
+  // 3) Cuenta: si solo hay una tuya, esa; si no, se elige (la última usada, primero)
+  const mias = actual.d.accounts.filter(x => x.personal !== false);
+  let ultima = null; try { ultima = Keychain.contains('nora.savey.cuenta') ? Keychain.get('nora.savey.cuenta') : null; } catch (e) { }
+  let acc = mias.length === 1 ? mias[0] : null;
+  if (!acc) {
+    const orden = [...mias].sort((x, y) => (y.id === ultima) - (x.id === ultima));
+    const c = new Alert(); c.title = `${euros(cents)} · ${cat.icon || ''} ${cat.name}`; c.message = '¿Con qué cuenta?';
+    orden.forEach(x => c.addAction(`${x.icon || '💳'} ${x.name}`)); c.addCancelAction('Cancelar');
+    const i = await c.presentSheet();
+    if (i === -1) return;
+    acc = orden[i];
+  }
+  try { Keychain.set('nora.savey.cuenta', acc.id); } catch (e) { }
+
+  // 4) Guardar en savey-data (si otro dispositivo guardó a la vez, se vuelve a leer y se repite)
+  const tx = { id: uidGasto(), type: 'expense', amount: cents, cat: cat.id, acc: acc.id, to: null, note: nota, date: new Date().toISOString(), u: Date.now() };
+  for (let intento = 0; intento < 4; intento++) {
+    if (intento) { try { actual = await leer(); } catch (e) { return aviso('No se ha podido guardar', e.message); } }
+    const d = { ...actual.d, transactions: [...actual.d.transactions, tx] };
+    const p = new Request(api); p.method = 'PUT';
+    p.headers = { ...cab('application/vnd.github+json'), 'Content-Type': 'application/json' };
+    p.body = JSON.stringify({ message: 'Gasto rápido desde el iPhone (Scriptable)', content: Data.fromString(JSON.stringify(d)).toBase64String(), sha: actual.sha });
+    await p.loadString();
+    const st = p.response.statusCode;
+    if (st === 200 || st === 201) return aviso('Apuntado ✓', `${euros(cents)} · ${cat.icon || ''} ${cat.name}${nota ? ` · ${nota}` : ''}\n${acc.icon || ''} ${acc.name}`);
+    if (st !== 409 && st !== 422) return aviso('No se ha podido guardar', `GitHub ${st}. Revisa que el token tenga permiso de escritura en savey-data.`);
+  }
+  return aviso('No se ha podido guardar', 'Otro dispositivo estaba guardando a la vez. Inténtalo otra vez.');
+}
+
 async function verCalendario(cfg) {
   const { datos, error } = await cargarDatos(cfg);
   if (!datos) { const e = new Alert(); e.title = 'No se ha podido leer'; e.message = error; e.addAction('Vale'); await e.presentAlert(); return; }
   const wv = new WebView(); await wv.loadHTML(htmlCalendario(datos)); await wv.present(true);
 }
 async function run() {
+  // Gasto rápido: desde Atajos (scriptable:///run/Nora?accion=gasto) o con el parámetro «gasto»
+  if (args.queryParameters?.accion === 'gasto' || args.shortcutParameter === 'gasto') { await gastoRapido(); return Script.complete(); }
   let cfg = leerConfig();
   // Al tocar el widget del mes: calendario a pantalla completa, con flechas para cambiar de mes
   if (config.runsInApp && cfg && args.queryParameters?.vista === 'mes') { await verCalendario(cfg); return Script.complete(); }
   if (config.runsInApp) {
     const a = new Alert(); a.title = 'Nora';
-    a.addAction('Ver widget de tareas'); a.addAction('Ver widget del mes'); a.addAction(cfg ? 'Cambiar el token' : 'Configurar'); a.addAction('Calendario'); a.addCancelAction('Cerrar');
+    a.addAction('Ver widget de tareas'); a.addAction('Ver widget del mes'); a.addAction(cfg ? 'Cambiar el token' : 'Configurar'); a.addAction('Calendario');
+    a.addAction('Apuntar un gasto'); a.addAction(leerSavey() ? 'Cambiar el token de gastos' : 'Configurar el gasto rápido'); a.addCancelAction('Cerrar');
     const op = await a.presentSheet();
+    if (op === 4) { await gastoRapido(); return Script.complete(); }
+    if (op === 5) { await configurarSavey(leerSavey()); return Script.complete(); }
     if (op === 2 || (!cfg && op >= 0)) cfg = await configurar(cfg);
     if (op === -1 || !cfg) return Script.complete();
     if (op === 3) { await verCalendario(cfg); return Script.complete(); }

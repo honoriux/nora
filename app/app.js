@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-28.5';
+const APP_VERSION = 'panel-2026-11-28.6';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -344,6 +344,7 @@ function openTareaForm(existing, preset = {}) {
       ${f.fecha ? `<button class="link" data-act="sinFecha">Quitar fecha</button>
         <div class="frow"><span>Se repite</span><span class="v">${f.repite ? textoRepite(f.repite) : 'No'} ›</span><select class="overlay" data-on="unidad">${opt('', 'No se repite', f.repite?.unidad)}${Object.entries(UNIDADES).map(([k, [, pl]]) => opt(k, 'Cada X ' + pl, f.repite?.unidad)).join('')}</select></div>
         ${f.repite ? `<div class="field"><label>Cada cuántos ${UNIDADES[f.repite.unidad][1]}</label><input data-input="cada" inputmode="numeric" value="${esc(cadaTxt)}"></div>` : ''}
+        <button class="set-row" data-act="cumple"><span class="t">🎂 Es un cumpleaños<div class="small">${f.tipo === 'cumple' ? 'Se repite cada año, avisa 7 días antes y va a tu calendario de cumpleaños de Google.' : 'Para que se repita cada año y vaya a tu calendario de cumpleaños de Google.'}</div></span><span class="switch ${f.tipo === 'cumple' ? 'on' : ''}"></span></button>
         <div class="frow"><span>Avisar</span><span class="v">${f.avisoDias == null ? 'Solo la semana que toca' : f.avisoDias + ' días antes'} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', f.avisoDias)}${avisos.map(n => opt(n, n + ' días antes', f.avisoDias)).join('')}</select></div>`
         : '<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o que te avise con antelación.</div>'}
       <div class="field"><label>Prioridad</label>${seg('prioridad', Object.fromEntries(Object.entries(PRIORIDADES).map(([k, v]) => [k, v.n])))}</div>
@@ -368,6 +369,12 @@ function openTareaForm(existing, preset = {}) {
       unidad: (t, s) => { f.repite = t.value ? { cada: parseInt(cadaTxt, 10) || 1, unidad: t.value } : null; s.refresh(); },
       aviso: (t, s) => { f.avisoDias = t.value === '' ? null : +t.value; s.refresh(); },
       verIconos: (t, s) => { verIconos = !verIconos; s.refresh(); },
+      // Cumpleaños: cada año, aviso 7 días antes, personal y con 🎂; el workflow de panel-data lo pasa a Google (calendario de cumpleaños)
+      cumple: (t, s) => {
+        if (f.tipo === 'cumple') f.tipo = null;
+        else { f.tipo = 'cumple'; f.repite = { cada: 1, unidad: 'años' }; cadaTxt = '1'; if (f.avisoDias == null) f.avisoDias = 7; f.icono = f.icono || '🎂'; f.ambito = 'personal'; }
+        s.refresh();
+      },
       icono: (t, s) => { f.icono = f.icono === t.dataset.v ? null : t.dataset.v; s.refresh(); },
       sinIcono: (t, s) => { f.icono = null; s.refresh(); },
       iconoLibre: accionEmoji(e => f.icono = e),

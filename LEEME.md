@@ -109,6 +109,14 @@ Dos widgets para la pantalla de inicio, con los colores de Nora (claro y oscuro)
 4. Ejecútalo (▶) → **Configurar**: usuario `honoriux`, repositorio `panel-data` y el token. Se guarda solo en el llavero del iPhone. Desde ahí mismo puedes ver los widgets en cada tamaño.
 5. En la pantalla de inicio: mantén pulsado → **+** → Scriptable → elige el tamaño → **Editar widget**: *Script* = **Nora** y *Parámetro* = `tareas` o `mes` (tema oscuro), o `tareas claro` / `mes claro` (tema claro). En la pantalla de inicio iOS no le dice al widget si el iPhone está en modo oscuro, por eso el tema se elige aquí; no depende del tema de Nora.
 
+### Gasto rápido (desde la pantalla de bloqueo)
+
+Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes varias tuyas; la última usada sale primero). Va directo a `savey-data` y Nora lo recibe al sincronizar.
+1. Crea otro token: [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), nombre `nora-gastos`, solo `savey-data`, *Contents*: **Read and write**.
+2. En Scriptable, ejecuta **Nora** → **Configurar el gasto rápido** y ponlo (usuario, `savey-data` y el token; se guarda solo en el llavero).
+3. En **Atajos**: nuevo atajo «Gasto» con la acción **Abrir URL** → `scriptable:///run/Nora?accion=gasto`.
+4. En la pantalla de bloqueo: mantén pulsado → **Personalizar** → pantalla de bloqueo → toca uno de los botones de abajo (linterna/cámara) → **Atajo** → «Gasto». También vale para el botón de acción o el Centro de control.
+
 El código del widget vive en este repositorio (`app/widgets/nora-widget.js`): cuando lo cambiemos, el iPhone lo coge solo. Tocar el widget **del mes** abre Scriptable con el calendario a pantalla completa, donde se cambia de mes con ‹ › o deslizando (los widgets no admiten botones). Tocar el de **tareas** abre Nora en Safari (iOS no deja abrir la app instalada desde un widget de otra app).
 
 ## 6. Google Calendar
@@ -126,7 +134,7 @@ Los cambios tardan como mucho una hora en llegar. Si tienes prisa: **Configuraci
 2. **Activa la API:** *APIs y servicios → Biblioteca →* **Google Calendar API** → *Habilitar*.
 3. **Cuenta de servicio** (el «usuario robot» de Nora): *IAM y administración → Cuentas de servicio → Crear cuenta de servicio*, nombre `nora`, sin roles → *Listo*. Ábrela → *Claves → Agregar clave → Crear clave nueva → JSON*: se descarga un archivo. Copia también su correo (`nora@….iam.gserviceaccount.com`).
 4. **Calendario «Nora»:** en [Google Calendar](https://calendar.google.com) (en el ordenador) → *Otros calendarios → + → Crear calendario* → «Nora». En su *Configuración y uso compartido*: *Compartir con determinadas personas → Añadir* el correo de la cuenta de servicio con permiso **Hacer cambios en eventos**. Más abajo, en *Integrar el calendario*, copia el **ID del calendario**.
-5. **Cumpleaños:** el calendario «Cumpleaños» de Google sale de Contactos y la cuenta de servicio no puede verlo (tampoco compartiendo tu calendario principal: probado). Crea otro calendario, por ejemplo «Cumples», compártelo con la cuenta de servicio con permiso **Ver todos los detalles de los eventos**, copia su ID y apunta en él cada cumpleaños como evento de día completo que se repite **cada año**.
+5. **Cumpleaños:** el calendario «Cumpleaños» de Google sale de Contactos y la cuenta de servicio no puede verlo (tampoco compartiendo tu calendario principal: probado). Crea otro calendario, por ejemplo «Cumples», compártelo con la cuenta de servicio con permiso **Hacer cambios en eventos** (para que los cumpleaños que crees en Nora también lleguen a Google), copia su ID y apunta en él cada cumpleaños como evento de día completo que se repite **cada año**.
 6. **Secrets** en `panel-data` (*Settings → Secrets and variables → Actions → New repository secret*):
    - `GOOGLE_SA_KEY`: el **contenido entero** del archivo JSON descargado.
    - `GCAL_NORA`: el ID del calendario «Nora».

@@ -117,14 +117,15 @@ Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes v
 3. En **Atajos**, crea el atajo «Gasto». Hay dos formas:
    - **Rápida (recomendada)**: las ventanas son las de Atajos y Scriptable no llega a abrirse. Acciones, en orden:
      1. **Ejecutar script** (de Scriptable) → *Script*: **Nora**, *Parámetro*: `categorias`, y **desactiva «Ejecutar en la app»**.
-     2. **Elegir de la lista** → *Lista*: «Resultado del script»; *Indicación*: «¿En qué?».
-     3. **Solicitar entrada** → *Tipo*: **Número** (con decimales); *Indicación*: «Importe».
-     4. (Opcional) **Solicitar entrada** → *Tipo*: Texto; *Indicación*: «Nota». Si la dejas vacía, no pasa nada.
-     5. **Diccionario** con tres claves de texto: `importe` = «Entrada proporcionada» del paso 3, `categoria` = «Elemento elegido», `nota` = la entrada del paso 4 (o déjala vacía).
-     6. **Ejecutar script** → *Script*: **Nora**, *Parámetro*: el «Diccionario», **sin** «Ejecutar en la app».
-     7. **Mostrar notificación** → «Resultado del script» (sale «Apuntado ✓ 12,50 € · 🛒 Supermercado (Cuenta)»).
+     2. **Dividir texto** → «Resultado del script» por **Saltos de línea** (así la lista muestra el nombre de cada categoría, sin números delante).
+     3. **Elegir de la lista** → *Lista*: «Texto dividido»; *Indicación*: «¿En qué?».
+     4. **Solicitar entrada** → *Tipo*: **Número** (con decimales); *Indicación*: «Importe».
+     5. (Opcional) **Solicitar entrada** → *Tipo*: Texto; *Indicación*: «Nota». Si la dejas vacía, no pasa nada.
+     6. **Diccionario** con tres claves de texto: `importe` = «Entrada proporcionada» del paso 4, `categoria` = «Elemento elegido», `nota` = la entrada del paso 5 (o déjala vacía).
+     7. **Ejecutar script** → *Script*: **Nora**, *Parámetro* (JSON Input): el «Diccionario», **sin** «Ejecutar en la app».
+     8. **Mostrar notificación** → «Resultado del script» (sale «Apuntado ✓ 12,50 € · 🛒 Supermercado (Cuenta)»).
 
-     La cuenta es la última que usaste (o la tuya, si solo hay una). La lista de categorías sale al momento: se guarda en el iPhone y se actualiza con cada gasto.
+     La cuenta es la última que usaste (o la tuya, si solo hay una). La lista trae solo tus **8 categorías más usadas** en los últimos 6 meses, la más usada primero (si usas menos, se completa con las primeras de Savey); para verlas todas, pon `todas` en vez de `categorias` en el paso 1. Sale al momento: se guarda en el iPhone y se actualiza con cada gasto.
    - **Sencilla**: una sola acción **Abrir URL** → `scriptable:///run/Nora?accion=gasto` (abre Scriptable y pregunta allí, también la cuenta si tienes varias).
 4. En la pantalla de bloqueo: mantén pulsado → **Personalizar** → pantalla de bloqueo → toca uno de los botones de abajo (linterna/cámara) → **Atajo** → «Gasto». También vale para el botón de acción o el Centro de control.
 

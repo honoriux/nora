@@ -426,20 +426,39 @@ async function gastoRapido() {
 
 // ---------- Gasto rápido con las ventanas de Atajos (sin abrir Scriptable) ----------
 // En Atajos, acción «Ejecutar script» de Scriptable (script Nora, sin «Ejecutar en la app»):
-//  - parámetro «categorias» → devuelve la lista de categorías de gasto («🛒 Supermercado»…) para «Elegir de la lista».
-//    Sale al momento de la última copia guardada (se refresca en cada gasto); la primera vez, de GitHub.
+//  - parámetro «categorias» → las categorías de gasto que más usas (8), una por línea («🛒 Supermercado»…), para
+//    «Dividir texto» + «Elegir de la lista»; «todas» → todas. Salen al momento de la copia del iPhone (se refresca en
+//    cada gasto); la primera vez, de GitHub.
 //  - parámetro = diccionario { importe, categoria, nota } → apunta el gasto (cuenta: la última usada o la tuya única)
 //    y devuelve el texto «Apuntado ✓ …» para mostrarlo en una notificación.
 const cacheCats = fm.joinPath(fm.documentsDirectory(), 'nora-categorias.json');
 const nombreCat = c => `${c.icon || '❔'} ${c.name}`;
-function guardarCategorias(d) { try { fm.writeString(cacheCats, JSON.stringify(d.categories.filter(c => c.type === 'expense' && !c.hidden).map(c => ({ id: c.id, n: nombreCat(c) })))); } catch (e) { } }
+// Se guardan todas (en el orden de Savey) y las más usadas en gastos de los últimos 6 meses (MAX_FRECUENTES; si hay
+// pocas usadas, se completa con las primeras de Savey)
+const MAX_FRECUENTES = 8;
+function guardarCategorias(d) {
+  try {
+    const todas = d.categories.filter(c => c.type === 'expense' && !c.hidden);
+    const desde = new Date(Date.now() - 183 * 864e5).toISOString(), usos = {};
+    for (const x of d.transactions) if (x.type === 'expense' && x.date >= desde && x.cat) usos[x.cat] = (usos[x.cat] || 0) + 1;
+    const frec = todas.filter(c => usos[c.id]).sort((a, b) => usos[b.id] - usos[a.id]).slice(0, MAX_FRECUENTES);
+    for (const c of todas) if (frec.length < MAX_FRECUENTES && !frec.includes(c)) frec.push(c);
+    fm.writeString(cacheCats, JSON.stringify({ todas: todas.map(nombreCat), frecuentes: frec.map(nombreCat) }));
+  } catch (e) { }
+}
+// Para «Elegir de la lista» de Atajos: una categoría por línea (con «Dividir texto» en el atajo); así se ve el nombre
+// y no un número delante (una lista devuelta tal cual le llega a Atajos como diccionario 0, 1, 2…)
+function listaCategorias(cual) {
+  const c = JSON.parse(fm.readString(cacheCats));
+  return (Array.isArray(c) ? c.map(x => x.n) : c[cual === 'todas' ? 'todas' : 'frecuentes']).join('\n');
+}
 async function gastoAtajo(param) {
   const cfg = leerSavey();
   if (!cfg?.token) return 'Falta configurar el gasto rápido: abre Scriptable, ejecuta Nora → Configurar el gasto rápido.';
   const api = saveyApi(cfg);
-  if (param === 'categorias') {
-    if (fm.fileExists(cacheCats)) return JSON.parse(fm.readString(cacheCats)).map(c => c.n);
-    try { const { d } = await api.leer(); guardarCategorias(d); return JSON.parse(fm.readString(cacheCats)).map(c => c.n); } catch (e) { return [`Error: ${e.message}`]; }
+  if (param === 'categorias' || param === 'todas') {
+    if (fm.fileExists(cacheCats)) { const c = JSON.parse(fm.readString(cacheCats)); if (!Array.isArray(c)) return listaCategorias(param); }
+    try { const { d } = await api.leer(); guardarCategorias(d); return listaCategorias(param); } catch (e) { return `Error: ${e.message}`; }
   }
   const p = typeof param === 'string' ? (() => { try { return JSON.parse(param); } catch (e) { return {}; } })() : param || {};
   const cents = Math.round(parseFloat(String(p.importe ?? '').replace(/\s/g, '').replace(',', '.')) * 100);
@@ -499,7 +518,7 @@ async function run() {
   let sp = args.shortcutParameter;
   if (Array.isArray(sp) && sp.length === 1) sp = sp[0];
   if (typeof sp === 'string') sp = sp.trim();
-  if (sp === 'categorias' || (sp && typeof sp === 'object') || (typeof sp === 'string' && sp.trim().startsWith('{'))) {
+  if (sp === 'categorias' || sp === 'todas' || (sp && typeof sp === 'object') || (typeof sp === 'string' && sp.trim().startsWith('{'))) {
     Script.setShortcutOutput(await gastoAtajo(sp)); return Script.complete();
   }
   // Gasto rápido con ventanas de Scriptable: scriptable:///run/Nora?accion=gasto, o el parámetro «gasto»

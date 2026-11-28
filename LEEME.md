@@ -129,7 +129,7 @@ Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes v
    - **Sencilla**: una sola acción **Abrir URL** → `scriptable:///run/Nora?accion=gasto` (abre Scriptable y pregunta allí, también la cuenta si tienes varias).
 4. En la pantalla de bloqueo: mantén pulsado → **Personalizar** → pantalla de bloqueo → toca uno de los botones de abajo (linterna/cámara) → **Atajo** → «Gasto». También vale para el botón de acción o el Centro de control.
 
-El código del widget vive en este repositorio (`app/widgets/nora-widget.js`): cuando lo cambiemos, el iPhone lo coge solo. Tocar el widget **del mes** abre Scriptable con el calendario a pantalla completa, donde se cambia de mes con ‹ › o deslizando (los widgets no admiten botones). Tocar el de **tareas** abre Nora en Safari (iOS no deja abrir la app instalada desde un widget de otra app).
+El código del widget vive en este repositorio (`app/widgets/nora-widget.js`): cuando lo cambiemos, el iPhone lo coge solo. Tocar el widget **del mes** abre Scriptable con el calendario a pantalla completa, donde se cambia de mes con ‹ › o deslizando (los widgets no admiten botones). Tocar el de **tareas** (también en la pantalla de bloqueo) abre Scriptable con la lista completa de tareas pendientes (Todas, Personal y Trabajo), solo para consultar. iOS siempre abre alguna app al tocar un widget, y la app instalada de Nora no se puede abrir desde el widget de otra app.
 
 ## 6. Google Calendar
 

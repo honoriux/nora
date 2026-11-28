@@ -7,6 +7,8 @@
 // Solo habla con la API de GitHub: lee panel-data y, en el gasto rápido, lee y escribe savey-data.
 
 const URL_NORA = 'https://honoriux.github.io/panel/';
+// Al tocar el widget de tareas (o el de la pantalla de bloqueo): la lista completa en Scriptable, solo para consultar
+const URL_TAREAS = 'scriptable:///run/Nora?vista=tareas';
 const CLAVE = 'nora.widget.config'; // { owner, repo, token } en el llavero
 
 // ---------- Colores (los de Nora, claro y oscuro) ----------
@@ -141,7 +143,7 @@ function cabecera(w, titulo, derecha) {
 }
 
 function widgetTareas(datos, fam) {
-  const w = new ListWidget(); w.backgroundColor = COL.bg; w.url = URL_NORA;
+  const w = new ListWidget(); w.backgroundColor = COL.bg; w.url = URL_TAREAS;
   const grande = fam === 'large' || fam === 'extraLarge', peq = fam === 'small';
   w.setPadding(peq ? 12 : 13, 14, peq ? 10 : 11, 14);
   const grupos = gruposTareas(datos), total = grupos.reduce((s, g) => s + g[2].length, 0);
@@ -350,7 +352,7 @@ function proximosTodo(datos, y, m) {
 
 // Pantalla de bloqueo (solo tareas): rectangular (3 líneas), circular (número) y en línea
 function widgetBloqueo(datos, fam) {
-  const w = new ListWidget(); w.url = URL_NORA;
+  const w = new ListWidget(); w.url = URL_TAREAS;
   const grupos = gruposTareas(datos), l = grupos.flatMap(g => g[2]);
   const venc = grupos.find(g => g[0] === 'Vencidas')?.[2].length || 0, deHoy = grupos.find(g => g[0] === 'Hoy')?.[2].length || 0;
   if (fam === 'accessoryCircular') {
@@ -526,6 +528,45 @@ function saveyApi(cfg) {
   return { leer, guardar };
 }
 
+// Lista completa de tareas pendientes a pantalla completa: Todas / Personal / Trabajo, por fecha como en Nora
+// (sin fecha arriba; cumpleaños lejanos plegados al final). Solo lectura: para cambiar algo, en Nora.
+function htmlTareas(datos) {
+  const h = hoy(), fs = finSemana(), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const pend = (datos.tareas || []).filter(t => t.estado !== 'hecha').sort(porTarea);
+  const fila = t => ({ a: t.ambito === 'trabajo' ? 'trabajo' : 'personal', c: t.tipo === 'cumple' && !enAviso(t), p: t.prioridad || 'media',
+    h: `<span class="tit">${esc(`${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`)}</span>${t.fecha ? `<span class="f ${t.fecha < h ? 'v' : t.fecha === h ? 'h' : ''}">${t.fecha < h ? cuando(t.fecha) : t.fecha === h ? 'hoy' : cuando(t.fecha) + (diasHasta(t.fecha) >= 7 && t.fecha.slice(0, 4) !== h.slice(0, 4) ? '/' + t.fecha.slice(2, 4) : '')}</span>` : ''}` });
+  const grupos = [['Sin fecha', l => l.filter(t => !t.fecha)], ['Vencidas', l => l.filter(t => t.fecha && t.fecha < h)], ['Hoy', l => l.filter(t => t.fecha === h)],
+    ['Esta semana', l => l.filter(t => t.fecha && t.fecha > h && t.fecha <= fs)], ['Más adelante', l => l.filter(t => t.fecha && t.fecha > fs)]]
+    .map(([n, f]) => [n, f(pend.filter(t => t.tipo !== 'cumple' || enAviso(t))).map(fila)]).concat([['🎂 Cumpleaños', pend.filter(t => t.tipo === 'cumple' && !enAviso(t)).map(fila)]]);
+  const json = JSON.stringify(grupos).replace(/</g, '\\u003c');
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<style>
+:root{--bg:#f2f1f7;--card:#fbfaff;--text:#23213a;--muted:#8a879c;--line:#e1dfec;--accent:#6c63d9;--red:#e0605f;--warn:#f2b84b}
+@media(prefers-color-scheme:dark){:root{--bg:#15141f;--card:#1f1d2c;--text:#ecebf3;--muted:#8e8ba3;--line:#2d2b3d;--accent:#7c74e6;--red:#ef7d7d}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;padding:18px 16px 40px;background:var(--bg);color:var(--text);font:16px -apple-system,system-ui,sans-serif}
+h1{font:600 24px Georgia,serif;margin:0 0 12px}.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:10px}
+.seg button{flex:1;border:0;background:none;color:var(--text);padding:8px 0;border-radius:9px;font-size:14px}.seg button.on{background:var(--accent);color:#fff}
+.g{color:var(--muted);font-size:13px;margin:16px 0 4px}.r{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.b{width:4px;align-self:stretch;border-radius:2px;flex:none}.tit{flex:1;min-width:0}.f{color:var(--muted);font-size:13px;flex:none}.f.v{color:var(--red);font-weight:600}.f.h{color:var(--accent);font-weight:600}
+.pl{background:none;border:0;color:var(--muted);font-size:14px;padding:14px 0 4px}.vacio{color:var(--muted);padding:20px 0}
+</style></head><body><h1>Tareas</h1>
+<div class="seg"><button data-f="todas" class="on">Todas</button><button data-f="personal">Personal</button><button data-f="trabajo">Trabajo</button></div>
+<div id="l"></div>
+<script>
+const G=${json},P={alta:'var(--red)',media:'var(--warn)',baja:'var(--muted)'};let f='todas',cumples=false;
+function pinta(){let h='';for(const [n,l] of G){const x=l.filter(t=>f==='todas'?(!t.c||n.startsWith('🎂')):t.a===f&&!n.startsWith('🎂'));if(!x.length)continue;
+ if(n.startsWith('🎂')){h+='<button class="pl" id="cu">'+(cumples?'▾':'▸')+' '+n+' ('+x.length+')</button>';if(!cumples)continue;}else h+='<div class="g">'+n+'</div>';
+ h+=x.map(t=>'<div class="r"><span class="b" style="background:'+(t.h.includes('f v')?'var(--red)':t.h.includes('f h')?'var(--accent)':P[t.p])+'"></span>'+t.h+'</div>').join('');}
+ document.getElementById('l').innerHTML=h||'<div class="vacio">Nada pendiente 🎉</div>';const cu=document.getElementById('cu');if(cu)cu.onclick=()=>{cumples=!cumples;pinta();};}
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{f=b.dataset.f;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));pinta();});
+pinta();
+</script></body></html>`;
+}
+async function verTareas(cfg) {
+  const { datos, error } = await cargarDatos(cfg);
+  if (!datos) { const e = new Alert(); e.title = 'No se ha podido leer'; e.message = error; e.addAction('Vale'); await e.presentAlert(); return; }
+  const wv = new WebView(); await wv.loadHTML(htmlTareas(datos)); await wv.present(true);
+}
 async function verCalendario(cfg) {
   const { datos, error } = await cargarDatos(cfg);
   if (!datos) { const e = new Alert(); e.title = 'No se ha podido leer'; e.message = error; e.addAction('Vale'); await e.presentAlert(); return; }
@@ -545,6 +586,7 @@ async function run() {
   let cfg = leerConfig();
   // Al tocar el widget del mes: calendario a pantalla completa, con flechas para cambiar de mes
   if (config.runsInApp && cfg && args.queryParameters?.vista === 'mes') { await verCalendario(cfg); return Script.complete(); }
+  if (config.runsInApp && cfg && args.queryParameters?.vista === 'tareas') { await verTareas(cfg); return Script.complete(); }
   if (config.runsInApp) {
     const a = new Alert(); a.title = 'Nora';
     a.addAction('Ver widget de tareas'); a.addAction('Ver widget del mes'); a.addAction(cfg ? 'Cambiar el token' : 'Configurar'); a.addAction('Calendario');
@@ -580,4 +622,4 @@ async function run() {
   Script.complete();
 }
 
-module.exports = { run, widgetTareas, widgetMes, widgetBloqueo, htmlCalendario, ponerTema };
+module.exports = { run, widgetTareas, widgetMes, widgetBloqueo, htmlCalendario, htmlTareas, ponerTema };

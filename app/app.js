@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.8';
+const APP_VERSION = 'panel-2026-11-29.9';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -617,10 +617,10 @@ const plural = (n, s, p) => `${num(n)} ${n === 1 ? s : p}`;
 const diasTxt = n => n === .5 ? 'medio día' : plural(n, 'día', 'días');
 // Selector de estado dentro de una fila de la vista principal (cambia sin abrir el formulario)
 const estadoChip = a => { const e = estadoReal(a); return `<label class="tag chip st-${e}">${ESTADOS[e]} ▾<select data-change="estadoAus" data-id="${a.id}">${Object.entries(ESTADOS_ELEGIR).map(([k, l]) => `<option value="${k}" ${k === (e === 'disfrutado' ? 'aprobado' : e) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`; };
-// conAño: poner siempre a qué año cuenta (en «días de años anteriores», donde el año de inicio no siempre se ve)
-function ausRow(a, conAño = false) {
+// sinAño: no poner a qué año cuenta (en «del año anterior» ya lo dice el apartado)
+function ausRow(a, sinAño = false) {
   const t = TIPOS_AUS[a.tipo] || TIPOS_AUS.otro;
-  const sub = [rangoTxt(a), descuenta(a) ? diasTxt(diasDe(a)) : 'no descuenta', conAño || añoDe(a) !== +a.desde.slice(0, 4) ? `<b>de ${añoDe(a)}</b>` : ''].filter(Boolean).join(' · ');
+  const sub = [rangoTxt(a), descuenta(a) ? diasTxt(diasDe(a)) : 'no descuenta', !sinAño && añoDe(a) !== +a.desde.slice(0, 4) ? `<b>de ${añoDe(a)}</b>` : ''].filter(Boolean).join(' · ');
   return `<div class="row ${estadoReal(a) === 'disfrutado' ? 'done' : ''}"><button class="rowmain" data-act="editAus" data-id="${a.id}">${ico(t)}
     <div class="main"><div class="name">${esc(a.nombre || t.n)}</div><div class="sub">${sub}</div></div></button>${esFestivo(a) ? '<span class="tag red">Festivo</span>' : estadoChip(a)}</div>`;
 }

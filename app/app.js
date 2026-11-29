@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.7';
+const APP_VERSION = 'panel-2026-11-29.8';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -134,14 +134,14 @@ let mantenerUi = false;
 try { mantenerUi = sessionStorage.getItem('panel.mantenerUi') === '1'; sessionStorage.removeItem('panel.mantenerUi'); } catch (e) { }
 try {
   const saved = JSON.parse(localStorage.getItem(UI_KEY)) || {};
-  if (mantenerUi) for (const k of ['tab', 'filtroTareas', 'vistaTrabajo', 'lista']) if (saved[k]) ui[k] = saved[k];
+  if (mantenerUi) for (const k of ['tab', 'filtroTareas', 'vistaTrabajo', 'lista', 'añoLista']) if (saved[k]) ui[k] = saved[k];
 } catch (e) { }
 function reiniciarUi() {
-  Object.assign(ui, { tab: 'home', filtroTareas: 'todas', lista: null, vistaTrabajo: 'mes', calY: null, verCompletadas: false, verCumples: false });
+  Object.assign(ui, { tab: 'home', filtroTareas: 'todas', lista: null, vistaTrabajo: 'mes', calY: null, añoLista: null, verCompletadas: false, verCumples: false });
   Savey.reiniciar(); saveUi(); window.scrollTo(0, 0);
 }
 let ocultaDesde = 0;
-function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, filtroTareas: ui.filtroTareas, vistaTrabajo: ui.vistaTrabajo, lista: ui.lista })); } catch (e) { } }
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, filtroTareas: ui.filtroTareas, vistaTrabajo: ui.vistaTrabajo, lista: ui.lista, añoLista: ui.añoLista })); } catch (e) { } }
 
 /* ---------------- Iconos SVG ---------------- */
 const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -602,7 +602,9 @@ function diasLaborables(desde, hasta, conFestivos = false) {
 }
 // Días que gasta una petición (medio día = 0,5)
 const diasDe = a => diasLaborables(a.desde, a.hasta, esFestivo(a)) * (a.medio ? .5 : 1);
-function contadorDias(y = db.trabajo['año']) {
+// Año elegido en Calendario → Lista: es estado de la pantalla (vuelve al actual al reiniciar), no un dato sincronizado
+const añoLista = () => ui.añoLista || new Date().getFullYear();
+function contadorDias(y = añoLista()) {
   const fest = festivosAño(y), base = db.trabajo.vacacionesTotales || 0;
   const l = db.trabajo.ausencias.filter(a => descuenta(a) && añoDe(a) === y);
   const suma = est => l.filter(a => est.includes(estadoReal(a))).reduce((s, a) => s + diasDe(a), 0);
@@ -638,7 +640,7 @@ function viewTrabajo() {
   const seg = `<div class="seg" style="margin:6px 0 10px">${[['lista', 'Lista'], ['mes', 'Mes'], ['año', 'Año']].map(([k, l]) => `<button class="${vista === k ? 'on' : ''}" data-act="vistaTrabajo" data-v="${k}">${l}</button>`).join('')}</div>`;
   if (vista === 'mes') return seg + viewMes();
   if (vista === 'año') return seg + viewAñoCal();
-  const y = db.trabajo['año'];
+  const y = añoLista();
   const ausencias = db.trabajo.ausencias.filter(a => añoDe(a) === y && !esFestivo(a)).sort((a, b) => a.desde.localeCompare(b.desde));
   // Días que caen en este año pero cuentan para uno anterior (p. ej. enero con días del año pasado), si aún no han pasado
   const deAntes = db.trabajo.ausencias.filter(a => !esFestivo(a) && añoDe(a) < y && (a.hasta || a.desde) >= hoy() && ((a.hasta || a.desde).startsWith(y + '-') || a.desde.startsWith(y + '-')))
@@ -659,7 +661,7 @@ function viewTrabajo() {
     <h2 class="sec">Días pedidos</h2>
     <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}, aunque caigan en otro año</div>
     ${ausencias.map(a => ausRow(a)).join('')}
-    ${deAntes.length ? `<div class="grp">En ${y}, de días de años anteriores</div>${deAntes.map(a => ausRow(a, true)).join('')}` : ''}
+    ${deAntes.length ? `<div class="grp">En ${y}, del año anterior</div>${deAntes.map(a => ausRow(a, true)).join('')}` : ''}
     <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.length})</button>
     ${ui.verNoLab ? noLab.map(({ x, a }) => a
       ? `<button class="row done" data-act="editAus" data-id="${a.id}"><span class="ico" style="background:var(--line)">🎉</span><div class="main"><div class="name">${esc(a.nombre || 'Festivo')}</div><div class="sub">${rangoTxt(a)} · Festivo añadido</div></div><span class="chev">›</span></button>`
@@ -668,7 +670,7 @@ function viewTrabajo() {
 }
 
 function openAusForm(existing, preset = {}) {
-  const isEdit = !!existing, y0 = db.trabajo['año'];
+  const isEdit = !!existing, y0 = añoLista();
   const f = existing ? { ...existing, 'año': añoDe(existing), medio: !!existing.medio } : { tipo: 'vacaciones', nombre: '', desde: '', hasta: '', estado: 'por_pedir', 'año': y0, medio: false, ...preset };
   if (!TIPOS_AUS[f.tipo]) f.tipo = 'vacaciones';
   if (f.estado === 'disfrutado') f.estado = 'aprobado'; // los antiguos «Disfrutado»: aprobado y ya pasado, que se ve igual
@@ -732,7 +734,7 @@ function openAusForm(existing, preset = {}) {
 // Días libres: vacaciones + libre disposición (igual todos los años) y festivos de la empresa del año que se está viendo.
 // Si el número de festivos coincide con el calculado, no se guarda a mano: así sigue calculándose solo.
 function openTotales() {
-  const y = db.trabajo['año'], calc = festivosCalculo(y), lista = festivosSevilla(y);
+  const y = añoLista(), calc = festivosCalculo(y), lista = festivosSevilla(y);
   let v = String(db.trabajo.vacacionesTotales ?? ''), fv = String(festivosAño(y));
   openSheet({
     cls: 'full',
@@ -1222,7 +1224,7 @@ const mainActions = {
     if (k === ui.tab) {
       if (k === 'listas') ui.lista = null;
       if (k === 'tareas') ui.filtroTareas = 'todas';
-      if (k === 'trabajo') { ui.vistaTrabajo = 'mes'; ui.calY = null; }
+      if (k === 'trabajo') { ui.vistaTrabajo = 'mes'; ui.calY = null; ui.añoLista = null; }
       if (k === 'gastos') Savey.reiniciar();
     }
     ui.tab = k; render(); window.scrollTo(0, 0);
@@ -1262,12 +1264,12 @@ const mainActions = {
   calHoy: () => { const d = new Date(); ui.calY = d.getFullYear(); ui.calM = d.getMonth(); render(); },
   abrirMes: t => { ui.calM = +t.dataset.m; ui.vistaTrabajo = 'mes'; render(); window.scrollTo(0, 0); },
   dia: t => openDia(t.dataset.f),
-  verDias: t => { if (db.trabajo['año'] !== +t.dataset.y) { db.trabajo['año'] = +t.dataset.y; save(); } ui.tab = 'trabajo'; render(); window.scrollTo(0, 0); },
+  verDias: t => { ui.añoLista = +t.dataset.y; ui.tab = 'trabajo'; ui.vistaTrabajo = 'lista'; saveUi(); render(); window.scrollTo(0, 0); },
   editTotales: () => openTotales(),
   pickAño: () => {
-    const y = new Date().getFullYear(), cur = db.trabajo['año'];
+    const y = new Date().getFullYear(), cur = añoLista();
     const años = [...new Set([y - 1, y, y + 1, cur])].sort();
-    pickList('Año', años.map(a => [String(a), String(a)]), String(cur), v => { db.trabajo['año'] = +v; save(); render(); });
+    pickList('Año', años.map(a => [String(a), String(a)]), String(cur), v => { ui.añoLista = +v; saveUi(); render(); });
   },
 };
 const changeActions = {

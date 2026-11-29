@@ -189,9 +189,9 @@ function etiqueta(st, s, color) {
 // La rejilla del mes se dibuja como imagen (DrawContext): así los números se ven siempre, en cualquier tamaño.
 // Colores fijos según el modo (claro u oscuro) del iPhone al dibujarla; el widget se redibuja cada 15 min.
 const HEX = {
-  claro: { card: '#fbfaff', text: '#23213a', muted: '#8a879c', line: '#e1dfec', accent: '#6c63d9', planBg: '#dbe6fb', otro: '#dedbf7' },
-  oscuro: { card: '#1f1d2c', text: '#ecebf3', muted: '#8e8ba3', line: '#2d2b3d', accent: '#7c74e6', planBg: '#24304a', otro: '#2f2a5c' },
-  fijo: { nac: '#e2555e', ok: '#3fae8c', pend: '#f0c541', plan: '#5b8def', blanco: '#ffffff', oscuro: '#23213a' },
+  claro: { card: '#fbfaff', text: '#23213a', muted: '#8a879c', line: '#e1dfec', accent: '#6c63d9', planBg: '#dbe6fb' },
+  oscuro: { card: '#1f1d2c', text: '#ecebf3', muted: '#8e8ba3', line: '#2d2b3d', accent: '#7c74e6', planBg: '#24304a' },
+  fijo: { nac: '#e2555e', ok: '#3fae8c', pend: '#f0c541', plan: '#5b8def', otro: '#a99ff0', blanco: '#ffffff', oscuro: '#23213a' },
 };
 const esOscuro = () => { if (TEMA) return TEMA === 'oscuro'; try { return Device.isUsingDarkAppearance(); } catch (e) { return false; } };
 function imagenMes(datos, y, m, ancho, alto) {
@@ -219,7 +219,7 @@ function imagenMes(datos, y, m, ancho, alto) {
       ctx.addPath(tri); ctx.setFillColor(col(fondo, a)); ctx.fillPath();
     }
     if (info.cls === 'plan') { ctx.addPath(caja); ctx.setStrokeColor(col(P.plan, a)); ctx.setLineWidth(1.5); ctx.strokePath(); }
-    const texto = info.medio ? P.text : info.cls === 'nac' || info.cls === 'ok' ? P.blanco : info.cls === 'pend' ? P.oscuro : info.cls === 'fin' ? P.muted : P.text;
+    const texto = info.medio ? P.text : info.cls === 'nac' || info.cls === 'ok' ? P.blanco : info.cls === 'pend' || info.cls === 'aotro' ? P.oscuro : info.cls === 'fin' ? P.muted : P.text;
     ctx.setFont(k === h ? Font.boldSystemFont(fs) : Font.mediumSystemFont(fs)); ctx.setTextColor(col(texto, a)); ctx.setTextAlignedCenter();
     const conPunto = info.tareas && lado >= 15;
     ctx.drawTextInRect(String(d.getDate()), new Rect(rx, ry + (lado - fs * 1.25) / 2 - (conPunto ? lado * 0.08 : 0), lado, fs * 1.3));
@@ -310,8 +310,8 @@ function htmlCalendario(datos) {
   const json = JSON.stringify({ meses, hoy: hoy(), y: d0.getFullYear(), m: d0.getMonth() }).replace(/</g, '\\u003c');
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>
-:root{--bg:#f2f1f7;--card:#fbfaff;--text:#23213a;--muted:#8a879c;--line:#e1dfec;--accent:#6c63d9;--planbg:#dbe6fb;--otro:#dedbf7}
-@media(prefers-color-scheme:dark){:root{--bg:#15141f;--card:#1f1d2c;--text:#ecebf3;--muted:#8e8ba3;--line:#2d2b3d;--accent:#7c74e6;--planbg:#24304a;--otro:#2f2a5c}}
+:root{--bg:#f2f1f7;--card:#fbfaff;--text:#23213a;--muted:#8a879c;--line:#e1dfec;--accent:#6c63d9;--planbg:#dbe6fb}
+@media(prefers-color-scheme:dark){:root{--bg:#15141f;--card:#1f1d2c;--text:#ecebf3;--muted:#8e8ba3;--line:#2d2b3d;--accent:#7c74e6;--planbg:#24304a}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;padding:18px 16px 40px;background:var(--bg);color:var(--text);font:15px -apple-system,system-ui,sans-serif}
 .nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.nav button{background:var(--card);border:1px solid var(--line);color:var(--text);width:44px;height:44px;border-radius:12px;font-size:22px}
 h1{font:600 22px Georgia,serif;margin:0}h1 b{color:var(--accent);font-weight:600}
@@ -319,7 +319,7 @@ h1{font:600 22px Georgia,serif;margin:0}h1 b{color:var(--accent);font-weight:600
 .d{aspect-ratio:1;border-radius:10px;display:grid;place-items:center;font-size:15px;position:relative;background:var(--card);border:1px solid var(--line)}
 .d.o{opacity:.35}.fin{background:var(--line);border-color:transparent;color:var(--muted)}.nac{background:#e2555e;border-color:transparent;color:#fff}
 .ok{background:#3fae8c;border-color:transparent;color:#fff}.pend{background:#f0c541;border-color:transparent;color:#23213a}.plan{background:var(--planbg);border:2px dashed #5b8def}
-.aotro{background:var(--otro);border-color:transparent}.medio.ok{background:linear-gradient(135deg,#3fae8c 50%,var(--card) 50%);color:var(--text)}.medio.pend{background:linear-gradient(135deg,#f0c541 50%,var(--card) 50%);color:var(--text)}
+.aotro{background:#a99ff0;border-color:transparent;color:#23213a}.medio.ok{background:linear-gradient(135deg,#3fae8c 50%,var(--card) 50%);color:var(--text)}.medio.pend{background:linear-gradient(135deg,#f0c541 50%,var(--card) 50%);color:var(--text)}
 .hoy::after{content:"";position:absolute;inset:3px;border:2px solid var(--text);border-radius:50%}.t::before{content:"";position:absolute;bottom:4px;width:5px;height:5px;border-radius:50%;background:var(--accent)}
 .nac.t::before,.ok.t::before{background:#fff}
 .l{margin-top:18px}.r{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.p{width:9px;height:9px;border-radius:50%;flex:none}.f{color:var(--muted);font-size:13px;width:44px;flex:none}

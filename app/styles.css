@@ -110,7 +110,7 @@ h2.sec { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 1
 .stats4 b { display: block; font-size: 20px; font-family: var(--serif); font-weight: 400; }
 .stats4 span { font-size: 11px; color: var(--muted); }
 /* Calendario laboral */
-:root { --c-nac: #e2555e; --c-ok: #3fae8c; --c-pend: #f0c541; --c-plan: #5b8def; --c-plan-bg: #5b8def26; }
+:root { --c-nac: #e2555e; --c-ok: #3fae8c; --c-pend: #f0c541; --c-plan: #5b8def; --c-plan-bg: #5b8def26; --c-otro: #a99ff0; }
 .calnav { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 8px; }
 .calnav .iconbtn { width: 36px; }
 .calnav .iconbtn svg { width: 18px; height: 18px; }
@@ -125,7 +125,7 @@ h2.sec { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 1
 .d.nac, .cal .d.nac { background: var(--c-nac); border-color: transparent; color: #fff; }
 .d.ok, .cal .d.ok { background: var(--c-ok); border-color: transparent; color: #fff; }
 .d.pend, .cal .d.pend { background: var(--c-pend); border-color: transparent; color: #23213a; }
-.d.aotro, .cal .d.aotro { background: var(--accent-soft); border-color: transparent; color: var(--text); } /* «Otro»: ni vacaciones ni festivo */
+.d.aotro, .cal .d.aotro { background: var(--c-otro); border-color: transparent; color: #23213a; } /* «Otro»: ni vacaciones ni festivo */
 .d.plan, .cal .d.plan { background: var(--c-plan-bg); border: 2px dashed var(--c-plan); color: var(--text); }
 .cal.mini .d.plan { border-width: 1px; }
 .cal .d.otro { opacity: .35; }

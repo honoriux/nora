@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.6';
+const APP_VERSION = 'panel-2026-11-29.7';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -615,9 +615,10 @@ const plural = (n, s, p) => `${num(n)} ${n === 1 ? s : p}`;
 const diasTxt = n => n === .5 ? 'medio día' : plural(n, 'día', 'días');
 // Selector de estado dentro de una fila de la vista principal (cambia sin abrir el formulario)
 const estadoChip = a => { const e = estadoReal(a); return `<label class="tag chip st-${e}">${ESTADOS[e]} ▾<select data-change="estadoAus" data-id="${a.id}">${Object.entries(ESTADOS_ELEGIR).map(([k, l]) => `<option value="${k}" ${k === (e === 'disfrutado' ? 'aprobado' : e) ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`; };
-function ausRow(a) {
+// conAño: poner siempre a qué año cuenta (en «días de años anteriores», donde el año de inicio no siempre se ve)
+function ausRow(a, conAño = false) {
   const t = TIPOS_AUS[a.tipo] || TIPOS_AUS.otro;
-  const sub = [rangoTxt(a), descuenta(a) ? diasTxt(diasDe(a)) : 'no descuenta', añoDe(a) !== +a.desde.slice(0, 4) ? `<b>de ${añoDe(a)}</b>` : ''].filter(Boolean).join(' · ');
+  const sub = [rangoTxt(a), descuenta(a) ? diasTxt(diasDe(a)) : 'no descuenta', conAño || añoDe(a) !== +a.desde.slice(0, 4) ? `<b>de ${añoDe(a)}</b>` : ''].filter(Boolean).join(' · ');
   return `<div class="row ${estadoReal(a) === 'disfrutado' ? 'done' : ''}"><button class="rowmain" data-act="editAus" data-id="${a.id}">${ico(t)}
     <div class="main"><div class="name">${esc(a.nombre || t.n)}</div><div class="sub">${sub}</div></div></button>${esFestivo(a) ? '<span class="tag red">Festivo</span>' : estadoChip(a)}</div>`;
 }
@@ -657,8 +658,8 @@ function viewTrabajo() {
     ${tarjetaDias(y)}
     <h2 class="sec">Días pedidos</h2>
     <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}, aunque caigan en otro año</div>
-    ${ausencias.length ? ausencias.map(ausRow).join('') : `<div class="small" style="padding:4px 2px 8px">Aún no has pedido días para ${y}. Usa el botón + para pedirlos.</div>`}
-    ${deAntes.length ? `<div class="grp">En ${y}, de días de años anteriores</div>${deAntes.map(ausRow).join('')}` : ''}
+    ${ausencias.map(a => ausRow(a)).join('')}
+    ${deAntes.length ? `<div class="grp">En ${y}, de días de años anteriores</div>${deAntes.map(a => ausRow(a, true)).join('')}` : ''}
     <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.length})</button>
     ${ui.verNoLab ? noLab.map(({ x, a }) => a
       ? `<button class="row done" data-act="editAus" data-id="${a.id}"><span class="ico" style="background:var(--line)">🎉</span><div class="main"><div class="name">${esc(a.nombre || 'Festivo')}</div><div class="sub">${rangoTxt(a)} · Festivo añadido</div></div><span class="chev">›</span></button>`

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-28.9';
+const APP_VERSION = 'panel-2026-11-29.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -165,6 +165,7 @@ const I = {
   check: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12.5l3 3 5-6"/>'),
   chart: svg('<path d="M3 17l5-6 4 3 6-8 3 3"/><path d="M3 21h18"/>'),
   list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'),
+  calendario: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>'),
   briefcase: svg('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M3 12.5h18"/>'),
 };
 
@@ -175,7 +176,8 @@ const TABS = [
   { k: 'listas', label: 'Listas', icon: I.list, get title() { const l = ui.lista && lista(ui.lista); return l ? esc(l.nombre) : 'Listas'; }, view: viewListas, fab: () => fabListas() },
   { k: 'home', label: 'Inicio', icon: I.home, title: 'Inicio', view: viewHome, fab: () => openTareaForm(null) },
   { k: 'gastos', label: 'Gastos', icon: I.chart, title: 'Gastos', top: () => Savey.top(), view: () => Savey.view(), fab: () => Savey.nuevo() },
-  { k: 'trabajo', label: 'Trabajo', icon: I.briefcase, title: 'Trabajo', view: viewTrabajo, fab: () => pickList('Añadir', [['aus', '🏖️ Pedir días'], ['tarea', '☑️ Tarea de trabajo']], null, v => v === 'tarea' ? openTareaForm(null, { ambito: 'trabajo' }) : openAusForm(null)) },
+  // «Calendario» (antes «Trabajo»; por dentro sigue siendo 'trabajo'): días libres, festivos y las tareas con fecha
+  { k: 'trabajo', label: 'Calendario', icon: I.calendario, title: 'Calendario', view: viewTrabajo, fab: () => pickList('Añadir', [['aus', '🏖️ Pedir días'], ['tarea', '☑️ Tarea']], null, v => v === 'tarea' ? openTareaForm(null) : openAusForm(null)) },
 ];
 const tabOf = k => TABS.find(t => t.k === (k === 'cad' ? 'tareas' : k)) || TABS[0]; // 'cad' era la antigua pestaña Caducidades
 
@@ -636,15 +638,12 @@ function viewTrabajo() {
   if (vista === 'mes') return seg + viewMes();
   if (vista === 'año') return seg + viewAñoCal();
   const y = db.trabajo['año'];
-  const tareas = pendientes('trabajo');
   const ausencias = db.trabajo.ausencias.filter(a => añoDe(a) === y && !esFestivo(a)).sort((a, b) => a.desde.localeCompare(b.desde));
   // No laborables: los fijos (nacionales y de empresa) y los festivos añadidos a mano, que se pueden editar
   const festivos = db.trabajo.ausencias.filter(a => esFestivo(a) && añoDe(a) === y);
   const noLab = [...noLaborables(y).map(x => ({ f: x[0], x })), ...festivos.map(a => ({ f: a.desde, a }))].sort((p, q) => p.f.localeCompare(q.f));
   return `${seg}<div class="accrow"><button class="accsel" data-act="pickAño"><span>${y}</span>${I.down}</button></div>
     ${tarjetaDias(y)}
-    <h2 class="sec">Tareas de trabajo</h2>
-    ${tareas.length ? tareas.map(t => tareaRow(t)).join('') : '<div class="small" style="padding:4px 2px 8px">No tienes tareas de trabajo pendientes.</div>'}
     <h2 class="sec">Días pedidos</h2>
     <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}, aunque caigan en otro año</div>
     ${ausencias.map(ausRow).join('')}
@@ -752,16 +751,17 @@ function openTotales() {
 const MONTHS_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const mesNombre = m => MONTHS_L[m][0].toUpperCase() + MONTHS_L[m].slice(1);
 const CLASE_ESTADO = { disfrutado: 'ok', aprobado: 'ok', pedido: 'pend', por_pedir: 'plan' };
-const LEYENDA = [['fin', 'Fin de semana'], ['nac', 'Festivo'], ['ok','Aprobado o disfrutado'], ['pend', 'Pedido, sin aprobar'], ['plan', 'Planificado, sin pedir'], ['ok medio', 'Medio día']];
+const LEYENDA = [['fin', 'Fin de semana'], ['nac', 'Festivo'], ['ok','Aprobado o disfrutado'], ['pend', 'Pedido, sin aprobar'], ['plan', 'Planificado, sin pedir'], ['ok medio', 'Medio día'], ['conTareas', 'Con tareas']];
 function infoDia(f) {
   const d = parseDia(f), finde = d.getDay() === 0 || d.getDay() === 6;
   const nl = noLaborables(d.getFullYear()).find(([x]) => x === f);
   const pedidos = db.trabajo.ausencias.filter(a => a.desde <= f && a.hasta >= f);
+  const tareas = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha === f).sort(porTarea);
   let cls = '', medio = false;
   if (nl || (!finde && pedidos.some(esFestivo))) cls = 'nac';
   else if (finde) cls = 'fin';
   else if (pedidos.length) { cls = CLASE_ESTADO[estadoReal(pedidos[0])] || 'ok'; medio = !!pedidos[0].medio; }
-  return { f, d, finde, nl, pedidos, cls: cls + (medio ? ' medio' : ''), medio };
+  return { f, d, finde, nl, pedidos, tareas, cls: cls + (medio ? ' medio' : ''), medio };
 }
 // En la vista mensual, los huecos de la primera y la última semana se rellenan con los días del mes anterior
 // y del siguiente, en tono apagado (como el calendario de Windows). En la anual se dejan en blanco.
@@ -770,7 +770,7 @@ function gridMes(y, m, mini = false) {
   const resto = (7 - (pad + n) % 7) % 7;
   const celda = (d, otro) => {
     const info = infoDia(dayKey(d));
-    return `<${mini ? 'div' : 'button'} class="d ${info.cls} ${info.f === h ? 'hoy' : ''} ${otro ? 'otro' : ''}" ${mini ? '' : `data-act="dia" data-f="${info.f}"`}>${d.getDate()}</${mini ? 'div' : 'button'}>`;
+    return `<${mini ? 'div' : 'button'} class="d ${info.cls} ${info.f === h ? 'hoy' : ''} ${otro ? 'otro' : ''} ${!mini && info.tareas.length ? 'conTareas' : ''}" ${mini ? '' : `data-act="dia" data-f="${info.f}"`}>${d.getDate()}</${mini ? 'div' : 'button'}>`;
   };
   let cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<div class="h">${x}</div>`).join('');
   for (let i = pad; i > 0; i--) cells += mini ? '<div></div>' : celda(new Date(y, m, 1 - i), true);
@@ -819,11 +819,19 @@ function openDia(f) {
   if (!lineas.length) lineas.push(`<div class="row"><i class="d sw"></i><div class="main"><div class="name">Día laborable</div></div></div>`);
   const puedePedir = !info.nl && !info.finde && !info.pedidos.length;
   openSheet({
-    render: () => `${head(longDate(info.d), fmtDia(f))}${lineas.join('')}
-      <div class="form-foot">${puedePedir ? '<button class="btn navy" data-act="pedir">Pedir este día</button>' : ''}</div>`,
+    render: () => {
+      const tareas = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha === f).sort(porTarea);
+      return `${head(longDate(info.d), fmtDia(f))}${lineas.join('')}
+      ${tareas.length ? `<h2 class="sec" style="margin-top:14px">Tareas</h2>${tareas.map(t => tareaRow(t, true)).join('')}` : ''}
+      <div class="form-foot">${puedePedir ? '<button class="btn ghost" data-act="pedir">Pedir este día</button>' : ''}<button class="btn navy" data-act="nuevaTarea">Añadir tarea</button></div>`;
+    },
     actions: {
       edit: (t, s) => { s.close(); const a = aus(t.dataset.id); if (a) openAusForm(a); },
       pedir: (t, s) => { s.close(); openAusForm(null, { desde: f, hasta: f }); },
+      nuevaTarea: (t, s) => { s.close(); openTareaForm(null, { fecha: f }); },
+      // las tareas del día se abren o se marcan aquí mismo (y el clic no sigue hasta las acciones de la vista, que lo repetirían)
+      editTarea: (t, s, ev) => { ev?.stopPropagation(); s.close(); const x = tarea(t.dataset.id); if (x) openTareaForm(x); },
+      toggleTarea: (t, s, ev) => { ev?.stopPropagation(); const x = tarea(t.dataset.id); if (x) { toggleTarea(x); s.refresh(); } },
     },
   });
 }
@@ -1252,7 +1260,8 @@ const changeActions = {
   estadoAus: t => { const a = aus(t.dataset.id); if (!a) return; a.estado = t.value; save(); render(); toast(ESTADOS[t.value]); },
 };
 document.addEventListener('click', ev => {
-  if (ev.target.closest('.sheet-wrap')) return;
+  // Si la hoja se redibujó al tratar el clic, el botón ya no está en la página: ese clic era de la hoja, no de la vista
+  if (!ev.target.isConnected || ev.target.closest('.sheet-wrap')) return;
   if (ev.target.closest('#fab')) return tabOf(ui.tab).fab?.();
   const t = ev.target.closest('[data-act]');
   if (!t) return;

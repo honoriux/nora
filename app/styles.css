@@ -128,6 +128,11 @@ h2.sec { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 1
 .d.plan, .cal .d.plan { background: var(--c-plan-bg); border: 2px dashed var(--c-plan); color: var(--text); }
 .cal.mini .d.plan { border-width: 1px; }
 .cal .d.otro { opacity: .35; }
+/* Días con tareas pendientes: un punto abajo (blanco sobre los días de color) */
+.cal .d.conTareas::before { content: ""; position: absolute; bottom: 4px; left: 50%; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 50%; background: var(--accent); }
+.cal .d.nac.conTareas::before, .cal .d.ok.conTareas::before { background: #fff; }
+.leyenda i.d.conTareas { position: relative; background: var(--card); border: 1px solid var(--line); }
+.leyenda i.d.conTareas::before { content: ""; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--accent); }
 /* Medio día: la mitad de la casilla con el color de su estado */
 .d.medio.ok, .cal .d.medio.ok { background: linear-gradient(135deg, var(--c-ok) 50%, var(--card) 50%); color: var(--text); }
 .d.medio.pend, .cal .d.medio.pend { background: linear-gradient(135deg, var(--c-pend) 50%, var(--card) 50%); color: var(--text); }

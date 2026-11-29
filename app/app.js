@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.5';
+const APP_VERSION = 'panel-2026-11-29.6';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -639,6 +639,9 @@ function viewTrabajo() {
   if (vista === 'año') return seg + viewAñoCal();
   const y = db.trabajo['año'];
   const ausencias = db.trabajo.ausencias.filter(a => añoDe(a) === y && !esFestivo(a)).sort((a, b) => a.desde.localeCompare(b.desde));
+  // Días que caen en este año pero cuentan para uno anterior (p. ej. enero con días del año pasado), si aún no han pasado
+  const deAntes = db.trabajo.ausencias.filter(a => !esFestivo(a) && añoDe(a) < y && (a.hasta || a.desde) >= hoy() && ((a.hasta || a.desde).startsWith(y + '-') || a.desde.startsWith(y + '-')))
+    .sort((a, b) => a.desde.localeCompare(b.desde));
   // No laborables: los fijos (nacionales y de empresa) y los festivos añadidos a mano, que se pueden editar
   const festivos = db.trabajo.ausencias.filter(a => esFestivo(a) && añoDe(a) === y);
   const noLab = [...noLaborables(y).map(x => ({ f: x[0], x })), ...festivos.map(a => ({ f: a.desde, a }))].sort((p, q) => p.f.localeCompare(q.f));
@@ -655,6 +658,7 @@ function viewTrabajo() {
     <h2 class="sec">Días pedidos</h2>
     <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}, aunque caigan en otro año</div>
     ${ausencias.length ? ausencias.map(ausRow).join('') : `<div class="small" style="padding:4px 2px 8px">Aún no has pedido días para ${y}. Usa el botón + para pedirlos.</div>`}
+    ${deAntes.length ? `<div class="grp">En ${y}, de días de años anteriores</div>${deAntes.map(ausRow).join('')}` : ''}
     <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.length})</button>
     ${ui.verNoLab ? noLab.map(({ x, a }) => a
       ? `<button class="row done" data-act="editAus" data-id="${a.id}"><span class="ico" style="background:var(--line)">🎉</span><div class="main"><div class="name">${esc(a.nombre || 'Festivo')}</div><div class="sub">${rangoTxt(a)} · Festivo añadido</div></div><span class="chev">›</span></button>`

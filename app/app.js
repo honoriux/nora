@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.4';
+const APP_VERSION = 'panel-2026-11-29.5';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -654,13 +654,12 @@ function viewTrabajo() {
     ${tarjetaDias(y)}
     <h2 class="sec">Días pedidos</h2>
     <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}, aunque caigan en otro año</div>
-    ${ausencias.map(ausRow).join('')}
-    <button class="addcard" data-act="newAus" style="margin-top:10px">+ Pedir días</button>
-    ${tareasAño}
+    ${ausencias.length ? ausencias.map(ausRow).join('') : `<div class="small" style="padding:4px 2px 8px">Aún no has pedido días para ${y}. Usa el botón + para pedirlos.</div>`}
     <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.length})</button>
     ${ui.verNoLab ? noLab.map(({ x, a }) => a
       ? `<button class="row done" data-act="editAus" data-id="${a.id}"><span class="ico" style="background:var(--line)">🎉</span><div class="main"><div class="name">${esc(a.nombre || 'Festivo')}</div><div class="sub">${rangoTxt(a)} · Festivo añadido</div></div><span class="chev">›</span></button>`
-      : `<div class="row done"><span class="ico" style="background:var(--line)">${x[2] === 'empresa' ? '🏢' : '📅'}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · ${x[2] === 'empresa' ? 'Lo da la empresa' : 'Fiesta nacional'}</div></div></div>`).join('') : ''}`;
+      : `<div class="row done"><span class="ico" style="background:var(--line)">${x[2] === 'empresa' ? '🏢' : '📅'}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · ${x[2] === 'empresa' ? 'Lo da la empresa' : 'Fiesta nacional'}</div></div></div>`).join('') : ''}
+    ${tareasAño}`;
 }
 
 function openAusForm(existing, preset = {}) {

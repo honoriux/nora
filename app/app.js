@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.2';
+const APP_VERSION = 'panel-2026-11-29.3';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -642,12 +642,21 @@ function viewTrabajo() {
   // No laborables: los fijos (nacionales y de empresa) y los festivos añadidos a mano, que se pueden editar
   const festivos = db.trabajo.ausencias.filter(a => esFestivo(a) && añoDe(a) === y);
   const noLab = [...noLaborables(y).map(x => ({ f: x[0], x })), ...festivos.map(a => ({ f: a.desde, a }))].sort((p, q) => p.f.localeCompare(q.f));
+  // Tareas pendientes con fecha de ese año, por meses; los cumpleaños, plegados al final (como en Periódicas)
+  const delAño = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha && t.fecha.startsWith(y + '-')).sort(porTarea);
+  const sinCumples = delAño.filter(t => !esCumple(t)), cumplesAño = delAño.filter(esCumple);
+  const porMes = sinCumples.reduce((g, t) => { const m = +t.fecha.slice(5, 7) - 1; (g[m] ||= []).push(t); return g; }, {});
+  const tareasAño = `<h2 class="sec">Tareas de ${y}</h2>
+    ${sinCumples.length ? Object.entries(porMes).map(([m, l]) => `<div class="grp">${mesNombre(+m)}</div>${l.map(t => tareaRow(t, true)).join('')}`).join('')
+      : `<div class="small" style="padding:4px 2px 8px">No tienes tareas con fecha en ${y}.</div>`}
+    ${cumplesAño.length ? `<button class="fold" data-act="toggleCumplesAño">${ui.verCumplesAño ? '▾' : '▸'} 🎂 Cumpleaños de ${y} (${cumplesAño.length})</button>${ui.verCumplesAño ? cumplesAño.map(t => tareaRow(t)).join('') : ''}` : ''}`;
   return `${seg}<div class="accrow"><button class="accsel" data-act="pickAño"><span>${y}</span>${I.down}</button></div>
     ${tarjetaDias(y)}
     <h2 class="sec">Días pedidos</h2>
     <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}, aunque caigan en otro año</div>
     ${ausencias.map(ausRow).join('')}
     <button class="addcard" data-act="newAus" style="margin-top:10px">+ Pedir días</button>
+    ${tareasAño}
     <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.length})</button>
     ${ui.verNoLab ? noLab.map(({ x, a }) => a
       ? `<button class="row done" data-act="editAus" data-id="${a.id}"><span class="ico" style="background:var(--line)">🎉</span><div class="main"><div class="name">${esc(a.nombre || 'Festivo')}</div><div class="sub">${rangoTxt(a)} · Festivo añadido</div></div><span class="chev">›</span></button>`
@@ -1240,6 +1249,7 @@ const mainActions = {
   },
   newAus: () => openAusForm(null),
   toggleNoLab: () => { ui.verNoLab = !ui.verNoLab; render(); },
+  toggleCumplesAño: () => { ui.verCumplesAño = !ui.verCumplesAño; render(); },
   vistaTrabajo: t => { ui.vistaTrabajo = t.dataset.v; render(); },
   calPrev: () => { calCursor(); if (--ui.calM < 0) { ui.calM = 11; ui.calY--; } render(); },
   calNext: () => { calCursor(); if (++ui.calM > 11) { ui.calM = 0; ui.calY++; } render(); },

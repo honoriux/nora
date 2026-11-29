@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.1';
+const APP_VERSION = 'panel-2026-11-29.2';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -823,7 +823,7 @@ function openDia(f) {
       const tareas = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha === f).sort(porTarea);
       return `${head(longDate(info.d), fmtDia(f))}${lineas.join('')}
       ${tareas.length ? `<h2 class="sec" style="margin-top:14px">Tareas</h2>${tareas.map(t => tareaRow(t, true)).join('')}` : ''}
-      <div class="form-foot">${puedePedir ? '<button class="btn ghost" data-act="pedir">Pedir este día</button>' : ''}<button class="btn navy" data-act="nuevaTarea">Añadir tarea</button></div>`;
+      <div class="form-foot">${puedePedir ? '<button class="btn ghost" style="flex:1 1 0;padding:15px 8px" data-act="pedir">Pedir este día</button>' : ''}<button class="btn navy" style="flex:1 1 0;padding:15px 8px" data-act="nuevaTarea">Añadir tarea</button></div>`;
     },
     actions: {
       edit: (t, s) => { s.close(); const a = aus(t.dataset.id); if (a) openAusForm(a); },

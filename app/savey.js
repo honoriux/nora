@@ -874,7 +874,7 @@ function exportCsv() {
 
 /* ---------------- Menú ☰: pantallas de Savey (siempre dentro de la pestaña Gastos) ---------------- */
 // Gastos se abre en Línea temporal; «Resumen» es el antiguo Inicio de Savey. Las cuentas se ven y editan en «Editar cuentas».
-const PANTALLAS = { timeline: ['Línea temporal', 'list'], home: ['Resumen', 'home'], ideas: ['Ideas', 'ideas'] };
+const PANTALLAS = { timeline: ['Línea temporal', 'list'], home: ['Resumen', 'budget'], ideas: ['Ideas', 'ideas'] };
 function openMenu() {
   openSheet({
     render: () => `${head('Gastos')}<div class="menu-list">

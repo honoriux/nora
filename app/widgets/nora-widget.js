@@ -477,7 +477,8 @@ async function gastoAtajo(param) {
   if (!cfg?.token) return 'Falta configurar el gasto rápido: abre Scriptable, ejecuta Nora → Configurar el gasto rápido.';
   const api = saveyApi(cfg);
   if (param === 'categorias' || param === 'todas' || param === 'frecuentes') {
-    // Siempre el orden actual de GitHub (si reordenas en Nora, sale ya); sin conexión, la última copia del iPhone
+    // Al momento, de la copia del iPhone (se refresca cada vez que se apunta un gasto); la primera vez, de GitHub
+    if (fm.fileExists(cacheCats)) { try { const c = JSON.parse(fm.readString(cacheCats)); if (!Array.isArray(c)) return listaCategorias(param); } catch (e) { } }
     try { const { d } = await api.leer(6); guardarCategorias(d); return listaCategorias(param); }
     catch (e) { if (fm.fileExists(cacheCats)) { const c = JSON.parse(fm.readString(cacheCats)); if (!Array.isArray(c)) return listaCategorias(param); } return `Error: ${e.message}`; }
   }
@@ -506,8 +507,16 @@ function saveyApi(cfg) {
     const m = new Request(url); m.headers = cab('application/vnd.github+json'); m.timeoutInterval = espera;
     const meta = await m.loadJSON();
     if (m.response.statusCode !== 200) throw new Error(m.response.statusCode === 404 ? 'No se encuentra savey-data (revisa usuario, repositorio y token).' : `GitHub ${m.response.statusCode}: revisa el token.`);
-    const q = new Request(url); q.headers = cab('application/vnd.github.raw+json'); q.timeoutInterval = espera;
-    const d = JSON.parse(await q.loadString());
+    // Una sola petición: hasta 1 MB, GitHub manda el contenido en base64 junto al sha; si no viene, se pide aparte
+    let texto = null;
+    if (meta.encoding === 'base64' && meta.content) {
+      try { // solo si vuelve a dar exactamente los mismos bytes (así un fallo de codificación no estropea nada al guardar)
+        const b64 = meta.content.replace(/\s/g, ''), s = Data.fromBase64String(b64).toRawString();
+        if (s && Data.fromString(s).toBase64String() === b64) texto = s;
+      } catch (e) { }
+    }
+    if (!texto) { const q = new Request(url); q.headers = cab('application/vnd.github.raw+json'); q.timeoutInterval = espera; texto = await q.loadString(); }
+    const d = JSON.parse(texto);
     if (!Array.isArray(d.transactions) || !Array.isArray(d.categories)) throw new Error('Ese datos.json no es de Savey.');
     return { sha: meta.sha, d };
   }

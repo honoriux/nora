@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.10';
+const APP_VERSION = 'panel-2026-11-29.11';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -331,6 +331,7 @@ function openTareaForm(existing, preset = {}) {
   const f = existing ? { ...existing, repite: existing.repite ? { ...existing.repite } : null }
     : { titulo: '', ambito: 'personal', fecha: null, prioridad: 'media', notas: '', repite: null, avisoDias: null, tipo: null, ...preset };
   f.icono = iconoTarea(f) || null; // las antiguas con «tipo» pasan a llevar su emoji
+  let avisoElegido = isEdit; // en una tarea nueva, al ponerle fecha el aviso empieza en 7 días antes
   let verIconos = false;
   let cadaTxt = String(f.repite?.cada || 1);
   const seg = (key, opts) => `<div class="seg lg" style="margin:4px 0">${Object.entries(opts).map(([k, l]) => `<button class="${f[key] === k ? 'on' : ''}" data-act="set" data-k="${key}" data-v="${k}">${l}</button>`).join('')}</div>`;
@@ -365,11 +366,12 @@ function openTareaForm(existing, preset = {}) {
       fecha: (t, s) => {
         f.fecha = t.value || null;
         if (!f.fecha) { f.repite = null; f.avisoDias = null; } // sin fecha no hay repetición ni aviso
+        else if (!avisoElegido && f.avisoDias == null) f.avisoDias = 7;
         fechaEnSitio(t, s, t.value, 'Sin fecha ›');
       },
       sinFecha: (t, s) => { f.fecha = null; f.repite = null; f.avisoDias = null; s.refresh(); },
       unidad: (t, s) => { f.repite = t.value ? { cada: parseInt(cadaTxt, 10) || 1, unidad: t.value } : null; s.refresh(); },
-      aviso: (t, s) => { f.avisoDias = t.value === '' ? null : +t.value; s.refresh(); },
+      aviso: (t, s) => { f.avisoDias = t.value === '' ? null : +t.value; avisoElegido = true; s.refresh(); },
       verIconos: (t, s) => { verIconos = !verIconos; s.refresh(); },
       // Cumpleaños: cada año, aviso 3 días antes, personal y con 🎂; el workflow de panel-data lo pasa a Google (calendario de cumpleaños)
       cumple: (t, s) => {
@@ -622,7 +624,7 @@ function ausRow(a) {
   const t = TIPOS_AUS[a.tipo] || TIPOS_AUS.otro;
   const sub = [rangoTxt(a), descuenta(a) ? diasTxt(diasDe(a)) : 'no descuenta'].join(' · ');
   return `<div class="row ${estadoReal(a) === 'disfrutado' ? 'done' : ''}"><button class="rowmain" data-act="editAus" data-id="${a.id}">${ico(t)}
-    <div class="main"><div class="name">${esc(a.nombre || t.n)}</div><div class="sub">${sub}</div></div></button>${esFestivo(a) ? '<span class="tag red">Festivo</span>' : estadoChip(a)}</div>`;
+    <div class="main"><div class="name">${esc(a.nombre || t.n)}</div><div class="sub">${sub}</div></div></button>${esFestivo(a) ? '<span class="tag red">Festivo</span>' : a.tipo === 'otro' ? '' : estadoChip(a)}</div>`;
 }
 function tarjetaDias(y, compacta = false) {
   const c = contadorDias(y), pct = v => c.total ? Math.min(100, v / c.total * 100) : 0;
@@ -681,7 +683,7 @@ function openAusForm(existing, preset = {}) {
   openSheet({
     cls: 'full',
     render: () => {
-      const t = TIPOS_AUS[f.tipo], fes = f.tipo === 'festivo', n = diasLaborables(f.desde, f.hasta || f.desde) * (unDia() && f.medio ? .5 : 1);
+      const t = TIPOS_AUS[f.tipo], fes = f.tipo === 'festivo', otro = f.tipo === 'otro', n = diasLaborables(f.desde, f.hasta || f.desde) * (unDia() && f.medio ? .5 : 1);
       const años = [...new Set([y0 - 1, y0, y0 + 1, f['año']])].sort();
       return `${head(isEdit ? 'Editar' : fes ? 'Añadir festivo' : 'Pedir días')}
       <div class="frow"><span>Tipo</span><span class="v">${ico(t)} ${t.n} ›</span><select class="overlay" data-on="tipo">${Object.entries(TIPOS_AUS).filter(([k]) => k !== 'asuntos_propios' || k === f.tipo).map(([k, v]) => `<option value="${k}" ${k === f.tipo ? 'selected' : ''}>${v.icon} ${v.n}</option>`).join('')}</select></div>
@@ -691,8 +693,9 @@ function openAusForm(existing, preset = {}) {
       ${unDia() && !fes ? `<button class="set-row" data-act="medio"><span class="t">Medio día</span><span class="switch ${f.medio ? 'on' : ''}"></span></button>` : ''}
       ${f.desde && !fes ? `<div class="small" style="padding:8px 0">${f.hasta && f.hasta < f.desde ? '<span class="red">La fecha final es anterior a la inicial.</span>'
         : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día laborable' : plural(n, 'día laborable', 'días laborables')} (sin fines de semana, fiestas nacionales ni 24 y 31 de diciembre).`}</div>` : ''}
-      ${fes ? '' : `<div class="frow"><span>Cuenta para</span><span class="v">Días de ${f['año']} ›</span><select class="overlay" data-on="año">${años.map(a => `<option value="${a}" ${a === f['año'] ? 'selected' : ''}>Días de ${a}</option>`).join('')}</select></div>`}
+      ${fes || otro ? '' : `<div class="frow"><span>Cuenta para</span><span class="v">Días de ${f['año']} ›</span><select class="overlay" data-on="año">${años.map(a => `<option value="${a}" ${a === f['año'] ? 'selected' : ''}>Días de ${a}</option>`).join('')}</select></div>`}
       ${fes ? '<div class="small" style="padding:6px 0">Un día no laborable que no sale solo, como las fiestas nacionales o el 24 y 31 de diciembre: se ve en rojo y no descuenta de ningún sitio.</div>'
+        : otro ? '<div class="small" style="padding:6px 0">No descuenta de tus días libres; en el calendario se ve en su propio color.</div>'
         : `<div class="frow"><span>Estado</span><span class="v">${ESTADOS[f.estado]} ›</span><select class="overlay" data-on="estado">${Object.entries(ESTADOS_ELEGIR).map(([k, l]) => `<option value="${k}" ${k === f.estado ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
       <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">Guardar</button></div>`;
     },
@@ -717,8 +720,8 @@ function openAusForm(existing, preset = {}) {
         if (!f.desde) return toast('Elige la fecha');
         const hasta = f.hasta || f.desde;
         if (hasta < f.desde) return toast('La fecha final es anterior a la inicial');
-        const fes = f.tipo === 'festivo';
-        const d = { tipo: f.tipo, nombre: f.nombre.trim(), desde: f.desde, hasta, estado: fes ? 'aprobado' : f.estado, 'año': fes ? +f.desde.slice(0, 4) : f['año'], medio: !fes && hasta === f.desde && !!f.medio };
+        const fes = f.tipo === 'festivo', sinBolsa = fes || f.tipo === 'otro'; // ni estado ni «Cuenta para»
+        const d = { tipo: f.tipo, nombre: f.nombre.trim(), desde: f.desde, hasta, estado: sinBolsa ? 'aprobado' : f.estado, 'año': sinBolsa ? +f.desde.slice(0, 4) : f['año'], medio: !fes && hasta === f.desde && !!f.medio };
         if (isEdit) Object.assign(existing, d);
         else db.trabajo.ausencias.push({ id: uid(), ...d });
         save(); s.close(); render(); toast(isEdit ? 'Guardado' : 'Añadido');
@@ -766,7 +769,7 @@ function openTotales() {
 const MONTHS_L = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 const mesNombre = m => MONTHS_L[m][0].toUpperCase() + MONTHS_L[m].slice(1);
 const CLASE_ESTADO = { disfrutado: 'ok', aprobado: 'ok', pedido: 'pend', por_pedir: 'plan' };
-const LEYENDA = [['fin', 'Fin de semana'], ['nac', 'Festivo'], ['ok','Aprobado o disfrutado'], ['pend', 'Pedido, sin aprobar'], ['plan', 'Planificado, sin pedir'], ['ok medio', 'Medio día'], ['conTareas', 'Con tareas']];
+const LEYENDA = [['fin', 'Fin de semana'], ['nac', 'Festivo'], ['ok', 'Aprobado'], ['pend', 'Pedido'], ['plan', 'Planificado'], ['aotro', 'Otro'], ['ok medio', 'Medio día'], ['conTareas', 'Con tareas']];
 function infoDia(f) {
   const d = parseDia(f), finde = d.getDay() === 0 || d.getDay() === 6;
   const nl = noLaborables(d.getFullYear()).find(([x]) => x === f);
@@ -775,7 +778,7 @@ function infoDia(f) {
   let cls = '', medio = false;
   if (nl || (!finde && pedidos.some(esFestivo))) cls = 'nac';
   else if (finde) cls = 'fin';
-  else if (pedidos.length) { cls = CLASE_ESTADO[estadoReal(pedidos[0])] || 'ok'; medio = !!pedidos[0].medio; }
+  else if (pedidos.length) { const p = pedidos.find(a => a.tipo !== 'otro') || pedidos[0]; cls = p.tipo === 'otro' ? 'aotro' : CLASE_ESTADO[estadoReal(p)] || 'ok'; medio = !!p.medio; }
   return { f, d, finde, nl, pedidos, tareas, cls: cls + (medio ? ' medio' : ''), medio };
 }
 // En la vista mensual, los huecos de la primera y la última semana se rellenan con los días del mes anterior
@@ -829,7 +832,7 @@ function openDia(f) {
   else if (info.finde) lineas.push(`<div class="row"><i class="d fin sw"></i><div class="main"><div class="name">Fin de semana</div></div></div>`);
   for (const a of info.pedidos) {
     const e = estadoReal(a);
-    lineas.push(`<button class="row" data-act="edit" data-id="${a.id}"><i class="d ${esFestivo(a) ? 'nac' : CLASE_ESTADO[e]}${a.medio ? ' medio' : ''} sw"></i><div class="main"><div class="name">${esc(a.nombre || TIPOS_AUS[a.tipo]?.n)}</div><div class="sub">${esFestivo(a) ? 'Festivo · no se pide' : `${rangoTxt(a)}${a.medio ? ' · medio día' : ''} · ${ESTADOS[e]}${descuenta(a) ? ` · días de ${añoDe(a)}` : ''}`}</div></div><span class="chev">›</span></button>`);
+    lineas.push(`<button class="row" data-act="edit" data-id="${a.id}"><i class="d ${esFestivo(a) ? 'nac' : a.tipo === 'otro' ? 'aotro' : CLASE_ESTADO[e]}${a.medio ? ' medio' : ''} sw"></i><div class="main"><div class="name">${esc(a.nombre || TIPOS_AUS[a.tipo]?.n)}</div><div class="sub">${esFestivo(a) ? 'Festivo · no se pide' : a.tipo === 'otro' ? `${rangoTxt(a)}${a.medio ? ' · medio día' : ''} · no descuenta` : `${rangoTxt(a)}${a.medio ? ' · medio día' : ''} · ${ESTADOS[e]}${descuenta(a) ? ` · días de ${añoDe(a)}` : ''}`}</div></div><span class="chev">›</span></button>`);
   }
   if (!lineas.length) lineas.push(`<div class="row"><i class="d sw"></i><div class="main"><div class="name">Día laborable</div></div></div>`);
   const puedePedir = !info.nl && !info.finde && !info.pedidos.length;

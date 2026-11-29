@@ -125,6 +125,7 @@ h2.sec { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 1
 .d.nac, .cal .d.nac { background: var(--c-nac); border-color: transparent; color: #fff; }
 .d.ok, .cal .d.ok { background: var(--c-ok); border-color: transparent; color: #fff; }
 .d.pend, .cal .d.pend { background: var(--c-pend); border-color: transparent; color: #23213a; }
+.d.aotro, .cal .d.aotro { background: var(--accent-soft); border-color: transparent; color: var(--text); } /* «Otro»: ni vacaciones ni festivo */
 .d.plan, .cal .d.plan { background: var(--c-plan-bg); border: 2px dashed var(--c-plan); color: var(--text); }
 .cal.mini .d.plan { border-width: 1px; }
 .cal .d.otro { opacity: .35; }

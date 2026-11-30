@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-11-29.13';
+const APP_VERSION = 'panel-2026-11-30.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -207,6 +207,7 @@ const TIPOS = {
   garantia: { n: 'Garantía', icon: '📦', color: '#9c6b4e' },
   suscripcion: { n: 'Suscripción', icon: '📺', color: '#7c84e8' },
   cumple: { n: 'Cumpleaños', icon: '🎂', color: '#e6619a' }, // los que vienen de Google Calendar llevan este tipo
+  evento: { n: 'Evento', icon: '📅', color: '#5b8def' }, // eventos de tu calendario principal de Google (id «ge…», con su hora)
   otro: { n: 'Otro', icon: '📄', color: '#7a7f8c' },
 };
 const ICONOS_TAREA = ['🚗', '⛽', '🔧', '🪪', '🛡️', '🧾', '💳', '🏦', '💶', '📦', '📺', '📱', '💻', '🏠', '🔑', '🧹', '🛒', '🎁', '🎂', '🎉',
@@ -276,7 +277,8 @@ function migrarCaducidades(d) {
 // ord: si se puede reordenar, el grupo dentro del que se mueve (la fecha, o 'sin' sin fecha)
 function tareaRow(t, conAmbito = false, ord = null) {
   const hecha = t.estado === 'hecha', n = t.fecha ? diasHasta(t.fecha) : null, conAviso = !hecha && t.fecha && t.avisoDias != null;
-  const fechaTxt = t.fecha ? (conAviso ? fmtDia(t.fecha) : `<span class="${!hecha && n < 0 ? 'red' : ''}">${fmtDia(t.fecha)} · ${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>`) : '';
+  const dia = t.fecha ? fmtDia(t.fecha) + (t.hora ? ` · ${t.hora}` : '') : ''; // hora: solo los eventos que vienen de Google
+  const fechaTxt = t.fecha ? (conAviso ? dia : `<span class="${!hecha && n < 0 ? 'red' : ''}">${dia} · ${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>`) : '';
   const sub = [fechaTxt, t.repite ? '🔁 ' + textoRepite(t.repite) : '', conAmbito ? AMBITOS[t.ambito] : '', t.notas ? esc(t.notas) : ''].filter(Boolean).join(' · ');
   const tag = conAviso ? `<span class="tag ${enAviso(t) ? 'red' : ''}">${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>` : '';
   const ic = iconoTarea(t) ? `<span class="tico">${esc(iconoTarea(t))}</span>` : '';

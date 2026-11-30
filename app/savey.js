@@ -1040,6 +1040,18 @@ function scheduleSync(delay = 1500) {
   if (!sync?.token) return;
   clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, delay);
 }
+/* Atajo de gastos (Atajos de iOS, sin Scriptable): lee categorias.txt (las de gasto, sin ocultas, en el orden de Nora, una por
+   línea) y deja cada gasto en entradas/; una Action de savey-data lo pasa a datos.json. Solo se sube si ha cambiado. */
+const CATS_FILE = 'categorias.txt';
+async function publicarCategorias() {
+  const texto = catsDe('expense').filter(c => !c.hidden).map(c => `${c.icon || '❔'} ${c.name}`).join('\n');
+  if (sync.categoriasTxt === texto) return;
+  const r = await gh(`/contents/${CATS_FILE}`);
+  if (!r.ok && r.status !== 404) return;
+  const sha = r.ok ? (await r.json()).sha : null;
+  const res = await gh(`/contents/${CATS_FILE}`, { method: 'PUT', body: JSON.stringify({ message: 'Categorías para el atajo de gastos', content: b64enc(texto), ...(sha ? { sha } : {}) }) });
+  if (res.ok) { sync.categoriasTxt = texto; saveSyncCfg(); }
+}
 async function syncNow() {
   clearTimeout(syncTimer); syncTimer = null;
   if (!sync?.token || !navigator.onLine) return;
@@ -1060,6 +1072,7 @@ async function syncNow() {
     }
     sync.lastSync = new Date().toISOString(); sync.lastError = null;
     await monthlySnapshot();
+    publicarCategorias().catch(() => { }); // si falla, se reintenta en la próxima sincronización
   } catch (e) {
     sync.lastError = e.message || String(e);
   } finally {

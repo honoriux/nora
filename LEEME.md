@@ -110,7 +110,27 @@ Dos widgets para la pantalla de inicio, con los colores de Nora (claro y oscuro)
 4. Ejecútalo (▶) → **Configurar**: usuario `honoriux`, repositorio `panel-data` y el token. Se guarda solo en el llavero del iPhone. Desde ahí mismo puedes ver los widgets en cada tamaño.
 5. En la pantalla de inicio: mantén pulsado → **+** → Scriptable → elige el tamaño → **Editar widget**: *Script* = **Nora** y *Parámetro* = `tareas` o `mes` (tema oscuro), o `tareas claro` / `mes claro` (tema claro). En la pantalla de inicio iOS no le dice al widget si el iPhone está en modo oscuro, por eso el tema se elige aquí; no depende del tema de Nora.
 
-### Gasto rápido (desde la pantalla de bloqueo)
+### Atajo de gastos sin Scriptable (recomendado)
+
+Solo con la app **Atajos**: no hace falta Scriptable ni los widgets. El atajo lee tus categorías de `savey-data` y deja el gasto en un «buzón» (`entradas/`); una Action de `savey-data` lo pasa a tus gastos en menos de un minuto. La cuenta es la primera tuya de **Gastos → ☰ → Editar cuentas** (arrastra arriba la que quieras). Las categorías salen en el orden de Nora: Nora deja la lista en `savey-data` (`categorias.txt`) cada vez que sincroniza.
+
+1. Token: [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), nombre `nora-atajo`, solo `savey-data`, *Contents*: **Read and write**.
+2. En **Atajos**, crea un atajo «Gasto» con estas acciones (donde pone `TOKEN`, pega el token; `honoriux` es tu usuario de GitHub):
+   1. **Obtener contenido de URL** → `https://api.github.com/repos/honoriux/savey-data/contents/categorias.txt`; *Método* GET; *Cabeceras*: `Authorization` = `Bearer TOKEN` y `Accept` = `application/vnd.github.raw+json`.
+   2. **Dividir texto** → «Contenido de URL» por **Saltos de línea**.
+   3. **Elegir de la lista** → «Texto dividido»; *Indicación*: «¿En qué?».
+   4. **Solicitar entrada** → *Tipo*: **Número** (con decimales); *Indicación*: «Importe».
+   5. **Solicitar entrada** → *Tipo*: Texto; *Indicación*: «Nota» (puedes dejarla vacía).
+   6. **Texto** → en tres líneas: «Entrada proporcionada» del paso 4, «Elemento elegido» y «Entrada proporcionada» del paso 5.
+   7. **Codificar** → «Texto» en **Base64**, con *Saltos de línea*: **Ninguno**.
+   8. **Fecha actual** y **Formatear fecha** → *Formato*: Personalizado, `yyyyMMddHHmmssSSS`.
+   9. **Obtener contenido de URL** → `https://api.github.com/repos/honoriux/savey-data/contents/entradas/` + «Fecha formateada» + `.txt`; *Método* **PUT**; las mismas dos cabeceras pero con `Accept` = `application/vnd.github+json`; *Cuerpo de la solicitud*: **JSON** con `message` (texto) = `Gasto rápido` y `content` (texto) = «Texto codificado».
+   10. **Mostrar notificación** → `Apuntado ✓ ` «Entrada proporcionada» (importe) ` € · ` «Elemento elegido».
+3. Ponlo en la pantalla de bloqueo, el botón de acción o el Centro de control, como el de abajo.
+
+El token queda guardado dentro del atajo: si se lo pasas a alguien, compártelo con **«Configurar al importar»** (*Preguntas de importación*) para que cada uno ponga su usuario y su token, nunca con el tuyo dentro. Si un gasto no se entiende (por ejemplo, una categoría que ya no existe), no se pierde: queda en `entradas/errores/` de `savey-data`.
+
+### Gasto rápido con Scriptable (pantalla de bloqueo)
 
 Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes varias tuyas; la última usada sale primero). Va directo a `savey-data` y Nora lo recibe al sincronizar.
 1. Crea otro token: [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), nombre `nora-gastos`, solo `savey-data`, *Contents*: **Read and write**.
@@ -137,6 +157,7 @@ El código del widget vive en este repositorio (`app/widgets/nora-widget.js`): c
 Cada hora (en la misma ejecución que los avisos), `panel-data` sincroniza con tu Google Calendar:
 - **Nora → Google:** los días libres (vacaciones, libre disposición y otros, con su estado: «(pedido)», «(por pedir)») y las tareas pendientes con fecha aparecen en un calendario propio llamado **Nora**, como eventos de día completo. Lo pasado no sale. Solo títulos y fechas, nunca notas. Ese calendario lo lleva Nora: lo que cambies o crees allí a mano se sobrescribe o se borra.
 - **Google → Nora:** los eventos que se repiten **cada año** de un calendario aparte «Cumpleaños» pasan a Nora como tareas periódicas 🎂 con aviso 3 días antes (salen en Inicio y en el WhatsApp). Si cambias el nombre o el día en Google, se actualiza; si lo quitas de Google, se quita de Nora; si lo borras en Nora, no vuelve. Cámbialos en Google, no en Nora.
+- **Tu calendario principal → Nora** (opcional): los eventos con el **color por defecto** (los que crea Gmail, como las invitaciones a una entrevista, y los que apuntas sin cambiar el color) pasan a Nora como tareas personales 📅 con su hora y aviso 7 días antes. Si no quieres uno en Nora, **cámbiale el color** en Google y se quita. No entran los que se repiten (reuniones semanales…), los rechazados, los cumpleaños ni «Fuera de la oficina». Título, día y hora mandan desde Google; lo demás (hecha, aviso, notas) es de Nora. Si la borras en Nora, no vuelve. No se copian al calendario «Nora» (ya están en el tuyo).
 
 En el calendario «Nora» salen también las fiestas nacionales y el 24 y 31 de diciembre (de hoy a final del año que viene), y los festivos que añadas en Trabajo (al pedir días, tipo «Festivo»).
 
@@ -152,6 +173,7 @@ Los cambios tardan como mucho una hora en llegar. Si tienes prisa: **Configuraci
    - `GOOGLE_SA_KEY`: el **contenido entero** del archivo JSON descargado.
    - `GCAL_NORA`: el ID del calendario «Nora».
    - `GCAL_CUMPLES`: el ID del calendario de cumpleaños (acaba en `@group.calendar.google.com`).
+   - `GCAL_PRINCIPAL` (opcional, para tus eventos → tareas): tu Gmail, que es el ID de tu calendario principal. Antes, en la *Configuración y uso compartido* de tu calendario principal, compártelo con el correo de la cuenta de servicio con permiso **Ver todos los detalles de los eventos** (solo ver).
 7. Pruébalo: **Actions → Google Calendar → Run workflow**. En el registro verás cuántos eventos ha creado y cuántos cumpleaños ha traído. Después **borra el archivo JSON** de Descargas (la clave ya está en los Secrets).
 8. En el iPhone, en el widget o la app de Google Calendar, comprueba que el calendario «Nora» está marcado para que se vea.
 

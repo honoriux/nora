@@ -1,7 +1,8 @@
 // NORA_WIDGET · Widgets de Nora para el iPhone, con Scriptable (app gratuita).
 // Lo descarga el cargador «Nora» de Scriptable (ver LEEME) y lo ejecuta: así se actualiza solo.
 // Lee datos.json de panel-data con un token de SOLO LECTURA guardado en el llavero del iPhone (Keychain de Scriptable).
-// Parámetro del widget: «tareas» (por defecto) o «mes» (calendario como la vista Mes de Trabajo); añade «claro» para el tema claro (por defecto, oscuro).
+// Parámetro del widget: «tareas» (por defecto) o «mes» (calendario como la vista Mes de Trabajo); añade «claro» para el tema claro (por defecto, oscuro)
+// y «google» para que al tocarlo se abra la app de Google Calendar (si no, abre la lista de tareas o el calendario de Nora).
 // Tamaños: pequeño, mediano y grande; en la pantalla de bloqueo, rectangular, circular y en línea (tareas).
 // Además, «Gasto rápido» (scriptable:///run/Nora?accion=gasto, desde Atajos): apunta un gasto en savey-data sin abrir Nora.
 // Solo habla con la API de GitHub: lee panel-data y, en el gasto rápido, lee y escribe savey-data.
@@ -626,6 +627,7 @@ async function run() {
     else w = param.startsWith('mes') ? widgetMes(datos, fam) : widgetTareas(datos, fam);
     if (viejo) console.log('Sin conexión: datos de la última vez. ' + error);
   }
+  if (/google/.test(param)) w.url = 'googlecalendar://'; // «… google»: al tocarlo se abre la app de Google Calendar
   w.refreshAfterDate = new Date(Date.now() + 15 * 60e3);
   Script.setWidget(w);
   Script.complete();

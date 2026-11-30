@@ -108,7 +108,7 @@ Dos widgets para la pantalla de inicio, con los colores de Nora (claro y oscuro)
    await importModule(ruta).run();
    ```
 4. Ejecútalo (▶) → **Configurar**: usuario `honoriux`, repositorio `panel-data` y el token. Se guarda solo en el llavero del iPhone. Desde ahí mismo puedes ver los widgets en cada tamaño.
-5. En la pantalla de inicio: mantén pulsado → **+** → Scriptable → elige el tamaño → **Editar widget**: *Script* = **Nora** y *Parámetro* = `tareas` o `mes` (tema oscuro), o `tareas claro` / `mes claro` (tema claro). En la pantalla de inicio iOS no le dice al widget si el iPhone está en modo oscuro, por eso el tema se elige aquí; no depende del tema de Nora.
+5. En la pantalla de inicio: mantén pulsado → **+** → Scriptable → elige el tamaño → **Editar widget**: *Script* = **Nora** y *Parámetro* = `tareas` o `mes` (tema oscuro), o `tareas claro` / `mes claro` (tema claro). Añade `google` (por ejemplo `mes google` o `tareas claro google`) para que al tocar el widget se abra la app de Google Calendar en vez de Nora. En la pantalla de inicio iOS no le dice al widget si el iPhone está en modo oscuro, por eso el tema se elige aquí; no depende del tema de Nora.
 
 ### Atajo de gastos sin Scriptable (recomendado)
 

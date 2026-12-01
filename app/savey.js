@@ -222,10 +222,11 @@ function advance(r) {
   r.next = d.toISOString();
 }
 function processRecurring() {
-  const now = Date.now(); let n = 0;
+  const hoyK = dayKey(new Date()); let n = 0;
   for (const r of db.recurring) {
     let guard = 0;
-    while (new Date(r.next).getTime() <= now && guard++ < 2000) {
+    // Desde el principio del día que toca (r.next lleva las 12:00: antes se esperaba a mediodía)
+    while (dayKey(new Date(r.next)) <= hoyK && guard++ < 2000) {
       // id determinista: si dos dispositivos generan la misma repetición, al sincronizar no se duplica
       const id = `${r.id}_${r.next.slice(0, 10)}`;
       if (!db.transactions.some(t => t.id === id) && !db.deleted?.[id])

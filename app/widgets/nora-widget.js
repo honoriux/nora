@@ -234,16 +234,9 @@ function rejillaMes(st, datos, y, m, ancho, alto) {
   img.imageSize = new Size(Math.round(ancho), Math.round(alto));
   return img;
 }
-// Lo que hay en ese mes (días libres, festivos y tareas con fecha desde hoy), para el lado del calendario
+// Lo que hay en ese mes para el lado del calendario: las tareas con fecha desde hoy (los días libres y festivos ya se ven por su color)
 function proximos(datos, y, m) {
   const h = hoy(), ini = dayKey(new Date(y, m, 1)), fin = dayKey(new Date(y, m + 1, 0)), desde = h > ini ? h : ini, out = [];
-  for (const a of datos.trabajo?.ausencias || []) {
-    const hasta = a.hasta || a.desde;
-    if (hasta < desde || a.desde > fin) continue;
-    const e = estadoReal(a);
-    out.push({ f: a.desde < ini ? ini : a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Ausencia'),
-      c: a.tipo === 'festivo' ? COL.nac : { ok: COL.ok, pend: COL.pend, plan: COL.plan }[CLASE[e]] || COL.ok, k: a.tipo === 'festivo' ? 'nac' : CLASE[e] || 'ok' });
-  }
   for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= desde && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.accent, k: 'tarea' });
   // Las vencidas, aunque sean de otro mes: primero y en rojo
   for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha < h) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.red, k: 'vencida', venc: true });

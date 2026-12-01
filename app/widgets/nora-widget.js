@@ -84,7 +84,11 @@ function infoDia(datos, f) {
   const d = parseDia(f), finde = d.getDay() === 0 || d.getDay() === 6;
   const aus = (datos.trabajo?.ausencias || []).filter(a => a.desde <= f && (a.hasta || a.desde) >= f);
   let cls = '';
-  if (fiestas(d.getFullYear()).has(f) && !finde && !datos.trabajo?.quitados?.[f]) cls = 'nac'; // salvo si lo quitaste en Nora (ese día se trabaja)
+  // Los no laborables, de la lista que guarda Nora (trabajo.noLab: nacionales, empresa y autonómicos/locales, sin los
+  // quitados); si los datos aún no la traen, las reglas de siempre (nacionales y 24/31)
+  const lista = datos.trabajo?.noLab?.[d.getFullYear()];
+  const esFiesta = lista ? lista.some(x => x[0] === f) : fiestas(d.getFullYear()).has(f) && !datos.trabajo?.quitados?.[f];
+  if (esFiesta && !finde) cls = 'nac';
   else if (!finde && aus.some(a => a.tipo === 'festivo')) cls = 'nac';
   else if (finde) cls = 'fin';
   else if (aus.length) { const p = aus.find(a => a.tipo !== 'otro') || aus[0]; cls = p.tipo === 'otro' ? 'aotro' : CLASE[estadoReal(p)] || 'ok'; }

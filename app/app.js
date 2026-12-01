@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-01.5';
+const APP_VERSION = 'panel-2026-12-01.6';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -38,6 +38,7 @@ function load() {
   if (!db || !Array.isArray(db.tareas)) db = defaultDB();
   normalize();
   takeSnap();
+  if (actualizarNoLab()) save(); // año nuevo o datos de una versión anterior
 }
 function normalize() {
   const d = defaultDB();
@@ -86,6 +87,7 @@ function takeSnap() {
   snap.set('__avisos', avisosCab());
 }
 function stamp() {
+  actualizarNoLab(); // si cambian los ajustes o los quitados, la lista guardada cambia y «trabajo» cuenta como cambiado
   const now = Date.now(), seen = new Set();
   for (const get of LISTS) for (const r of get(db)) {
     seen.add(r.id);
@@ -575,7 +577,8 @@ const _noLab = {};
 // deja de darlo: trabajo.quitados = { 'AAAA-MM-DD': true }. Por fecha, así el año siguiente vuelve a salir.
 const quitado = f => !!db.trabajo.quitados?.[f];
 const noLaborables = y => noLaborablesTodos(y).filter(([f]) => !quitado(f));
-function noLaborablesTodos(y) {
+// Todos los fijos de un año según los ajustes, también los que caen en fin de semana (sin repetir fecha)
+function noLabBase(y) {
   const c = cal(), k = `${y}|${c.nacionales !== false}|${c.modo}|${c.autonomicos ? c.sitio : ''}`;
   if (_noLab[k]) return _noLab[k];
   const vs = pascua(y); vs.setDate(vs.getDate() - 2);
@@ -583,8 +586,18 @@ function noLaborablesTodos(y) {
     ...EMPRESA.map(([md, n]) => [`${y}-${md}`, n, 'empresa']),
     ...(c.modo === 'fecha' && c.autonomicos && SITIOS[c.sitio] ? festivosSitio(c.sitio, y) : [])];
   const vistos = new Set();
-  return _noLab[k] = l.filter(([f]) => { const d = parseDia(f).getDay(); if (d === 0 || d === 6 || vistos.has(f)) return false; vistos.add(f); return true; })
-    .sort((a, b) => a[0].localeCompare(b[0]));
+  return _noLab[k] = l.filter(([f]) => !vistos.has(f) && vistos.add(f)).sort((a, b) => a[0].localeCompare(b[0]));
+}
+// Los que caen entre semana (los que cuentan): con los quitados, para la lista de No laborables
+const noLaborablesTodos = y => noLabBase(y).filter(([f]) => { const d = parseDia(f).getDay(); return d !== 0 && d !== 6; });
+// La lista ya calculada se guarda en los datos (trabajo.noLab = { AAAA: [[fecha, nombre, tipo]…] }, del año pasado al
+// siguiente, también en fin de semana y sin los quitados) para que el widget y Google Calendar pinten exactamente lo mismo
+// que Nora sin repetir sus reglas. Se pone al día al guardar (stamp), al abrir y al recibir datos de otro dispositivo.
+function actualizarNoLab() {
+  const y = new Date().getFullYear(), l = {};
+  for (const a of [y - 1, y, y + 1]) l[a] = noLabBase(a).filter(([f]) => !quitado(f));
+  if (JSON.stringify(l) === JSON.stringify(db.trabajo.noLab)) return false;
+  db.trabajo.noLab = l; return true;
 }
 const TIPO_NOLAB = { nacional: ['📅', 'Fiesta nacional'], empresa: ['🏢', 'Lo da la empresa'], 'autonómico': ['📍', 'Fiesta autonómica'], local: ['📍', 'Fiesta local'] };
 const esNoLaborable = f => noLaborables(+f.slice(0, 4)).some(([x]) => x === f);
@@ -1582,6 +1595,7 @@ function openMonthlyBackups() {
 function applyRemote(newDb) {
   const changed = canon(newDb) !== canon(db);
   db = { ...newDb, settings: db.settings }; normalize(); saveRaw();
+  if (actualizarNoLab()) save();
   return changed;
 }
 function scheduleSync(delay = 1500) {

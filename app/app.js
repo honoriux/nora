@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-01.4';
+const APP_VERSION = 'panel-2026-12-01.5';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -59,6 +59,10 @@ function normalize() {
   for (const a of db.trabajo.ausencias) if (!a['año']) a['año'] = +a.desde.slice(0, 4);
   db.avisos = Object.assign(d.avisos, db.avisos || {});
   db.deleted = db.deleted || {};
+  // Ajustes del calendario: si no hay, los de antes (Sevilla, como días de vacaciones) a quien ya tenía días pedidos o
+  // festivos puestos; si no, España y en su fecha. Sin tocar «u»: no cuenta como cambio y no pisa los de otro dispositivo.
+  if (!db.trabajo.cal) db.trabajo.cal = db.trabajo.ausencias.length || Object.keys(db.trabajo.festivos || {}).length
+    ? { nacionales: true, autonomicos: true, sitio: 'sevilla', modo: 'bolsa' } : { nacionales: true, autonomicos: false, sitio: 'madrid', modo: 'fecha' };
 }
 // Guarda un cambio hecho en este dispositivo: marca qué registros cambiaron (para sincronizar) y guarda.
 function save() { stamp(); saveRaw(); scheduleSync(); }
@@ -560,42 +564,72 @@ function pascua(y) {
 // y los días que da la empresa (24 y 31 de diciembre). No cuentan como días libres.
 const NACIONALES = [['01-01', 'Año Nuevo'], ['01-06', 'Epifanía del Señor'], ['05-01', 'Fiesta del Trabajo'], ['08-15', 'Asunción de la Virgen'], ['10-12', 'Fiesta Nacional de España'], ['11-01', 'Todos los Santos'], ['12-06', 'Día de la Constitución'], ['12-08', 'Inmaculada Concepción'], ['12-25', 'Navidad']];
 const EMPRESA = [['12-24', 'Nochebuena'], ['12-31', 'Nochevieja']];
+// Ajustes del calendario (Configuración → Calendario), en trabajo.cal (se sincroniza con el resto de «trabajo»):
+//  - nacionales: añadir solas las fiestas nacionales de España; autonomicos + sitio: las autonómicas y locales de ese sitio;
+//  - modo: 'fecha' (se libran en su fecha: van con los no laborables) o 'bolsa' (la empresa las da como días que se piden
+//    cuando se quiera: se suman a los días libres del año; es el caso de Álvaro).
+const SITIOS = { sevilla: 'Sevilla', madrid: 'Madrid', badajoz: 'Badajoz' };
+const cal = () => db.trabajo.cal || {};
 const _noLab = {};
 // Los que se pueden quitar a mano (Calendario → Lista → No laborables → Quitar), por si ese año se trabaja o la empresa
 // deja de darlo: trabajo.quitados = { 'AAAA-MM-DD': true }. Por fecha, así el año siguiente vuelve a salir.
 const quitado = f => !!db.trabajo.quitados?.[f];
 const noLaborables = y => noLaborablesTodos(y).filter(([f]) => !quitado(f));
 function noLaborablesTodos(y) {
-  if (_noLab[y]) return _noLab[y];
+  const c = cal(), k = `${y}|${c.nacionales !== false}|${c.modo}|${c.autonomicos ? c.sitio : ''}`;
+  if (_noLab[k]) return _noLab[k];
   const vs = pascua(y); vs.setDate(vs.getDate() - 2);
-  const l = [...NACIONALES.map(([md, n]) => [`${y}-${md}`, n, 'nacional']), [dayKey(vs), 'Viernes Santo', 'nacional'], ...EMPRESA.map(([md, n]) => [`${y}-${md}`, n, 'empresa'])]
-    .filter(([f]) => { const d = parseDia(f).getDay(); return d !== 0 && d !== 6; }).sort((a, b) => a[0].localeCompare(b[0]));
-  return _noLab[y] = l;
+  const l = [...(c.nacionales !== false ? [...NACIONALES.map(([md, n]) => [`${y}-${md}`, n, 'nacional']), [dayKey(vs), 'Viernes Santo', 'nacional']] : []),
+    ...EMPRESA.map(([md, n]) => [`${y}-${md}`, n, 'empresa']),
+    ...(c.modo === 'fecha' && c.autonomicos && SITIOS[c.sitio] ? festivosSitio(c.sitio, y) : [])];
+  const vistos = new Set();
+  return _noLab[k] = l.filter(([f]) => { const d = parseDia(f).getDay(); if (d === 0 || d === 6 || vistos.has(f)) return false; vistos.add(f); return true; })
+    .sort((a, b) => a[0].localeCompare(b[0]));
 }
+const TIPO_NOLAB = { nacional: ['📅', 'Fiesta nacional'], empresa: ['🏢', 'Lo da la empresa'], 'autonómico': ['📍', 'Fiesta autonómica'], local: ['📍', 'Fiesta local'] };
 const esNoLaborable = f => noLaborables(+f.slice(0, 4)).some(([x]) => x === f);
-// Festivos de Sevilla que la empresa da como días a pedir (locales + autonómicos que no son fiesta nacional),
-// calculados para cualquier año con las reglas fijas de Sevilla y Andalucía:
-// - Locales: miércoles de Feria (Domingo de Resurrección + 17) y Corpus Christi (+ 60).
-// - Autonómicos: Jueves Santo, Día de Andalucía (28/2; si cae en domingo pasa al lunes, si cae en sábado se pierde)
-//   y el lunes siguiente a cada fiesta nacional que caiga en domingo (Andalucía siempre las traslada).
-// Comprobado con el BOJA y el calendario de la empresa: 2026 y 2027 dan 5 (2028, por ejemplo, 4).
+// Pascua + n días, en AAAA-MM-DD
+const dePascua = (y, n) => { const d = pascua(y); d.setDate(d.getDate() + n); return dayKey(d); };
+// El lunes siguiente a cada fiesta nacional que cae en domingo (lo que hacen las comunidades casi siempre)
+const trasladosLunes = y => NACIONALES.map(([md, n]) => [parseDia(`${y}-${md}`), n]).filter(([d]) => d.getDay() === 0)
+  .map(([d, n]) => { d.setDate(d.getDate() + 1); return [dayKey(d), `${n} (traslado)`, 'autonómico']; });
+// Festivos autonómicos y locales (los que no son fiesta nacional) de cada sitio, con sus reglas fijas. Lo que una comunidad
+// o un ayuntamiento decide solo para un año va en FESTIVOS_EXCEPCIONES; si aun así algo no cuadra, se arregla a mano en
+// Calendario → Lista → No laborables (Quitar, o + → Pedir días → Festivo).
+// Sevilla (Andalucía): Jueves Santo, Día de Andalucía (28/2; domingo → lunes; sábado se pierde), miércoles de Feria
+// (Pascua + 17) y Corpus (Pascua + 60), y los traslados. Comprobado con el BOJA y el calendario de la empresa: 2026 y 2027.
 function festivosSevilla(y) {
-  const p = pascua(y), mas = n => { const d = new Date(p); d.setDate(d.getDate() + n); return dayKey(d); };
-  const l = [[mas(-3), 'Jueves Santo', 'autonómico'], [mas(17), 'Miércoles de Feria', 'local'], [mas(60), 'Corpus Christi', 'local']];
+  const l = [[dePascua(y, -3), 'Jueves Santo', 'autonómico'], [dePascua(y, 17), 'Miércoles de Feria', 'local'], [dePascua(y, 60), 'Corpus Christi', 'local'], ...trasladosLunes(y)];
   const and = new Date(y, 1, 28);
   if (and.getDay() === 0) l.push([dayKey(new Date(y, 2, 1)), 'Día de Andalucía (traslado)', 'autonómico']);
   else if (and.getDay() !== 6) l.push([dayKey(and), 'Día de Andalucía', 'autonómico']);
-  for (const [md, n] of NACIONALES) {
-    const d = parseDia(`${y}-${md}`);
-    if (d.getDay() === 0) { d.setDate(d.getDate() + 1); l.push([dayKey(d), `${n} (traslado)`, 'autonómico']); }
-  }
   return l.sort((a, b) => a[0].localeCompare(b[0]));
 }
-// Excepciones al cálculo: 2026 fue el año del cambio de sede de Madrid a Sevilla y la empresa dio 1 local + 2 autonómicos.
+// Madrid (Comunidad y ciudad): Jueves Santo, Fiesta de la Comunidad (2/5; no se traslada), San Isidro (15/5) y la
+// Almudena (9/11), y los traslados. Comprobado con el BOCM: 2026 (y 2027, con San José como excepción).
+const festivosMadrid = y => [[dePascua(y, -3), 'Jueves Santo', 'autonómico'], [`${y}-05-02`, 'Fiesta de la Comunidad de Madrid', 'autonómico'],
+  [`${y}-05-15`, 'San Isidro', 'local'], [`${y}-11-09`, 'Nuestra Señora de la Almudena', 'local'], ...trasladosLunes(y)];
+// Badajoz (Extremadura y ciudad): Jueves Santo, Día de Extremadura (8/9), Martes de Carnaval (Pascua − 47) y San Juan
+// (24/6), y los traslados. Comprobado con el DOE: 2026 y 2027 (en 2027 el 15 de agosto pasa al 11 de octubre).
+const festivosBadajoz = y => [[dePascua(y, -3), 'Jueves Santo', 'autonómico'], [`${y}-09-08`, 'Día de Extremadura', 'autonómico'],
+  [dePascua(y, -47), 'Martes de Carnaval', 'local'], [`${y}-06-24`, 'San Juan', 'local'], ...trasladosLunes(y)];
+const FESTIVOS_EXCEPCIONES = {
+  madrid: { 2027: { mas: [['2027-03-19', 'San José', 'autonómico']] } },
+  badajoz: { 2027: { mas: [['2027-10-11', 'Asunción de la Virgen (traslado)', 'autonómico']], menos: ['2027-08-16'] } },
+};
+function festivosSitio(sitio, y) {
+  const base = { sevilla: festivosSevilla, madrid: festivosMadrid, badajoz: festivosBadajoz }[sitio]?.(y) || [], ex = FESTIVOS_EXCEPCIONES[sitio]?.[y] || {};
+  return [...base.filter(([f]) => !(ex.menos || []).includes(f)), ...(ex.mas || [])].filter(([f]) => { const d = parseDia(f).getDay(); return d !== 0 && d !== 6; })
+    .sort((a, b) => a[0].localeCompare(b[0]));
+}
+// Días de festivos que se suman a la bolsa (modo 'bolsa'). Excepción de la empresa de Álvaro: en 2026, año del cambio de
+// sede de Madrid a Sevilla, dio 1 local + 2 autonómicos.
 const FESTIVOS_DEFECTO = { 2026: 3 };
-const festivosCalculo = y => FESTIVOS_DEFECTO[y] ?? festivosSevilla(y).length;
-// Lo que se usa: el número puesto a mano en la app para ese año o, si no hay, el calculado
-const festivosAño = y => db.trabajo.festivos?.[y] ?? festivosCalculo(y);
+const enBolsa = () => cal().modo === 'bolsa';
+const festivosCalculo = y => !enBolsa() || !cal().autonomicos || !SITIOS[cal().sitio] ? 0
+  : cal().sitio === 'sevilla' && FESTIVOS_DEFECTO[y] != null ? FESTIVOS_DEFECTO[y] : festivosSitio(cal().sitio, y).length;
+// Lo que se usa: el número puesto a mano en la app para ese año o, si no hay, el calculado (en su fecha: ninguno)
+const festivosAño = y => enBolsa() ? db.trabajo.festivos?.[y] ?? festivosCalculo(y) : 0;
 
 // Días laborables de un periodo: de lunes a viernes, sin fiestas nacionales, días de empresa ni festivos fijados
 // (salvo para contar el propio festivo: conFestivos).
@@ -638,7 +672,7 @@ function tarjetaDias(y, compacta = false) {
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="serif" style="font-size:19px">Días libres ${y}</span>${compacta ? '<span class="small">›</span>' : `<button class="small" data-act="editTotales" style="color:var(--accent)">Editar</button>`}</div>
       <div class="bar"><div style="width:${pct(c.disfrutados)}%"></div><div class="b2" style="width:${pct(c.pedidos)}%"></div></div>
       <div class="stats4"><div><b>${num(c.total)}</b><span>Totales</span></div><div><b class="green">${num(c.disfrutados)}</b><span>Disfrutados</span></div><div><b style="color:var(--warn)">${num(c.pedidos)}</b><span>Pedidos</span></div><div><b class="${c.restantes < 0 ? 'red' : ''}">${num(c.restantes)}</b><span>Restantes</span></div></div>
-      ${compacta ? '' : `<div class="small" style="margin-top:8px">${num(c.base)} de vacaciones y libre disposición + ${plural(c.fest, 'festivo', 'festivos')} de la empresa.</div>`}
+      ${compacta || !enBolsa() ? '' : `<div class="small" style="margin-top:8px">${num(c.base)} de vacaciones y libre disposición + ${plural(c.fest, 'festivo', 'festivos')} de la empresa.</div>`}
       ${c.planificados ? `<div class="small" style="margin-top:4px">Además tienes ${plural(c.planificados, 'día planificado', 'días planificados')} sin pedir.</div>` : ''}
     </div>`;
 }
@@ -674,8 +708,8 @@ function viewTrabajo() {
     ${ui.verNoLab ? noLab.map(({ x, a }) => a
       ? `<button class="row done" data-act="editAus" data-id="${a.id}"><span class="ico" style="background:var(--line)">🎉</span><div class="main"><div class="name">${esc(a.nombre || 'Festivo')}</div><div class="sub">${rangoTxt(a)} · Festivo añadido</div></div><span class="chev">›</span></button>`
       : quitado(x[0])
-      ? `<div class="row done quitado"><span class="ico" style="background:var(--line)">${x[2] === 'empresa' ? '🏢' : '📅'}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · Quitado (se trabaja)</div></div><button class="tag" data-act="recuperarNoLab" data-f="${x[0]}">Recuperar</button></div>`
-      : `<div class="row done"><span class="ico" style="background:var(--line)">${x[2] === 'empresa' ? '🏢' : '📅'}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · ${x[2] === 'empresa' ? 'Lo da la empresa' : 'Fiesta nacional'}</div></div><button class="tag" data-act="quitarNoLab" data-f="${x[0]}">Quitar</button></div>`).join('') : ''}
+      ? `<div class="row done quitado"><span class="ico" style="background:var(--line)">${TIPO_NOLAB[x[2]][0]}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · Quitado (se trabaja)</div></div><button class="tag" data-act="recuperarNoLab" data-f="${x[0]}">Recuperar</button></div>`
+      : `<div class="row done"><span class="ico" style="background:var(--line)">${TIPO_NOLAB[x[2]][0]}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · ${TIPO_NOLAB[x[2]][1]}</div></div><button class="tag" data-act="quitarNoLab" data-f="${x[0]}">Quitar</button></div>`).join('') : ''}
     ${tareasAño}`;
 }
 
@@ -742,31 +776,62 @@ function openAusForm(existing, preset = {}) {
     },
   });
 }
-// Días libres: vacaciones + libre disposición (igual todos los años) y festivos de la empresa del año que se está viendo.
-// Si el número de festivos coincide con el calculado, no se guarda a mano: así sigue calculándose solo.
+// Días libres: vacaciones + libre disposición (igual todos los años) y, si los festivos van «como días de vacaciones»
+// (modo 'bolsa'), los que da la empresa el año que se está viendo. Si ese número coincide con el calculado para el sitio
+// elegido, no se guarda a mano: así sigue calculándose solo. La lista de cuáles son va plegada: es solo informativa.
 function openTotales() {
-  const y = añoLista(), calc = festivosCalculo(y), lista = festivosSevilla(y);
-  let v = String(db.trabajo.vacacionesTotales ?? ''), fv = String(festivosAño(y));
+  const y = añoLista(), c = cal(), bolsa = enBolsa(), auto = c.autonomicos && SITIOS[c.sitio], calc = festivosCalculo(y), lista = auto ? festivosSitio(c.sitio, y) : [];
+  let v = String(db.trabajo.vacacionesTotales ?? ''), fv = String(festivosAño(y)), ver = false;
+  const explica = () => !auto ? 'Pon cuántos te da tu empresa ese año (lo ves en su resumen de vacaciones).'
+    : c.sitio === 'sevilla' && FESTIVOS_DEFECTO[y] != null ? `En ${y} la empresa dio ${calc} por el cambio de sede (en Sevilla serían ${lista.length}).`
+    : `Calculados para ${SITIOS[c.sitio]} en ${y}: <b>${lista.length}</b>. Cámbialo solo si tu empresa da otro número.`;
   openSheet({
     cls: 'full',
     render: () => `${head('Días libres', String(y))}
       <div class="field"><label>Vacaciones + libre disposición (cada año)</label><input data-input="v" inputmode="numeric" value="${esc(v)}" placeholder="Ej. 24"></div>
-      <div class="field"><label>Festivos locales y autonómicos que da la empresa en ${y}</label><input data-input="fv" inputmode="numeric" value="${esc(fv)}" placeholder="Ej. 5"></div>
-      <p class="small">${FESTIVOS_DEFECTO[y] != null ? `En ${y} la empresa dio ${calc} por el cambio de sede (en Sevilla serían ${lista.length}).` : `Calculados para Sevilla en ${y}: <b>${lista.length}</b>. Cámbialo solo si tu empresa da otro número (lo ves en su resumen de vacaciones).`}</p>
-      ${lista.map(([f, n, k]) => `<div class="row"><div class="main"><div class="name">${esc(n)}</div><div class="sub">${DAYS[parseDia(f).getDay()]}, ${fmtDia(f)} · ${k}</div></div></div>`).join('')}
-      <p class="small">Las fiestas nacionales y los días de empresa están en «No laborables», debajo de Días pedidos.</p>
+      ${bolsa ? `<div class="field"><label>Festivos autonómicos y locales que se suman en ${y}</label><input data-input="fv" inputmode="numeric" value="${esc(fv)}" placeholder="Ej. 5"></div>
+        <p class="small">${explica()}</p>
+        ${lista.length ? `<button class="fold" data-act="ver">${ver ? '▾' : '▸'} Cuáles son (${lista.length})</button>
+          ${ver ? lista.map(([f, n, k]) => `<div class="row"><div class="main"><div class="name">${esc(n)}</div><div class="sub">${DAYS[parseDia(f).getDay()]}, ${fmtDia(f)} · ${k}</div></div></div>`).join('') : ''}` : ''}`
+      : `<p class="small">Los festivos se libran en su fecha: están en «No laborables», debajo de Días pedidos. Se cambia en Configuración → Calendario.</p>`}
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       v: t => v = t.value, fv: t => fv = t.value,
+      ver: (t, s) => { ver = !ver; s.refresh(); },
       save: (t, s) => {
-        const n = parseInt(v, 10), nf = parseInt(fv, 10);
+        const n = parseInt(v, 10), nf = bolsa ? parseInt(fv, 10) : 0;
         if (!(n >= 0 && n <= 99) || !(nf >= 0 && nf <= 20)) return toast('Número no válido');
         db.trabajo.vacacionesTotales = n;
-        const fest = { ...(db.trabajo.festivos || {}) };
-        if (nf === calc) delete fest[y]; else fest[y] = nf;
-        db.trabajo.festivos = fest;
+        if (bolsa) {
+          const fest = { ...(db.trabajo.festivos || {}) };
+          if (nf === calc) delete fest[y]; else fest[y] = nf;
+          db.trabajo.festivos = fest;
+        }
         save(); s.close(); render();
       },
+    },
+  });
+}
+
+// Configuración → Calendario: qué festivos salen solos y cómo cuentan (trabajo.cal). Se guarda al tocar cada opción.
+function openAjustesCal() {
+  const cambia = (s, cambios) => { db.trabajo.cal = { ...cal(), ...cambios }; save(); s.refresh(); render(); };
+  openSheet({
+    cls: 'full',
+    render: () => { const c = cal(); return `${head('Calendario')}
+      <button class="set-row" data-act="nac"><span class="t">Fiestas nacionales<div class="small">Las de toda España, solas cada año.</div></span><span class="switch ${c.nacionales !== false ? 'on' : ''}"></span></button>
+      <button class="set-row" data-act="aut"><span class="t">Festivos autonómicos y locales<div class="small">Los de tu comunidad y tu ciudad, solos cada año.</div></span><span class="switch ${c.autonomicos ? 'on' : ''}"></span></button>
+      ${c.autonomicos ? `<div class="frow"><span>Dónde</span><span class="v">${SITIOS[c.sitio] || 'Elige'} ›</span><select class="overlay" data-on="sitio">${Object.entries(SITIOS).map(([k, l]) => `<option value="${k}" ${k === c.sitio ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`
+        : `<p class="small">Si tu ciudad no está, déjalo desactivado y añade cada festivo con + → Pedir días → Festivo${c.modo === 'bolsa' ? ', o pon cuántos son en Calendario → Lista → Días libres → Editar' : ''}.</p>`}
+      <div class="small" style="margin:18px 2px 0"><b>Cómo cuentan los autonómicos y locales</b></div>
+      <div class="seg lg" style="margin:6px 0">${[['fecha', 'En su fecha'], ['bolsa', 'Como días de vacaciones']].map(([k, l]) => `<button class="${c.modo === k ? 'on' : ''}" data-act="modo" data-m="${k}">${l}</button>`).join('')}</div>
+      <p class="small">${c.modo === 'bolsa' ? 'Tu empresa te los da como días que pides cuando quieras: se suman a tus días libres del año y en su fecha se trabaja.' : 'Se libran el día que caen: salen en rojo en el calendario, con los no laborables.'}</p>
+      <p class="small">Cualquier día que no cuadre (porque ese año se trabaja o la regla no acierta) se quita en Calendario → Lista → No laborables.</p>`; },
+    actions: {
+      nac: (t, s) => cambia(s, { nacionales: cal().nacionales === false }),
+      aut: (t, s) => cambia(s, { autonomicos: !cal().autonomicos, sitio: cal().sitio || 'madrid' }),
+      sitio: (t, s) => cambia(s, { sitio: t.value }),
+      modo: (t, s) => cambia(s, { modo: t.dataset.m }),
     },
   });
 }
@@ -836,7 +901,7 @@ function viewAñoCal() {
 function openDia(f) {
   const info = infoDia(f);
   const lineas = [];
-  if (info.nl) lineas.push(`<div class="row"><i class="d nac sw"></i><div class="main"><div class="name">${info.nl[1]}</div><div class="sub">${info.nl[2] === 'empresa' ? 'Lo da la empresa' : 'Fiesta nacional'} · no se pide</div></div></div>`);
+  if (info.nl) lineas.push(`<div class="row"><i class="d nac sw"></i><div class="main"><div class="name">${info.nl[1]}</div><div class="sub">${TIPO_NOLAB[info.nl[2]][1]} · no se pide</div></div></div>`);
   else if (info.finde) lineas.push(`<div class="row"><i class="d fin sw"></i><div class="main"><div class="name">Fin de semana</div></div></div>`);
   for (const a of info.pedidos) {
     const e = estadoReal(a);
@@ -979,6 +1044,8 @@ async function comprobarVersion() {
     nuevaVersion = txt.match(/const CACHE = '([^']+)'/)?.[1] || '';
   } catch (e) { nuevaVersion = ''; }
 }
+// Resumen de Configuración → Calendario para su fila en Configuración
+const textoCal = () => { const c = cal(); return [c.nacionales !== false ? 'España' : 'Sin nacionales', c.autonomicos && SITIOS[c.sitio] ? SITIOS[c.sitio] : 'autonómicos a mano', c.modo === 'bolsa' ? 'como días de vacaciones' : 'en su fecha'].join(' · '); };
 function openSettings() {
   // db.settings se lee siempre de nuevo: una sincronización puede sustituir el objeto mientras la hoja está abierta
   // (antes se guardaba aquí y, tras sincronizar, los cambios de tema iban a un objeto viejo y no se aplicaban).
@@ -996,6 +1063,8 @@ function openSettings() {
       <button class="set-row" data-act="syncSetup"><span class="ic">⇅</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
       ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">⟳</span><span class="t">Sincronizar ahora</span></button>
         <button class="set-row" data-act="monthly"><span class="ic">🗓</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
+      <div class="set-h">Calendario</div>
+      <button class="set-row" data-act="calSetup"><span class="ic">📅</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
       <div class="set-h">Notificaciones</div>
       <button class="set-row" data-act="notifSetup"><span class="ic">🔔</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
       <button class="set-row" data-act="avisosSetup"><span class="ic">✉︎</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
@@ -1013,6 +1082,7 @@ function openSettings() {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
+      calSetup: () => openAjustesCal(),
       notifSetup: () => openNotificaciones(),
       saveySetup: () => Savey.ajustes(),
       syncNow: (t, s) => {

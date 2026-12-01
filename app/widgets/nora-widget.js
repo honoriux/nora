@@ -22,6 +22,7 @@ const hacerCOL = () => ({
   line: C('#e1dfec', '#2d2b3d'), accent: C('#6c63d9', '#7c74e6'), red: C('#e0605f', '#ef7d7d'), income: C('#3fae8c', '#3fae8c'),
   warn: C('#f2b84b', '#f2b84b'), nac: C('#e2555e', '#e2555e'), ok: C('#3fae8c', '#3fae8c'), pend: C('#f0c541', '#f0c541'),
   plan: C('#5b8def', '#5b8def'), planBg: C('#dbe6fb', '#24304a'), blanco: C('#ffffff', '#ffffff'), oscuro: C('#23213a', '#23213a'),
+  otro: C('#a99ff0', '#a99ff0'), vencida: C('#e0161d', '#e0161d'), // vencida: más fuerte que el rojo de los festivos
 });
 let COL = hacerCOL(), PRIO = { alta: COL.red, media: COL.warn, baja: COL.muted };
 function ponerTema(t) { TEMA = t; COL = hacerCOL(); PRIO = { alta: COL.red, media: COL.warn, baja: COL.muted }; }
@@ -234,12 +235,16 @@ function rejillaMes(st, datos, y, m, ancho, alto) {
   img.imageSize = new Size(Math.round(ancho), Math.round(alto));
   return img;
 }
+// Clase del día de una tarea para el color de su punto: la de la celda, salvo días normales y fines de semana ('tarea')
+const claseTarea = (datos, f) => { const c = infoDia(datos, f).cls; return ['nac', 'ok', 'pend', 'plan', 'aotro'].includes(c) ? c : 'tarea'; };
+const COL_DIA = () => ({ nac: COL.nac, ok: COL.ok, pend: COL.pend, plan: COL.plan, aotro: COL.otro });
 // Lo que hay en ese mes para el lado del calendario: las tareas con fecha desde hoy (los días libres y festivos ya se ven por su color)
 function proximos(datos, y, m) {
   const h = hoy(), ini = dayKey(new Date(y, m, 1)), fin = dayKey(new Date(y, m + 1, 0)), desde = h > ini ? h : ini, out = [];
-  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= desde && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.accent, k: 'tarea' });
-  // Las vencidas, aunque sean de otro mes: primero y en rojo
-  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha < h) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.red, k: 'vencida', venc: true });
+  // El punto lleva el color del día (pedido, aprobado, festivo…); en un día normal o fin de semana, el de Nora
+  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= desde && t.fecha <= fin) { const k = claseTarea(datos, t.fecha); out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL_DIA()[k] || COL.accent, k }); }
+  // Las vencidas, aunque sean de otro mes: primero y en rojo fuerte
+  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha < h) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.vencida, k: 'vencida', venc: true });
   return out.sort((a, b) => a.f.localeCompare(b.f));
 }
 // Una línea de la lista: punto, día (aparte y en gris; en rojo si está vencida) y el nombre
@@ -247,7 +252,7 @@ function filaProximo(st, x, size, conMes) {
   const r = st.addStack(); r.centerAlignContent(); r.spacing = 6;
   punto(r, x.c, size < 12 ? 6 : 7);
   const f = r.addStack(); f.size = new Size(conMes || x.f.slice(0, 7) !== hoy().slice(0, 7) ? size * 3 : size * 1.5, 0);
-  texto(f, conMes || x.f.slice(0, 7) !== hoy().slice(0, 7) ? `${x.f.slice(8)}/${x.f.slice(5, 7)}` : x.f.slice(8), { size, peso: 'semibold', color: x.venc ? COL.red : COL.muted });
+  texto(f, conMes || x.f.slice(0, 7) !== hoy().slice(0, 7) ? `${x.f.slice(8)}/${x.f.slice(5, 7)}` : x.f.slice(8), { size, peso: 'semibold', color: x.venc ? COL.vencida : COL.muted });
   texto(r, x.t, { size });
   r.addSpacer();
   return r;
@@ -322,7 +327,7 @@ h1{font:600 22px Georgia,serif;margin:0}h1 b{color:var(--accent);font-weight:600
 <div class="nav"><button id="a">‹</button><h1 id="t"></h1><button id="s">›</button></div>
 <div class="cal" id="c"></div><div class="l" id="l"></div>
 <script>
-const D=${json};let y=D.y,m=D.m;const C={nac:'#e2555e',ok:'#3fae8c',pend:'#f0c541',plan:'#5b8def',tarea:'var(--accent)',vencida:'#e0605f'};
+const D=${json};let y=D.y,m=D.m;const C={nac:'#e2555e',ok:'#3fae8c',pend:'#f0c541',plan:'#5b8def',aotro:'#a99ff0',tarea:'var(--accent)',vencida:'#e0161d'};
 function pinta(){const k=y+'-'+m,M=D.meses[k];if(!M)return;document.getElementById('t').innerHTML=M.t;
 document.getElementById('c').innerHTML=['L','M','X','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('')+M.dias.map(([n,o,c,me,ta,f])=>'<div class="d '+c+(me?' medio':'')+(o?' o':'')+(f===D.hoy?' hoy':'')+(ta?' t':'')+'">'+n+'</div>').join('');
 document.getElementById('l').innerHTML=M.l.length?M.l.map(x=>'<div class="r"><span class="p" style="background:'+C[x.k]+'"></span><span class="f">'+x.f.slice(8)+'/'+x.f.slice(5,7)+'</span><span>'+x.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></div>').join(''):'<div class="vacio">Nada este mes</div>';}
@@ -340,7 +345,7 @@ function proximosTodo(datos, y, m) {
     if (hasta < ini || a.desde > fin) continue;
     out.push({ f: a.desde < ini ? ini : a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Ausencia'), k: a.tipo === 'festivo' ? 'nac' : CLASE[estadoReal(a)] || 'ok' });
   }
-  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= ini && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, k: t.fecha < hoy() ? 'vencida' : 'tarea' });
+  for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= ini && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, k: t.fecha < hoy() ? 'vencida' : claseTarea(datos, t.fecha) });
   return out.sort((a, b) => a.f.localeCompare(b.f));
 }
 

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-01.3';
+const APP_VERSION = 'panel-2026-12-01.4';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -561,7 +561,11 @@ function pascua(y) {
 const NACIONALES = [['01-01', 'Año Nuevo'], ['01-06', 'Epifanía del Señor'], ['05-01', 'Fiesta del Trabajo'], ['08-15', 'Asunción de la Virgen'], ['10-12', 'Fiesta Nacional de España'], ['11-01', 'Todos los Santos'], ['12-06', 'Día de la Constitución'], ['12-08', 'Inmaculada Concepción'], ['12-25', 'Navidad']];
 const EMPRESA = [['12-24', 'Nochebuena'], ['12-31', 'Nochevieja']];
 const _noLab = {};
-function noLaborables(y) {
+// Los que se pueden quitar a mano (Calendario → Lista → No laborables → Quitar), por si ese año se trabaja o la empresa
+// deja de darlo: trabajo.quitados = { 'AAAA-MM-DD': true }. Por fecha, así el año siguiente vuelve a salir.
+const quitado = f => !!db.trabajo.quitados?.[f];
+const noLaborables = y => noLaborablesTodos(y).filter(([f]) => !quitado(f));
+function noLaborablesTodos(y) {
   if (_noLab[y]) return _noLab[y];
   const vs = pascua(y); vs.setDate(vs.getDate() - 2);
   const l = [...NACIONALES.map(([md, n]) => [`${y}-${md}`, n, 'nacional']), [dayKey(vs), 'Viernes Santo', 'nacional'], ...EMPRESA.map(([md, n]) => [`${y}-${md}`, n, 'empresa'])]
@@ -651,7 +655,7 @@ function viewTrabajo() {
     .sort((a, b) => a.desde.localeCompare(b.desde));
   // No laborables: los fijos (nacionales y de empresa) y los festivos añadidos a mano, que se pueden editar
   const festivos = db.trabajo.ausencias.filter(a => esFestivo(a) && añoDe(a) === y);
-  const noLab = [...noLaborables(y).map(x => ({ f: x[0], x })), ...festivos.map(a => ({ f: a.desde, a }))].sort((p, q) => p.f.localeCompare(q.f));
+  const noLab = [...noLaborablesTodos(y).map(x => ({ f: x[0], x })), ...festivos.map(a => ({ f: a.desde, a }))].sort((p, q) => p.f.localeCompare(q.f));
   // Tareas pendientes con fecha de ese año, por meses; los cumpleaños, plegados al final (como en Periódicas)
   const delAño = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha && t.fecha.startsWith(y + '-')).sort(porTarea);
   const sinCumples = delAño.filter(t => !esCumple(t)), cumplesAño = delAño.filter(esCumple);
@@ -666,10 +670,12 @@ function viewTrabajo() {
     <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}</div>
     ${ausencias.map(a => ausRow(a)).join('')}
     ${deAntes.length ? `<div class="grp">En ${y}, del año anterior</div>${deAntes.map(a => ausRow(a)).join('')}` : ''}
-    <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.length})</button>
+    <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.filter(({ x }) => !x || !quitado(x[0])).length})</button>
     ${ui.verNoLab ? noLab.map(({ x, a }) => a
       ? `<button class="row done" data-act="editAus" data-id="${a.id}"><span class="ico" style="background:var(--line)">🎉</span><div class="main"><div class="name">${esc(a.nombre || 'Festivo')}</div><div class="sub">${rangoTxt(a)} · Festivo añadido</div></div><span class="chev">›</span></button>`
-      : `<div class="row done"><span class="ico" style="background:var(--line)">${x[2] === 'empresa' ? '🏢' : '📅'}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · ${x[2] === 'empresa' ? 'Lo da la empresa' : 'Fiesta nacional'}</div></div></div>`).join('') : ''}
+      : quitado(x[0])
+      ? `<div class="row done quitado"><span class="ico" style="background:var(--line)">${x[2] === 'empresa' ? '🏢' : '📅'}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · Quitado (se trabaja)</div></div><button class="tag" data-act="recuperarNoLab" data-f="${x[0]}">Recuperar</button></div>`
+      : `<div class="row done"><span class="ico" style="background:var(--line)">${x[2] === 'empresa' ? '🏢' : '📅'}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · ${x[2] === 'empresa' ? 'Lo da la empresa' : 'Fiesta nacional'}</div></div><button class="tag" data-act="quitarNoLab" data-f="${x[0]}">Quitar</button></div>`).join('') : ''}
     ${tareasAño}`;
 }
 
@@ -748,7 +754,7 @@ function openTotales() {
       <div class="field"><label>Festivos locales y autonómicos que da la empresa en ${y}</label><input data-input="fv" inputmode="numeric" value="${esc(fv)}" placeholder="Ej. 5"></div>
       <p class="small">${FESTIVOS_DEFECTO[y] != null ? `En ${y} la empresa dio ${calc} por el cambio de sede (en Sevilla serían ${lista.length}).` : `Calculados para Sevilla en ${y}: <b>${lista.length}</b>. Cámbialo solo si tu empresa da otro número (lo ves en su resumen de vacaciones).`}</p>
       ${lista.map(([f, n, k]) => `<div class="row"><div class="main"><div class="name">${esc(n)}</div><div class="sub">${DAYS[parseDia(f).getDay()]}, ${fmtDia(f)} · ${k}</div></div></div>`).join('')}
-      <p class="small">Las fiestas nacionales y el 24 y 31 de diciembre no cuentan: no se piden.</p>
+      <p class="small">Las fiestas nacionales y los días de empresa están en «No laborables», debajo de Días pedidos.</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       v: t => v = t.value, fv: t => fv = t.value,
@@ -1260,6 +1266,8 @@ const mainActions = {
   },
   newAus: () => openAusForm(null),
   toggleNoLab: () => { ui.verNoLab = !ui.verNoLab; render(); },
+  quitarNoLab: t => { db.trabajo.quitados = { ...(db.trabajo.quitados || {}), [t.dataset.f]: true }; save(); render(); toast(`Quitado: el ${fmtDia(t.dataset.f)} cuenta como laborable`); },
+  recuperarNoLab: t => { const q = { ...(db.trabajo.quitados || {}) }; delete q[t.dataset.f]; db.trabajo.quitados = q; save(); render(); toast('Recuperado'); },
   toggleCumplesAño: () => { ui.verCumplesAño = !ui.verCumplesAño; render(); },
   vistaTrabajo: t => { ui.vistaTrabajo = t.dataset.v; render(); },
   calPrev: () => { calCursor(); if (--ui.calM < 0) { ui.calM = 11; ui.calY--; } render(); },

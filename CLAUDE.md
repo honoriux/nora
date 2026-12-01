@@ -26,6 +26,7 @@ Hermana de **SaveyCustom** (`honoriux/savey`, en `D:\Documentos\Scripts\Savey io
   "elementos": [{ "id": "", "u": 0, "lista": "", "texto": "", "nota": "", "hecho": false, "creado": 0, "orden": null }],
   "trabajo": {
     "u": 0,
+    "quitados": { "2026-12-24": true },
     "año": 2026,
     "vacacionesTotales": 24,
     "festivos": { "2026": 3 },
@@ -51,6 +52,7 @@ Orden de las pestañas, de izquierda a derecha: Tareas, Listas, Inicio, Gastos, 
    - Cada ausencia que descuenta (`vacaciones`, `asuntos_propios`) lleva `año`: el año de días al que cuenta, que puede no ser el de su fecha. `otro` no descuenta. `medio: true` (solo en un único día) cuenta 0,5, como la casilla «Medio día» de la app de la empresa.
    - Los antiguos `festivo_local` / `festivo_autonomico` como fechas se eliminan al cargar (marcados en `deleted`).
    - Días laborables = lunes a viernes sin fiestas nacionales comunes de España (fijas más Viernes Santo calculado) ni los días de empresa (24 y 31 de diciembre).
+   - «No laborables de AAAA» (plegado en Lista): todos (nacionales, empresa y festivos añadidos). Los fijos llevan «Quitar» (ese año se trabaja o la empresa deja de darlo) y, quitados, se ven tachados con «Recuperar»: `trabajo.quitados = { 'AAAA-MM-DD': true }` (por fecha, así el año siguiente vuelve a salir). Un día quitado cuenta como laborable en todo: calendario, peticiones, widget (`infoDia`) y Google Calendar (`eventosDeseados` no crea su `fiesta-…`).
    - Una ausencia aprobada cuya fecha ya pasó cuenta como disfrutada (sin cambiar el dato).
    - Tipo `otro`: no descuenta; sin «Cuenta para» ni estado (se guarda `aprobado` y el año de la fecha); en el calendario tiene su propio color (`aotro`, lavanda `--c-otro`, igual en claro y oscuro) y en Google no lleva «(pedido)».
    - Leyenda del Mes, corta: Fin de semana, Festivo, Aprobado, Pedido, Planificado, Otro, Medio día, Con tareas, Hoy.

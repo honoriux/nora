@@ -84,7 +84,7 @@ function infoDia(datos, f) {
   const d = parseDia(f), finde = d.getDay() === 0 || d.getDay() === 6;
   const aus = (datos.trabajo?.ausencias || []).filter(a => a.desde <= f && (a.hasta || a.desde) >= f);
   let cls = '';
-  if (fiestas(d.getFullYear()).has(f) && !finde) cls = 'nac';
+  if (fiestas(d.getFullYear()).has(f) && !finde && !datos.trabajo?.quitados?.[f]) cls = 'nac'; // salvo si lo quitaste en Nora (ese día se trabaja)
   else if (!finde && aus.some(a => a.tipo === 'festivo')) cls = 'nac';
   else if (finde) cls = 'fin';
   else if (aus.length) { const p = aus.find(a => a.tipo !== 'otro') || aus[0]; cls = p.tipo === 'otro' ? 'aotro' : CLASE[estadoReal(p)] || 'ok'; }

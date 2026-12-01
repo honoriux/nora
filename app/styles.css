@@ -71,6 +71,7 @@ h2.sec { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 1
 .ico.lg { width: 52px; height: 52px; font-size: 25px; }
 
 .row.done { opacity: .55; }
+.row.quitado .name { text-decoration: line-through; } /* no laborable quitado a mano: ese día se trabaja */
 .tag { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--line); color: var(--muted); white-space: nowrap; flex: none; }
 .tag.red { background: var(--red-soft); color: var(--red); }
 .rowmain { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }

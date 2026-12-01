@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-02.1';
+const APP_VERSION = 'panel-2026-12-02.2';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -345,6 +345,8 @@ function openTareaForm(existing, preset = {}) {
   let cadaTxt = String(f.repite?.cada || 1);
   // «X días antes»: un número que no está en la lista (también el de una tarea que ya lo tenía)
   let avisoX = f.avisoDias != null && !AVISOS.includes(f.avisoDias), avisoTxt = avisoX ? String(f.avisoDias) : '';
+  // Con «X días antes», el desplegable cerrado ya dice el número («45 días antes»), como «Se repite» con «Cada 5 años»
+  const textoAvisoX = () => { const n = parseInt(avisoTxt, 10); return n >= 1 && n <= 365 ? diasAntes(n) : 'X días antes'; };
   const seg = (key, opts) => `<div class="seg lg" style="margin:4px 0">${Object.entries(opts).map(([k, l]) => `<button class="${f[key] === k ? 'on' : ''}" data-act="set" data-k="${key}" data-v="${k}">${l}</button>`).join('')}</div>`;
   const opt = (v, l, cur) => `<option value="${v}" ${String(cur ?? '') === String(v) ? 'selected' : ''}>${l}</option>`;
   openSheet({
@@ -358,7 +360,7 @@ function openTareaForm(existing, preset = {}) {
         <div class="frow"><span>Se repite</span><span class="v">${f.repite ? textoRepite(f.repite) : 'No'} ›</span><select class="overlay" data-on="unidad">${opt('', 'No se repite', f.repite?.unidad)}${Object.entries(UNIDADES).map(([k, [, pl]]) => opt(k, 'Cada X ' + pl, f.repite?.unidad)).join('')}</select></div>
         ${f.repite ? `<div class="field"><label>Cada cuántos ${UNIDADES[f.repite.unidad][1]}</label><input data-input="cada" inputmode="numeric" value="${esc(cadaTxt)}"></div>` : ''}
         <button class="set-row" data-act="cumple"><span class="t">🎂 Es un cumpleaños<div class="small">${f.tipo === 'cumple' ? 'Se repite cada año, avisa 3 días antes y va a tu calendario de cumpleaños de Google.' : 'Para que se repita cada año y vaya a tu calendario de cumpleaños de Google.'}</div></span><span class="switch ${f.tipo === 'cumple' ? 'on' : ''}"></span></button>
-        <div class="frow"><span>Avisar</span><span class="v">${avisoX ? 'X días antes' : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
+        <div class="frow"><span>Avisar</span><span class="v" data-aviso-v>${avisoX ? textoAvisoX() : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
         ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}" placeholder="Ej. 60"></div>` : ''}`
         : '<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o que te avise con antelación.</div>'}
       <div class="field"><label>Prioridad</label>${seg('prioridad', Object.fromEntries(Object.entries(PRIORIDADES).map(([k, v]) => [k, v.n])))}</div>
@@ -372,7 +374,7 @@ function openTareaForm(existing, preset = {}) {
       <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">${isEdit ? 'Guardar' : 'Crear tarea'}</button></div>`;
     },
     actions: {
-      titulo: t => f.titulo = t.value, notas: t => f.notas = t.value, cada: t => cadaTxt = t.value, avisoTxt: t => avisoTxt = t.value,
+      titulo: t => f.titulo = t.value, notas: t => f.notas = t.value, cada: t => cadaTxt = t.value, avisoTxt: (t, s) => { avisoTxt = t.value; const v = s.el.querySelector('[data-aviso-v]'); if (v) v.textContent = textoAvisoX() + ' ›'; },
       set: (t, s) => { f[t.dataset.k] = t.dataset.v; s.refresh(); },
       fecha: (t, s) => {
         f.fecha = t.value || null;

@@ -80,6 +80,9 @@ function fiestas(y) {
 }
 const estadoReal = a => { const e = a.tipo === 'festivo' ? 'aprobado' : a.estado; return e === 'aprobado' && a.hasta < hoy() ? 'disfrutado' : e; };
 const CLASE = { disfrutado: 'ok', aprobado: 'ok', pedido: 'pend', por_pedir: 'plan' };
+// Turno de un día (si en Nora está activada la gestión de turnos): { nombre, color, inicio, fin }
+const turnoDia = (datos, f) => datos.trabajo?.cal?.turnos ? (datos.turnos || []).find(x => x.fecha === f) || null : null;
+const horasTurno = x => `${x.inicio}–${x.fin}${x.fin <= x.inicio ? ' (+1)' : ''}`;
 function infoDia(datos, f) {
   const d = parseDia(f), finde = d.getDay() === 0 || d.getDay() === 6;
   const aus = (datos.trabajo?.ausencias || []).filter(a => a.desde <= f && (a.hasta || a.desde) >= f);
@@ -163,6 +166,19 @@ function widgetTareas(datos, fam) {
   if (venc) etiqueta(c, peq ? String(venc) : `${venc} vencida${venc > 1 ? 's' : ''}`, COL.red);
   if (deHoy) etiqueta(c, peq ? String(deHoy) : `${deHoy} hoy`, COL.accent);
   w.addSpacer(peq ? 5 : 6);
+  const mañana = (d => { d.setDate(d.getDate() + 1); return dayKey(d); })(new Date());
+  const tHoy = turnoDia(datos, hoy()), tMañana = turnoDia(datos, mañana);
+  // En el mediano, una línea (el de hoy o, si no hay, el de mañana); en el grande, los dos, uno por línea
+  const lt = [['Hoy', tHoy], ['Mañana', tMañana]].filter(([, x]) => x).slice(0, grande ? 2 : 1);
+  if (!peq && lt.length) {
+    for (const [n, x] of lt) {
+      const ft = w.addStack(); ft.centerAlignContent(); ft.spacing = 5;
+      punto(ft, new Color(x.color), 7);
+      texto(ft, `${n}: ${x.nombre} · ${horasTurno(x)}`, { size: grande ? 12 : 11, color: COL.muted });
+      w.addSpacer(2);
+    }
+    w.addSpacer(3);
+  }
   if (!total) { w.addSpacer(); texto(w, 'Nada pendiente 🎉', { size: 13, color: COL.muted, lineas: 2 }); w.addSpacer(); return w; }
   const max = { small: 5, medium: 5, large: 13, extraLarge: 13 }[fam] || 5, size = peq ? 11.5 : grande ? 13 : 12;
   let puestas = 0;
@@ -229,6 +245,8 @@ function imagenMes(datos, y, m, ancho, alto) {
     if (info.cls === 'plan') { ctx.addPath(caja); ctx.setStrokeColor(col(P.plan, a)); ctx.setLineWidth(1.5); ctx.strokePath(); }
     const texto = info.medio ? P.text : info.cls === 'nac' || info.cls === 'ok' ? P.blanco : info.cls === 'pend' || info.cls === 'aotro' ? P.oscuro : info.cls === 'fin' ? P.muted : P.text;
     ctx.setFont(k === h ? Font.boldSystemFont(fs) : Font.mediumSystemFont(fs)); ctx.setTextColor(col(texto, a)); ctx.setTextAlignedCenter();
+    const tu = turnoDia(datos, k); // franja abajo del color del área del turno
+    if (tu) { const bh = Math.max(2, lado * 0.12), bar = new Path(); bar.addRoundedRect(new Rect(rx + lado * 0.15, ry + lado - bh - lado * 0.06, lado * 0.7, bh), bh / 2, bh / 2); ctx.addPath(bar); ctx.setFillColor(col(tu.color, a)); ctx.fillPath(); }
     const conPunto = info.tareas && lado >= 15;
     ctx.drawTextInRect(String(d.getDate()), new Rect(rx, ry + (lado - fs * 1.25) / 2 - (conPunto ? lado * 0.08 : 0), lado, fs * 1.3));
     if (conPunto) { const p = Math.max(3, lado * 0.13); ctx.setFillColor(col(info.cls === 'nac' || info.cls === 'ok' ? P.blanco : P.accent, a)); ctx.fillEllipse(new Rect(rx + (lado - p) / 2, ry + lado * 0.74, p, p)); }
@@ -309,7 +327,7 @@ function htmlCalendario(datos) {
   for (let i = -12; i <= 24; i++) {
     const d = new Date(d0.getFullYear(), d0.getMonth() + i, 1), y = d.getFullYear(), m = d.getMonth();
     const pad = (d.getDay() + 6) % 7, filas = Math.ceil((pad + new Date(y, m + 1, 0).getDate()) / 7), dias = [];
-    for (let j = 0; j < filas * 7; j++) { const x = new Date(y, m, j - pad + 1), k = dayKey(x), inf = infoDia(datos, k); dias.push([x.getDate(), x.getMonth() !== m ? 1 : 0, inf.cls, inf.medio ? 1 : 0, inf.tareas, k]); }
+    for (let j = 0; j < filas * 7; j++) { const x = new Date(y, m, j - pad + 1), k = dayKey(x), inf = infoDia(datos, k); dias.push([x.getDate(), x.getMonth() !== m ? 1 : 0, inf.cls, inf.medio ? 1 : 0, inf.tareas, k, turnoDia(datos, k)?.color || 0]); }
     meses[`${y}-${m}`] = { t: `${MESES[m]} <b>${y}</b>`, dias, l: proximosTodo(datos, y, m) };
   }
   const json = JSON.stringify({ meses, hoy: hoy(), y: d0.getFullYear(), m: d0.getMonth() }).replace(/</g, '\\u003c');
@@ -335,7 +353,7 @@ h1{font:600 22px Georgia,serif;margin:0}h1 b{color:var(--accent);font-weight:600
 <script>
 const D=${json};let y=D.y,m=D.m;const C={nac:'#e2555e',ok:'#3fae8c',pend:'#f0c541',plan:'#5b8def',aotro:'#a99ff0',tarea:'var(--accent)',vencida:'#e0161d'};
 function pinta(){const k=y+'-'+m,M=D.meses[k];if(!M)return;document.getElementById('t').innerHTML=M.t;
-document.getElementById('c').innerHTML=['L','M','X','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('')+M.dias.map(([n,o,c,me,ta,f])=>'<div class="d '+c+(me?' medio':'')+(o?' o':'')+(f===D.hoy?' hoy':'')+(ta?' t':'')+'">'+n+'</div>').join('');
+document.getElementById('c').innerHTML=['L','M','X','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('')+M.dias.map(([n,o,c,me,ta,f,tc])=>'<div class="d '+c+(me?' medio':'')+(o?' o':'')+(f===D.hoy?' hoy':'')+(ta?' t':'')+'"'+(tc?' style="box-shadow:inset 0 -4px 0 '+tc+'"':'')+'>'+n+'</div>').join('');
 document.getElementById('l').innerHTML=M.l.length?M.l.map(x=>'<div class="r"><span class="p" style="background:'+C[x.k]+'"></span><span class="f">'+x.f.slice(8)+'/'+x.f.slice(5,7)+'</span><span>'+x.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></div>').join(''):'<div class="vacio">Nada este mes</div>';}
 function mover(n){const d=new Date(y,m+n,1);if(!D.meses[d.getFullYear()+'-'+d.getMonth()])return;y=d.getFullYear();m=d.getMonth();pinta();}
 document.getElementById('a').onclick=()=>mover(-1);document.getElementById('s').onclick=()=>mover(1);document.getElementById('t').onclick=()=>{y=D.y;m=D.m;pinta();};

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-04.4';
+const APP_VERSION = 'panel-2026-12-04.5';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -751,6 +751,7 @@ function viewTrabajo() {
   }
   return `${seg}<div class="accrow"><button class="accsel" data-act="pickAño"><span>${y}</span>${I.down}</button></div>
     ${tarjetaDias(y)}
+    ${turnosAño}
     <h2 class="sec">Días pedidos</h2>
     <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}</div>
     ${ausencias.map(a => ausRow(a)).join('')}
@@ -761,7 +762,6 @@ function viewTrabajo() {
       : quitado(x[0])
       ? `<div class="row done quitado"><span class="ico" style="background:var(--line)">${TIPO_NOLAB[x[2]][0]}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · Quitado (se trabaja)</div></div><button class="tag" data-act="recuperarNoLab" data-f="${x[0]}">Recuperar</button></div>`
       : `<div class="row done"><span class="ico" style="background:var(--line)">${TIPO_NOLAB[x[2]][0]}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · ${TIPO_NOLAB[x[2]][1]}</div></div><button class="tag" data-act="quitarNoLab" data-f="${x[0]}">Quitar</button></div>`).join('') : ''}
-    ${turnosAño}
     ${tareasAño}`;
 }
 

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-04.11';
+const APP_VERSION = 'panel-2026-12-05.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -186,6 +186,33 @@ const I = {
   briefcase: svg('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M3 12.5h18"/>'),
 };
 
+// Iconos de línea de Configuración y de los menús: todos del mismo estilo (nada de emojis aquí; los emojis son los que
+// elige cada uno en tareas, listas, cuentas y categorías). savey.js los usa también (IC es global).
+const IC = {
+  perfil: svg('<circle cx="12" cy="8.5" r="3.8"/><path d="M4.5 20c1.2-3.8 4-5.6 7.5-5.6s6.3 1.8 7.5 5.6"/>'),
+  tema: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 0 12 3.5z" fill="currentColor" stroke="none"/>'),
+  sync: svg('<path d="M4 9a8 8 0 0 1 14-3l2 2M20 15a8 8 0 0 1-14 3l-2-2"/><path d="M20 4v4h-4M4 20v-4h4"/>'),
+  ahora: svg('<path d="M20 12a8 8 0 1 1-2.3-5.7L20 8.5"/><path d="M20 3.5v5h-5"/>'),
+  copias: svg('<rect x="3.5" y="4" width="17" height="5" rx="1.5"/><path d="M5 9v9.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4"/>'),
+  festivos: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M12 12.5l1.2 2.4 2.6.4-1.9 1.8.5 2.6-2.4-1.2-2.4 1.2.5-2.6-1.9-1.8 2.6-.4z"/>'),
+  turnos: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  notif: svg('<path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>'),
+  whatsapp: svg('<path d="M4 11.5a8 8 0 1 1 3.6 6.7L4 19.5l1.3-3.4A8 8 0 0 1 4 11.5z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5"/>'),
+  euro: svg('<circle cx="12" cy="12" r="8.5"/><path d="M15 8.6a4 4 0 1 0 0 6.8M7.5 11h6M7.5 13.5h5"/>'),
+  exportar: svg('<path d="M12 15V4M7.5 8.5L12 4l4.5 4.5"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/>'),
+  importar: svg('<path d="M12 4v11M7.5 10.5L12 15l4.5-4.5"/><path d="M5 13v5.5A1.5 1.5 0 0 0 6.5 20h11a1.5 1.5 0 0 0 1.5-1.5V13"/>'),
+  borrar: svg('<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/>'),
+  presentacion: svg('<circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l5.5-3.5z"/>'),
+  trucos: svg('<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.8.6 1.3 1.5 1.3 2.6h4c0-1.1.5-2 1.3-2.6A5.5 5.5 0 0 0 12 3.5z"/>'),
+  pistas: svg('<path d="M10 11V5.5a1.5 1.5 0 0 1 3 0v5l3.5.6A2 2 0 0 1 18 13.2l-.7 4.3A3 3 0 0 1 14.3 20H11a3 3 0 0 1-2.4-1.2L6 15.4a1.4 1.4 0 0 1 2.1-1.8L10 15"/>'),
+  info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
+  neto: svg('<path d="M12 4v16M6 20h12M4 8h16"/><path d="M6.5 8l-2.5 6a3 3 0 0 0 5 0zM17.5 8l-2.5 6a3 3 0 0 0 5 0z"/>'),
+  decimales: svg('<path d="M4 17.5h.01"/><rect x="7.5" y="6.5" width="5" height="11" rx="2.5"/><rect x="15" y="6.5" width="5" height="11" rx="2.5"/>'),
+  contar: svg('<path d="M9.5 4l-2 16M16.5 4l-2 16M4.5 9h15M3.5 15h15"/>'),
+  tarea: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12.5l3 3 5-6"/>'),
+  vacaciones: svg('<path d="M12 4.5a8 8 0 0 1 8 7.5H4a8 8 0 0 1 8-7.5z"/><path d="M12 4.5V3M12 12v7.5M7.5 19.5h9"/>'),
+};
+
 /* ---------------- Pestañas ----------------
    "fab" es lo que hace el botón + en esa pestaña. Gastos es Savey (savey.js): pone su propia barra de arriba ("top"). */
 const TABS = [
@@ -194,7 +221,7 @@ const TABS = [
   { k: 'home', label: 'Inicio', icon: I.home, title: 'Inicio', view: viewHome, fab: () => openTareaForm(null) },
   { k: 'gastos', label: 'Gastos', icon: I.chart, title: 'Gastos', top: () => Savey.top(), view: () => Savey.view(), fab: () => Savey.nuevo() },
   // «Calendario» (antes «Trabajo»; por dentro sigue siendo 'trabajo'): días libres, festivos y las tareas con fecha
-  { k: 'trabajo', label: 'Calendario', icon: I.calendario, title: 'Calendario', view: viewTrabajo, fab: () => pickList('Añadir', [...(cal().turnos ? [['turno', '🕒 Turno']] : []), ['aus', '🏖️ Pedir días'], ['tarea', '☑️ Tarea']], null, v => v === 'tarea' ? openTareaForm(null) : v === 'turno' ? openTurnoForm() : openAusForm(null)) },
+  { k: 'trabajo', label: 'Calendario', icon: I.calendario, title: 'Calendario', view: viewTrabajo, fab: () => pickList('Añadir', [...(cal().turnos ? [['turno', `${IC.turnos}Turno`]] : []), ['aus', `${IC.vacaciones}Pedir días`], ['tarea', `${IC.tarea}Tarea`]], null, v => v === 'tarea' ? openTareaForm(null) : v === 'turno' ? openTurnoForm() : openAusForm(null)) },
 ];
 const tabOf = k => TABS.find(t => t.k === (k === 'cad' ? 'tareas' : k)) || TABS[0]; // 'cad' era la antigua pestaña Caducidades
 
@@ -1299,31 +1326,31 @@ function openSettings() {
     cls: 'full',
     render: () => `${head('Configuración')}
       <div class="set-h">Perfil</div>
-      <button class="set-row" data-act="perfil"><span class="ic">☺</span><span class="t">Nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
+      <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
       <div class="set-h">Apariencia</div>
-      <div class="set-row"><span class="ic">☾</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
+      <div class="set-row"><span class="ic">${IC.tema}</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
       <div class="set-h">Sincronización</div>
-      <button class="set-row" data-act="syncSetup"><span class="ic">⇅</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
-      ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">⟳</span><span class="t">Sincronizar ahora</span></button>
-        <button class="set-row" data-act="monthly"><span class="ic">🗓</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
+      <button class="set-row" data-act="syncSetup"><span class="ic">${IC.sync}</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
+      ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">${IC.ahora}</span><span class="t">Sincronizar ahora</span></button>
+        <button class="set-row" data-act="monthly"><span class="ic">${IC.copias}</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
       <div class="set-h">Calendario</div>
-      <button class="set-row" data-act="calSetup"><span class="ic">📅</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
-      <button class="set-row" data-act="turnosSetup"><span class="ic">🕒</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
+      <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
+      <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
       <div class="set-h">Notificaciones</div>
-      <button class="set-row" data-act="notifSetup"><span class="ic">🔔</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
-      <button class="set-row" data-act="avisosSetup"><span class="ic">✉︎</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
+      <button class="set-row" data-act="notifSetup"><span class="ic">${IC.notif}</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
+      <button class="set-row" data-act="avisosSetup"><span class="ic">${IC.whatsapp}</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
       <div class="set-h">Savey (gastos)</div>
-      <button class="set-row" data-act="saveySetup"><span class="ic">€</span><span class="t">Savey<div class="small">${(e => e.conectado ? esc(e.repo) + ' · ' + esc(e.texto) : 'Sin conectar con savey-data')(Savey.estado())}</div></span>›</button>
+      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Savey<div class="small">${(e => e.conectado ? esc(e.repo) + ' · ' + esc(e.texto) : 'Sin conectar con savey-data')(Savey.estado())}</div></span>›</button>
       <div class="set-h">Datos</div>
-      <button class="set-row" data-act="backup"><span class="ic">☁︎</span><span class="t">Exportar copia de seguridad<div class="small">Descarga un archivo con todo${st.lastBackup ? ' · última: ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
-      <button class="set-row" data-act="restore"><span class="ic">⤓</span><span class="t">Restaurar copia de seguridad</span>›</button>
-      <button class="set-row" data-act="reset"><span class="ic">⟲</span><span class="t">Restablecer datos</span>›</button>
+      <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Exportar copia de seguridad<div class="small">Descarga un archivo con todo${st.lastBackup ? ' · última: ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
+      <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar copia de seguridad</span>›</button>
+      <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Restablecer datos</span>›</button>
       <div class="set-h">Ayuda</div>
-      <button class="set-row" data-act="presentacion"><span class="ic">▶︎</span><span class="t">Ver la presentación</span>›</button>
-      <button class="set-row" data-act="trucos"><span class="ic">✦</span><span class="t">Trucos<div class="small">Lo que no se ve a simple vista</div></span>›</button>
-      <button class="set-row" data-act="pistas"><span class="ic">↺</span><span class="t">Volver a ver las pistas<div class="small">Salen otra vez la primera vez que entres en cada pantalla</div></span></button>
+      <button class="set-row" data-act="presentacion"><span class="ic">${IC.presentacion}</span><span class="t">Ver la presentación</span>›</button>
+      <button class="set-row" data-act="trucos"><span class="ic">${IC.trucos}</span><span class="t">Trucos<div class="small">Lo que no se ve a simple vista</div></span>›</button>
+      <button class="set-row" data-act="pistas"><span class="ic">${IC.pistas}</span><span class="t">Volver a ver las pistas<div class="small">Salen otra vez la primera vez que entres en cada pantalla</div></span></button>
       <div class="set-h">Acerca de</div>
-      <div class="set-row"><span class="ic">ⓘ</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
+      <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
 `,
     actions: {

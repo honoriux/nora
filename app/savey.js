@@ -742,20 +742,20 @@ function openSaveySettings() {
     cls: 'full',
     render: () => `${head('Savey', 'Gastos')}
       <div class="set-h">Personalización</div>
-      <div class="set-row"><span class="ic">€</span><span class="t">Moneda</span><span class="v">${st.currency}</span>${sel('currency', Object.fromEntries(Object.keys(CURRENCIES).map(k => [k, k])))}</div>
-      ${sw('netWorth', 'Valor neto de la cuenta', '▣')}
-      ${sw('decimals', 'Mostrar decimales dobles', '.00')}
-      ${sw('counts', 'Número de transacciones', '10')}
+      <div class="set-row"><span class="ic">${IC.euro}</span><span class="t">Moneda</span><span class="v">${st.currency}</span>${sel('currency', Object.fromEntries(Object.keys(CURRENCIES).map(k => [k, k])))}</div>
+      ${sw('netWorth', 'Valor neto de la cuenta', IC.neto)}
+      ${sw('decimals', 'Mostrar decimales dobles', IC.decimales)}
+      ${sw('counts', 'Número de transacciones', IC.contar)}
       <div class="set-h">Sincronización</div>
-      <button class="set-row" data-act="syncSetup"><span class="ic">⇅</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
-      ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">⟳</span><span class="t">Sincronizar ahora</span></button>
-        <button class="set-row" data-act="monthly"><span class="ic">🗓</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
+      <button class="set-row" data-act="syncSetup"><span class="ic">${IC.sync}</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
+      ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">${IC.ahora}</span><span class="t">Sincronizar ahora</span></button>
+        <button class="set-row" data-act="monthly"><span class="ic">${IC.copias}</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
       <div class="set-h">Datos</div>
-      <button class="set-row" data-act="backup"><span class="ic">☁︎</span><span class="t">Copia de seguridad<div class="small">${st.lastBackup ? 'Última: ' + longDate(new Date(st.lastBackup)) : 'Nunca'}</div></span>›</button>
-      <button class="set-row" data-act="restore"><span class="ic">⤓</span><span class="t">Restaurar copia de seguridad</span>›</button>
-      <button class="set-row" data-act="exportCsv"><span class="ic">⇪</span><span class="t">Exportar datos (CSV)</span>›</button>
-      <button class="set-row" data-act="importCsv"><span class="ic">⇩</span><span class="t">Importar CSV de Savey</span>›</button>
-      <button class="set-row" data-act="reset"><span class="ic">⟲</span><span class="t">Restablecer datos</span>›</button>
+      <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Copia de seguridad<div class="small">${st.lastBackup ? 'Última: ' + longDate(new Date(st.lastBackup)) : 'Nunca'}</div></span>›</button>
+      <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar copia de seguridad</span>›</button>
+      <button class="set-row" data-act="exportCsv"><span class="ic">${IC.exportar}</span><span class="t">Exportar datos (CSV)</span>›</button>
+      <button class="set-row" data-act="importCsv"><span class="ic">${IC.importar}</span><span class="t">Importar CSV de Savey</span>›</button>
+      <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Restablecer datos</span>›</button>
       <p class="small" style="margin-top:18px">${db.transactions.length} transacciones · ${db.accounts.length} cuentas · ${db.categories.length} categorías.<br>
       Los datos de Savey van aparte de los de Panel: se sincronizan con savey-data y sus copias son las mismas que las de SaveyCustom.</p>`,
     actions: {

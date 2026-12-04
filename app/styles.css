@@ -391,3 +391,8 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .in-ios-top b { font-weight: 600; }
 .in-ios-top span, .in-ios-de { color: rgba(28, 26, 46, .55); font-size: 13px; }
 .in-ios-de { margin-bottom: 1px; }
+
+/* Iconos de línea de Configuración y menús */
+.set-row .ic { display: inline-flex; align-items: center; justify-content: center; }
+.set-row .ic svg { width: 21px; height: 21px; }
+.picklist button svg { width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; color: var(--accent); }

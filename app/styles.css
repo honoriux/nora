@@ -378,3 +378,16 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 @media (prefers-reduced-motion: reduce) { .pista .mano { display: none; } .pista .globo, .in-dots i { animation: none; transition: none; } }
 .truco { padding: 10px 2px; border-bottom: 1px solid var(--line); }
 .truco b { font-weight: 600; }
+
+/* Presentación: calendario como la vista Mes y notificación como la del iPhone */
+.in-calbox { width: 100%; }
+.in-calbox .cal .d { font-size: 14px; border-radius: 9px; }
+.in-bloqueo { width: 100%; border-radius: 24px; padding: 18px 12px 16px; background: linear-gradient(160deg, #2c2361 0%, #4a2b55 60%, #6b3a4f 100%); }
+.in-hora { color: #fff; text-align: center; font: 300 56px/1 var(--sans); letter-spacing: -.02em; margin: 6px 0 18px; }
+.in-ios { display: flex; gap: 10px; align-items: flex-start; background: rgba(245, 244, 250, .82); color: #1c1a2e; border-radius: 22px; padding: 12px 13px; font-size: 14px; line-height: 1.3; backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
+.in-ios img { width: 38px; height: 38px; border-radius: 9px; flex: none; }
+.in-ios-tx { flex: 1; min-width: 0; }
+.in-ios-top { display: flex; justify-content: space-between; gap: 8px; }
+.in-ios-top b { font-weight: 600; }
+.in-ios-top span, .in-ios-de { color: rgba(28, 26, 46, .55); font-size: 13px; }
+.in-ios-de { margin-bottom: 1px; }

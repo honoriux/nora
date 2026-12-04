@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-04.9';
+const APP_VERSION = 'panel-2026-12-04.10';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2014,9 +2014,11 @@ function openPresentacion() {
   if ($('#intro')) return;
   const nom = (db.perfil?.nombre || '').trim(), coma = nom ? ', ' + esc(nom) : '';
   const fila = (t, sub = '', tag = '', dot = '') => `<div class="in-row"><span class="in-ck"></span>${dot ? `<span class="in-dot" style="background:${dot}"></span>` : ''}<div class="in-nm">${t}${sub ? `<div class="small">${sub}</div>` : ''}</div>${tag}</div>`;
+  // Diciembre de 2026 de ejemplo, como la vista Mes: empieza en martes, con el 30 de noviembre y del 1 al 3 de enero apagados
   const marca = { 7: 'ok', 8: 'nac', 21: 'pend', 22: 'pend', 23: 'pend', 24: 'nac', 25: 'nac', 31: 'nac' };
-  let calHtml = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<div class="h">${x}</div>`).join('') + '<div></div>';
+  let calHtml = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<div class="h">${x}</div>`).join('') + '<div class="d otro">30</div>';
   for (let d = 1; d <= 31; d++) { const dw = (d + 1) % 7; calHtml += `<div class="d ${marca[d] || (dw === 6 || dw === 0 ? 'fin' : '')} ${d === 4 ? 'hoy' : ''} ${[10, 19].includes(d) ? 'conTareas' : ''}">${d}</div>`; }
+  calHtml += [1, 2, 3].map((d, i) => `<div class="d otro ${i ? 'fin' : 'nac'}">${d}</div>`).join('');
   const S = [
     [avatarNora('hola'), 'Hola, soy Nora', 'Llevo tus tareas, tus listas, tus días libres y tus gastos, y te aviso cuando algo se acerca.', `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
     [`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
@@ -2025,13 +2027,13 @@ function openPresentacion() {
       'Tareas, también las que se repiten', 'La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres que te avise.'],
     [`<div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}${fila('Café')}</div>`,
       'Listas para lo que no es una tarea', 'La compra, ideas de regalos, la maleta de un viaje… Apunta seguido y tacha al terminar. Las que quieras, también salen en Inicio.'],
-    [`<div class="in-mock"><div class="serif in-t">Diciembre 2026</div><div class="cal mini in-cal">${calHtml}</div></div>`,
+    [`<div class="in-calbox"><div class="calnav"><span class="iconbtn">${I.left}</span><span class="serif" style="font-size:21px">Diciembre <span style="color:var(--accent)">2026</span></span><span class="iconbtn">${I.right}</span></div><div class="cal">${calHtml}</div><div class="small" style="text-align:center;margin-top:8px">1 día libre · 3 sin aprobar</div></div>`,
       'Tus días libres, contados', 'Pide vacaciones, mira cuántos días te quedan y ten a la vista festivos, turnos y tareas de cada mes.'],
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
       'Y tus gastos', 'Apunta un gasto en segundos con el botón +. Cada mes ves cuánto llevas y en qué se va.'],
     ...(esInstalada() ? [] : [[`<div class="in-pasos"><div><span>1</span>Toca Compartir en el navegador</div><div><span>2</span>«Añadir a pantalla de inicio»</div><div><span>3</span>Ábreme desde mi icono</div></div>`,
       'Primero, instálame', 'Desde la pantalla de inicio funciono como una app y puedo mandarte notificaciones. Abierta en el navegador no puedo avisarte.']]),
-    [`<div class="in-mock in-noti"><div class="small">NORA · ahora</div><b>3 tareas · 1 vencida</b><div>• Pagar el seguro del coche — hace 2 días<br>• Llamar al dentista — hoy<br>• Pasar la ITV — en 6 días</div></div>`,
+    [`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
       'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Notificaciones.'],
     [avatarNora('bien'), `Todo listo<span class="in-coma">${coma}</span>`, 'Empieza por una tarea o una lista. Si algo no queda claro, en Configuración → Ayuda tienes esta presentación y unos cuantos trucos.'],
   ];

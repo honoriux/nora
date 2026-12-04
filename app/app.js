@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-02.2';
+const APP_VERSION = 'panel-2026-12-04.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -341,7 +341,7 @@ function openTareaForm(existing, preset = {}) {
     : { titulo: '', ambito: 'personal', fecha: null, prioridad: 'media', notas: '', repite: null, avisoDias: null, tipo: null, ...preset };
   f.icono = iconoTarea(f) || null; // las antiguas con «tipo» pasan a llevar su emoji
   let avisoElegido = isEdit; // en una tarea nueva, al ponerle fecha el aviso empieza en 7 días antes
-  let verIconos = false;
+  let verIconos = false, antesCumple = null; // lo que había antes de marcar «Es un cumpleaños»
   let cadaTxt = String(f.repite?.cada || 1);
   // «X días antes»: un número que no está en la lista (también el de una tarea que ya lo tenía)
   let avisoX = f.avisoDias != null && !AVISOS.includes(f.avisoDias), avisoTxt = avisoX ? String(f.avisoDias) : '';
@@ -359,7 +359,7 @@ function openTareaForm(existing, preset = {}) {
       ${f.fecha ? `<button class="link" data-act="sinFecha">Quitar fecha</button>
         <div class="frow"><span>Se repite</span><span class="v">${f.repite ? textoRepite(f.repite) : 'No'} ›</span><select class="overlay" data-on="unidad">${opt('', 'No se repite', f.repite?.unidad)}${Object.entries(UNIDADES).map(([k, [, pl]]) => opt(k, 'Cada X ' + pl, f.repite?.unidad)).join('')}</select></div>
         ${f.repite ? `<div class="field"><label>Cada cuántos ${UNIDADES[f.repite.unidad][1]}</label><input data-input="cada" inputmode="numeric" value="${esc(cadaTxt)}"></div>` : ''}
-        <button class="set-row" data-act="cumple"><span class="t">🎂 Es un cumpleaños<div class="small">${f.tipo === 'cumple' ? 'Se repite cada año, avisa 3 días antes y va a tu calendario de cumpleaños de Google.' : 'Para que se repita cada año y vaya a tu calendario de cumpleaños de Google.'}</div></span><span class="switch ${f.tipo === 'cumple' ? 'on' : ''}"></span></button>
+        <button class="set-row" data-act="cumple"><span class="t">🎂 Es un cumpleaños</span><span class="switch ${f.tipo === 'cumple' ? 'on' : ''}"></span></button>
         <div class="frow"><span>Avisar</span><span class="v" data-aviso-v>${avisoX ? textoAvisoX() : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
         ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}" placeholder="Ej. 60"></div>` : ''}`
         : '<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o que te avise con antelación.</div>'}
@@ -392,9 +392,17 @@ function openTareaForm(existing, preset = {}) {
       },
       verIconos: (t, s) => { verIconos = !verIconos; s.refresh(); },
       // Cumpleaños: cada año, aviso 3 días antes, personal y con 🎂; el workflow de panel-data lo pasa a Google (calendario de cumpleaños)
+      // Al desmarcarlo vuelve lo que había antes de marcarlo (por si fue sin querer); si ya era cumpleaños al abrir, los valores por defecto
       cumple: (t, s) => {
-        if (f.tipo === 'cumple') f.tipo = null;
-        else { f.tipo = 'cumple'; f.repite = { cada: 1, unidad: 'años' }; cadaTxt = '1'; if (f.avisoDias == null) f.avisoDias = 3; f.icono = f.icono || '🎂'; f.ambito = 'personal'; }
+        if (f.tipo === 'cumple') {
+          f.tipo = null;
+          ({ repite: f.repite, cadaTxt, avisoDias: f.avisoDias, avisoX, avisoTxt, icono: f.icono, ambito: f.ambito } = antesCumple
+            || { repite: null, cadaTxt: '1', avisoDias: f.fecha ? 7 : null, avisoX: false, avisoTxt: '', icono: f.icono === '🎂' ? null : f.icono, ambito: f.ambito });
+          antesCumple = null;
+        } else {
+          antesCumple = { repite: f.repite ? { ...f.repite } : null, cadaTxt, avisoDias: f.avisoDias, avisoX, avisoTxt, icono: f.icono, ambito: f.ambito };
+          f.tipo = 'cumple'; f.repite = { cada: 1, unidad: 'años' }; cadaTxt = '1'; if (f.avisoDias == null) f.avisoDias = 3; f.icono = f.icono || '🎂'; f.ambito = 'personal';
+        }
         s.refresh();
       },
       icono: (t, s) => { f.icono = f.icono === t.dataset.v ? null : t.dataset.v; s.refresh(); },
@@ -675,11 +683,11 @@ const diasDe = a => diasLaborables(a.desde, a.hasta, esFestivo(a)) * (a.medio ? 
 // Año elegido en Calendario → Lista: es estado de la pantalla (vuelve al actual al reiniciar), no un dato sincronizado
 const añoLista = () => ui.añoLista || new Date().getFullYear();
 function contadorDias(y = añoLista()) {
-  const fest = festivosAño(y), base = db.trabajo.vacacionesTotales || 0;
+  const fest = festivosAño(y), base = db.trabajo.vacacionesTotales || 0, extra = +db.trabajo.extra?.[y] || 0; // extra: días de ese año (horas extra…)
   const l = db.trabajo.ausencias.filter(a => descuenta(a) && añoDe(a) === y);
   const suma = est => l.filter(a => est.includes(estadoReal(a))).reduce((s, a) => s + diasDe(a), 0);
-  const total = base + fest, disfrutados = suma(['disfrutado']), pedidos = suma(['pedido', 'aprobado']), planificados = suma(['por_pedir']);
-  return { base, fest, total, disfrutados, pedidos, planificados, restantes: total - disfrutados - pedidos };
+  const total = base + fest + extra, disfrutados = suma(['disfrutado']), pedidos = suma(['pedido', 'aprobado']), planificados = suma(['por_pedir']);
+  return { base, fest, extra, total, disfrutados, pedidos, planificados, restantes: total - disfrutados - pedidos };
 }
 const rangoTxt = a => a.desde === a.hasta ? `${DAYS[parseDia(a.desde).getDay()]}, ${fmtDia(a.desde)}` : `${fmtDia(a.desde).slice(0, 5)} – ${fmtDia(a.hasta)}`;
 const num = n => String(n).replace('.', ',');
@@ -700,7 +708,7 @@ function tarjetaDias(y, compacta = false) {
       <div style="display:flex;justify-content:space-between;align-items:center"><span class="serif" style="font-size:19px">Días libres ${y}</span>${compacta ? '<span class="small">›</span>' : `<button class="small" data-act="editTotales" style="color:var(--accent)">Editar</button>`}</div>
       <div class="bar"><div style="width:${pct(c.disfrutados)}%"></div><div class="b2" style="width:${pct(c.pedidos)}%"></div></div>
       <div class="stats4"><div><b>${num(c.total)}</b><span>Totales</span></div><div><b class="green">${num(c.disfrutados)}</b><span>Disfrutados</span></div><div><b style="color:var(--warn)">${num(c.pedidos)}</b><span>Pedidos</span></div><div><b class="${c.restantes < 0 ? 'red' : ''}">${num(c.restantes)}</b><span>Restantes</span></div></div>
-      ${compacta || !enBolsa() ? '' : `<div class="small" style="margin-top:8px">${num(c.base)} de vacaciones y libre disposición + ${plural(c.fest, 'festivo', 'festivos')} de la empresa.</div>`}
+      ${compacta || (!enBolsa() && !c.extra) ? '' : `<div class="small" style="margin-top:8px">${num(c.base)} de vacaciones y libre disposición${enBolsa() ? ` + ${plural(c.fest, 'festivo', 'festivos')} de la empresa` : ''}${c.extra ? ` + ${num(c.extra)} extra` : ''}.</div>`}
       ${c.planificados ? `<div class="small" style="margin-top:4px">Además tienes ${plural(c.planificados, 'día planificado', 'días planificados')} sin pedir.</div>` : ''}
     </div>`;
 }
@@ -809,7 +817,7 @@ function openAusForm(existing, preset = {}) {
 // elegido, no se guarda a mano: así sigue calculándose solo. La lista de cuáles son va plegada: es solo informativa.
 function openTotales() {
   const y = añoLista(), c = cal(), bolsa = enBolsa(), auto = c.autonomicos && SITIOS[c.sitio], calc = festivosCalculo(y), lista = auto ? festivosSitio(c.sitio, y) : [];
-  let v = String(db.trabajo.vacacionesTotales ?? ''), fv = String(festivosAño(y)), ver = false;
+  let v = String(db.trabajo.vacacionesTotales ?? ''), fv = String(festivosAño(y)), ver = false, ex = db.trabajo.extra?.[y] ? num(db.trabajo.extra[y]) : '';
   const explica = () => !auto ? 'Pon cuántos te da tu empresa ese año (lo ves en su resumen de vacaciones).'
     : c.sitio === 'sevilla' && FESTIVOS_DEFECTO[y] != null ? `En ${y} la empresa dio ${calc} por el cambio de sede (en Sevilla serían ${lista.length}).`
     : `Calculados para ${SITIOS[c.sitio]} en ${y}: <b>${lista.length}</b>. Cámbialo solo si tu empresa da otro número.`;
@@ -822,14 +830,20 @@ function openTotales() {
         ${lista.length ? `<button class="fold" data-act="ver">${ver ? '▾' : '▸'} Cuáles son (${lista.length})</button>
           ${ver ? lista.map(([f, n, k]) => `<div class="row"><div class="main"><div class="name">${esc(n)}</div><div class="sub">${DAYS[parseDia(f).getDay()]}, ${fmtDia(f)} · ${k}</div></div></div>`).join('') : ''}` : ''}`
       : `<p class="small">Los festivos se libran en su fecha: están en «No laborables», debajo de Días pedidos. Se cambia en Configuración → Calendario.</p>`}
+      <div class="field"><label>Días extra en ${y}</label><input data-input="ex" inputmode="decimal" value="${esc(ex)}" placeholder="0"></div>
+      <p class="small">Los que te den ese año aparte, por ejemplo por horas extra. Admite medios días (5,5). Solo cuentan para ${y}.</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
-      v: t => v = t.value, fv: t => fv = t.value,
+      v: t => v = t.value, fv: t => fv = t.value, ex: t => ex = t.value,
       ver: (t, s) => { ver = !ver; s.refresh(); },
       save: (t, s) => {
         const n = parseInt(v, 10), nf = bolsa ? parseInt(fv, 10) : 0;
-        if (!(n >= 0 && n <= 99) || !(nf >= 0 && nf <= 20)) return toast('Número no válido');
+        const ne = ex.trim() ? Math.round(parseFloat(ex.replace(',', '.')) * 100) / 100 : 0;
+        if (!(n >= 0 && n <= 99) || !(nf >= 0 && nf <= 20) || !(ne >= 0 && ne <= 99)) return toast('Número no válido');
         db.trabajo.vacacionesTotales = n;
+        const extra = { ...(db.trabajo.extra || {}) };
+        if (ne) extra[y] = ne; else delete extra[y];
+        db.trabajo.extra = extra;
         if (bolsa) {
           const fest = { ...(db.trabajo.festivos || {}) };
           if (nf === calc) delete fest[y]; else fest[y] = nf;

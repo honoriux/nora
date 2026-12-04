@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-04.5';
+const APP_VERSION = 'panel-2026-12-04.6';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1075,8 +1075,10 @@ function infoDia(f) {
   const pedidos = db.trabajo.ausencias.filter(a => a.desde <= f && a.hasta >= f);
   const tareas = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha === f).sort(porTarea);
   let cls = '', medio = false;
-  if (nl || (!finde && pedidos.some(esFestivo))) cls = 'nac';
-  else if (finde) cls = 'fin';
+  // Con turnos, los días pedidos cuentan todos (también fines de semana y festivos), así que se pintan como tales
+  const conTurnos = cal().turnos && pedidos.some(a => !esFestivo(a));
+  if (!conTurnos && (nl || (!finde && pedidos.some(esFestivo)))) cls = 'nac';
+  else if (finde && !conTurnos) cls = 'fin';
   else if (pedidos.length) { const p = pedidos.find(a => a.tipo !== 'otro') || pedidos[0]; cls = p.tipo === 'otro' ? 'aotro' : CLASE_ESTADO[estadoReal(p)] || 'ok'; medio = !!p.medio; }
   return { f, d, finde, nl, pedidos, tareas, cls: cls + (medio ? ' medio' : ''), medio };
 }

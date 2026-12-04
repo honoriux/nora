@@ -88,9 +88,11 @@ function infoDia(datos, f) {
   // quitados); si los datos aún no la traen, las reglas de siempre (nacionales y 24/31)
   const lista = datos.trabajo?.noLab?.[d.getFullYear()];
   const esFiesta = lista ? lista.some(x => x[0] === f) : fiestas(d.getFullYear()).has(f) && !datos.trabajo?.quitados?.[f];
-  if (esFiesta && !finde) cls = 'nac';
-  else if (!finde && aus.some(a => a.tipo === 'festivo')) cls = 'nac';
-  else if (finde) cls = 'fin';
+  // Con turnos, los días pedidos cuentan todos (también fines de semana y festivos) y se pintan como tales
+  const conTurnos = datos.trabajo?.cal?.turnos && aus.some(a => a.tipo !== 'festivo');
+  if (esFiesta && !finde && !conTurnos) cls = 'nac';
+  else if (!finde && !conTurnos && aus.some(a => a.tipo === 'festivo')) cls = 'nac';
+  else if (finde && !conTurnos) cls = 'fin';
   else if (aus.length) { const p = aus.find(a => a.tipo !== 'otro') || aus[0]; cls = p.tipo === 'otro' ? 'aotro' : CLASE[estadoReal(p)] || 'ok'; }
   const tareas = (datos.tareas || []).filter(t => t.estado !== 'hecha' && t.fecha === f).length;
   return { cls, medio: !!aus[0]?.medio && cls !== 'nac', tareas };

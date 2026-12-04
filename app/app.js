@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-04.2';
+const APP_VERSION = 'panel-2026-12-04.3';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -876,22 +876,32 @@ function openAjustesCal() {
       <div class="small" style="margin:18px 2px 0"><b>Cómo cuentan los autonómicos y locales</b></div>
       <div class="seg lg" style="margin:6px 0">${[['fecha', 'En su fecha'], ['bolsa', 'Como días de vacaciones']].map(([k, l]) => `<button class="${c.modo === k ? 'on' : ''}" data-act="modo" data-m="${k}">${l}</button>`).join('')}</div>
       <p class="small">${c.modo === 'bolsa' ? 'Tu empresa te los da como días que pides cuando quieras: se suman a tus días libres del año y en su fecha se trabaja.' : 'Se libran el día que caen: salen en rojo en el calendario, con los no laborables.'}</p>
-      <p class="small">Cualquier día que no cuadre (porque ese año se trabaja o la regla no acierta) se quita en Calendario → Lista → No laborables.</p>
-      <div class="set-h">Turnos</div>
-      <button class="set-row" data-act="tur"><span class="t">Gestión de turnos<div class="small">Para quien trabaja por turnos: se apuntan en el calendario y las vacaciones cuentan todos los días.</div></span><span class="switch ${c.turnos ? 'on' : ''}"></span></button>
-      ${c.turnos ? `<button class="set-row" data-act="areas"><span class="t">Áreas y turnos<div class="small">${db.areas.length ? plural(db.areas.length, 'área', 'áreas') + ' · ' + plural(db.areas.reduce((n, a) => n + a.turnos.length, 0), 'turno', 'turnos') : 'Aún no hay ninguna'}</div></span>›</button>` : ''}`; },
+      <p class="small">Cualquier día que no cuadre (porque ese año se trabaja o la regla no acierta) se quita en Calendario → Lista → No laborables.</p>`; },
     actions: {
       nac: (t, s) => cambia(s, { nacionales: cal().nacionales === false }),
       aut: (t, s) => cambia(s, { autonomicos: !cal().autonomicos, sitio: cal().sitio || 'madrid' }),
       sitio: (t, s) => cambia(s, { sitio: t.value }),
       modo: (t, s) => cambia(s, { modo: t.dataset.m }),
-      tur: (t, s) => cambia(s, { turnos: !cal().turnos }),
-      areas: () => openAreas(),
     },
   });
 }
 
-/* ---------------- Turnos (Configuración → Calendario → Gestión de turnos) ----------------
+// Configuración → Calendario → Turnos: activarlos y, si lo están, las áreas con sus turnos
+function openAjustesTurnos() {
+  openSheet({
+    cls: 'full',
+    render: () => `${head('Turnos')}
+      <button class="set-row" data-act="tur"><span class="t">Gestión de turnos<div class="small">Para quien trabaja por turnos: se apuntan en el calendario y las vacaciones cuentan todos los días.</div></span><span class="switch ${cal().turnos ? 'on' : ''}"></span></button>
+      ${cal().turnos ? `<button class="set-row" data-act="areas"><span class="t">Áreas y turnos<div class="small">${textoAreas()}</div></span>›</button>` : ''}`,
+    actions: {
+      tur: (t, s) => { db.trabajo.cal = { ...cal(), turnos: !cal().turnos }; save(); s.refresh(); render(); sheets.forEach(x => x.live && x.refreshLive()); },
+      areas: () => openAreas(),
+    },
+  });
+}
+const textoAreas = () => db.areas.length ? plural(db.areas.length, 'área', 'áreas') + ' · ' + plural(db.areas.reduce((n, a) => n + a.turnos.length, 0), 'turno', 'turnos') : 'Aún no hay ninguna';
+
+/* ---------------- Turnos (Configuración → Calendario → Turnos) ----------------
    Para quien trabaja por turnos: áreas (Urgencias, Anestesia…) con su color y sus turnos (inicio y fin, HH:MM), en
    db.areas = [{ id, u, nombre, color, orden, turnos: [{ id, inicio, fin }] }]. El turno de cada día va en
    db.turnos = [{ id: 'tu' + fecha, u, fecha, area, turno, nombre, color, inicio, fin }]: uno por día (el id sale de la
@@ -1248,6 +1258,7 @@ function openSettings() {
         <button class="set-row" data-act="monthly"><span class="ic">🗓</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">📅</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
+      <button class="set-row" data-act="turnosSetup"><span class="ic">🕒</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
       <div class="set-h">Notificaciones</div>
       <button class="set-row" data-act="notifSetup"><span class="ic">🔔</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
       <button class="set-row" data-act="avisosSetup"><span class="ic">✉︎</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
@@ -1266,6 +1277,7 @@ function openSettings() {
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
+      turnosSetup: () => openAjustesTurnos(),
       notifSetup: () => openNotificaciones(),
       saveySetup: () => Savey.ajustes(),
       syncNow: (t, s) => {

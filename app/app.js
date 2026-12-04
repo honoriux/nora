@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-04.3';
+const APP_VERSION = 'panel-2026-12-04.4';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -740,6 +740,15 @@ function viewTrabajo() {
     ${sinCumples.length ? Object.entries(porMes).map(([m, l]) => `<div class="grp">${mesNombre(+m)}</div>${l.map(t => tareaRow(t, true)).join('')}`).join('')
       : `<div class="small" style="padding:4px 2px 8px">No tienes tareas con fecha en ${y}.</div>`}
     ${cumplesAño.length ? `<button class="fold" data-act="toggleCumplesAño">${ui.verCumplesAño ? '▾' : '▸'} 🎂 Cumpleaños de ${y} (${cumplesAño.length})</button>${ui.verCumplesAño ? cumplesAño.map(t => tareaRow(t)).join('') : ''}` : ''}`;
+  let turnosAño = '';
+  if (cal().turnos) {
+    const tramos = tramosTurnos(y), mesHoy = hoy().slice(0, 7), mesDe = b => b.desde.slice(0, 7);
+    const pasados = tramos.filter(b => mesDe(b) < mesHoy), resto = tramos.filter(b => mesDe(b) >= mesHoy);
+    const porMesT = l => Object.entries(l.reduce((g, b) => { (g[mesDe(b)] ||= []).push(b); return g; }, {})).map(([m, l]) => `<div class="grp">${mesNombre(+m.slice(5) - 1)}</div>${l.map(tramoRow).join('')}`).join('');
+    turnosAño = `<h2 class="sec">Turnos de ${y}</h2>
+      ${pasados.length ? `<button class="fold" data-act="toggleTurnosPasados">${ui.verTurnosPasados ? '▾' : '▸'} Meses pasados (${pasados.reduce((n, b) => n + b.dias.length, 0)} días)</button>${ui.verTurnosPasados ? porMesT(pasados) : ''}` : ''}
+      ${resto.length ? porMesT(resto) : `<div class="small" style="padding:4px 2px 8px">${pasados.length ? 'No hay más turnos apuntados este año.' : `No tienes turnos apuntados en ${y}.`}</div>`}`;
+  }
   return `${seg}<div class="accrow"><button class="accsel" data-act="pickAño"><span>${y}</span>${I.down}</button></div>
     ${tarjetaDias(y)}
     <h2 class="sec">Días pedidos</h2>
@@ -752,6 +761,7 @@ function viewTrabajo() {
       : quitado(x[0])
       ? `<div class="row done quitado"><span class="ico" style="background:var(--line)">${TIPO_NOLAB[x[2]][0]}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · Quitado (se trabaja)</div></div><button class="tag" data-act="recuperarNoLab" data-f="${x[0]}">Recuperar</button></div>`
       : `<div class="row done"><span class="ico" style="background:var(--line)">${TIPO_NOLAB[x[2]][0]}</span><div class="main"><div class="name">${x[1]}</div><div class="sub">${DAYS[parseDia(x[0]).getDay()]}, ${fmtDia(x[0])} · ${TIPO_NOLAB[x[2]][1]}</div></div><button class="tag" data-act="quitarNoLab" data-f="${x[0]}">Quitar</button></div>`).join('') : ''}
+    ${turnosAño}
     ${tareasAño}`;
 }
 
@@ -910,6 +920,34 @@ const textoAreas = () => db.areas.length ? plural(db.areas.length, 'área', 'ár
 const TURNO_COLORES = ['#e8659b', '#5b9cf0', '#3fae8c', '#f08a3c', '#8e6ce0', '#43b5c9', '#e0605f', '#c9a227'];
 const areasOrden = () => [...db.areas].sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre));
 const turnoDe = f => db.turnos.find(x => x.fecha === f) || null;
+// Tramos de un año: días seguidos con el mismo turno, para la lista (como los días pedidos) → [{ desde, hasta, dias: [fechas], x }]
+function tramosTurnos(y) {
+  const l = db.turnos.filter(x => x.fecha.startsWith(y + '-')).sort((a, b) => a.fecha.localeCompare(b.fecha)), out = [];
+  for (const x of l) {
+    const u = out[out.length - 1], sig = u && dayKey(new Date(parseDia(u.hasta).getTime() + 864e5 + 3600e3)); // +1 h por el cambio de hora
+    if (u && sig === x.fecha && u.x.area === x.area && u.x.turno === x.turno && u.x.inicio === x.inicio && u.x.fin === x.fin) { u.hasta = x.fecha; u.dias.push(x.fecha); }
+    else out.push({ desde: x.fecha, hasta: x.fecha, dias: [x.fecha], x });
+  }
+  return out;
+}
+const tramoRow = b => `<button class="row" data-act="tramo" data-d="${b.desde}"><i class="d sw" style="background:${b.x.color}"></i><div class="main"><div class="name">${esc(b.x.nombre)} · ${horasTurno(b.x)}</div><div class="sub">${rangoTxt(b)} · ${plural(b.dias.length, 'día', 'días')}</div></div><span class="chev">›</span></button>`;
+// Hoja de un tramo: cambiarlo (área, turno o fechas) o eliminarlo entero
+function openTramo(b) {
+  openSheet({
+    render: () => `${head(esc(b.x.nombre), horasTurno(b.x))}
+      <div class="row"><i class="d sw" style="background:${b.x.color}"></i><div class="main"><div class="name">${rangoTxt(b)}</div><div class="sub">${plural(b.dias.length, 'día', 'días')}</div></div></div>
+      <div class="form-foot"><button class="btn ghost" style="flex:1 1 0" data-act="del">Eliminar</button><button class="btn navy" style="flex:1 1 0" data-act="cambiar">Cambiar</button></div>`,
+    actions: {
+      del: (t, s, ev) => {
+        ev?.stopPropagation();
+        if (!confirm(`¿Quitar el turno de ${plural(b.dias.length, 'día', 'días')} (${rangoTxt(b)})?`)) return;
+        const q = new Set(b.dias); db.turnos = db.turnos.filter(x => !q.has(x.fecha));
+        save(); s.close(); render(); toast('Turnos quitados');
+      },
+      cambiar: (t, s, ev) => { ev?.stopPropagation(); s.close(); openTurnoForm({ desde: b.desde, hasta: b.hasta, area: b.x.area, turno: b.x.turno, reemplaza: b.dias }); },
+    },
+  });
+}
 // «14:00–23:00»; si acaba al día siguiente (noche), «22:00–08:00 (+1)»
 const horasTurno = x => `${x.inicio}–${x.fin}${x.fin <= x.inicio ? ' (+1)' : ''}`;
 
@@ -982,7 +1020,7 @@ function openTurnoForm(preset = {}) {
       const a = area(), tu = a?.turnos.find(x => x.id === f.turno), hasta = f.hasta || f.desde;
       const n = f.desde && hasta >= f.desde ? Math.round((parseDia(hasta) - parseDia(f.desde)) / 864e5) + 1 : 0;
       const ya = n ? db.turnos.filter(x => x.fecha >= f.desde && x.fecha <= hasta).length : 0;
-      return `${head('Turno')}
+      return `${head(preset.reemplaza ? 'Cambiar turno' : 'Turno')}
       ${areas.length > 1 ? `<div class="frow"><span>Área</span><span class="v ${a ? '' : 'ph'}">${a ? `<i class="punto" style="background:${a.color}"></i>${esc(a.nombre)}` : 'Elegir'} ›</span><select class="overlay" data-on="area"><option value="" disabled ${a ? '' : 'selected'}>Elige el área</option>${areas.map(x => `<option value="${x.id}" ${x.id === f.area ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`
         : `<div class="frow"><span>Área</span><span class="v"><i class="punto" style="background:${a.color}"></i>${esc(a.nombre)}</span></div>`}
       ${a ? (a.turnos.length > 1 ? `<div class="frow"><span>Turno</span><span class="v ${tu ? '' : 'ph'}">${tu ? horasTurno(tu) : 'Elegir'} ›</span><select class="overlay" data-on="turno"><option value="" disabled ${tu ? '' : 'selected'}>Elige el turno</option>${a.turnos.map(x => `<option value="${x.id}" ${x.id === f.turno ? 'selected' : ''}>${horasTurno(x)}</option>`).join('')}</select></div>`
@@ -1012,6 +1050,7 @@ function openTurnoForm(preset = {}) {
         const hasta = f.hasta || f.desde;
         if (hasta < f.desde) return toast('La fecha final es anterior a la inicial');
         let n = 0;
+        if (preset.reemplaza) { const q = new Set(preset.reemplaza.filter(x => x < f.desde || x > hasta)); db.turnos = db.turnos.filter(x => !q.has(x.fecha)); }
         for (let d = parseDia(f.desde), g = 0; dayKey(d) <= hasta && g < 400; d.setDate(d.getDate() + 1), g++) {
           const fecha = dayKey(d), rec = { fecha, area: a.id, turno: tu.id, nombre: a.nombre, color: a.color, inicio: tu.inicio, fin: tu.fin }, x = turnoDe(fecha);
           if (x) Object.assign(x, rec); else db.turnos.push({ id: 'tu' + fecha, ...rec });
@@ -1531,6 +1570,8 @@ const mainActions = {
   },
   newAus: () => openAusForm(null),
   toggleNoLab: () => { ui.verNoLab = !ui.verNoLab; render(); },
+  toggleTurnosPasados: () => { ui.verTurnosPasados = !ui.verTurnosPasados; render(); },
+  tramo: t => { const b = tramosTurnos(añoLista()).find(x => x.desde === t.dataset.d); if (b) openTramo(b); },
   quitarNoLab: t => { db.trabajo.quitados = { ...(db.trabajo.quitados || {}), [t.dataset.f]: true }; save(); render(); toast(`Quitado: el ${fmtDia(t.dataset.f)} cuenta como laborable`); },
   recuperarNoLab: t => { const q = { ...(db.trabajo.quitados || {}) }; delete q[t.dataset.f]; db.trabajo.quitados = q; save(); render(); toast('Recuperado'); },
   toggleCumplesAño: () => { ui.verCumplesAño = !ui.verCumplesAño; render(); },

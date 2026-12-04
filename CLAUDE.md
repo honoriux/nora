@@ -37,6 +37,7 @@ Hermana de **SaveyCustom** (`honoriux/savey`, en `D:\Documentos\Scripts\Savey io
     "extra": { "2026": 5.5 },
     "ausencias": [{ "id": "", "u": 0, "tipo": "vacaciones|asuntos_propios|festivo|otro", "nombre": "", "desde": "", "hasta": "", "estado": "por_pedir|pedido|aprobado|disfrutado", "año": 2026, "medio": false }]
   },
+  "perfil": { "u": 0, "nombre": "Lucía" },
   "avisos": { "u": 0, "modo": "diario|hitos|personalizado", "hitos": [7, 1], "entrar": true, "vencidas": "diario|lunes|primer_dia", "hora": 7, "sinFecha": "lunes|diario|nunca" },
   "deleted": {}
 }
@@ -66,6 +67,14 @@ Orden de las pestañas, de izquierda a derecha: Tareas, Listas, Inicio, Gastos, 
    - Leyenda del Mes, corta: Fin de semana, Festivo, Aprobado, Pedido, Planificado, Otro, Medio día, Con tareas, Hoy.
    - Tipo `festivo` («Festivo», al pedir días): un día no laborable que no sale solo, como las fiestas nacionales o el 24 y 31 de diciembre. No descuenta de nada y no tiene «Cuenta para» (su `año` es el de la fecha), estado (siempre `aprobado`) ni medio día. Sale con los no laborables (editable), se pinta en rojo (`nac`) y sus fechas no cuentan como laborables en las demás peticiones. Va también al calendario «Nora».
 5. **Gastos**: Savey entero (ver «Savey dentro de Panel»).
+
+## Nora como asistente: perfil, presentación, avatar, pistas y ayuda
+- **Avatar** (`avatarNora(e)` en `app.js`): el bocadillo blanco del icono, sin detalle y con coloretes, en SVG (viewBox 120), con cuatro expresiones: `hola`, `bien` (todo hecho), `ojo` (hay vencidas, con gota) y `zzz` (nada pendiente). Prototipos: presentación https://claude.ai/artifact/PvUAZ8f2vfM2Gr2rpQWA3E y avatar https://claude.ai/artifact/NXPWW6ggeektE8sje6WZjp.
+- **Perfil** (`db.perfil = { u, nombre }`, se sincroniza entero según su `u`, como `avisos`: `perfilCab`, `mergeData`, `syncPayload`, `canon`): Configuración → Perfil → Nombre (`openPerfil`). Lo pide la presentación.
+- **Presentación** (`openPresentacion`, capa `#intro` a pantalla completa, deslizable, con «Saltar», puntos y «Siguiente»/«Empezar»; la pantalla actual se lleva en `cur`): sale sola la primera vez en cada dispositivo (`panel.presentacion` en localStorage) y desde Configuración → Ayuda → «Ver la presentación». Pantallas: Hola (avatar y «¿Cómo te llamas?»), Inicio, Tareas, Listas, Calendario, Gastos, «Primero, instálame» (solo si no está instalada: `esInstalada`), «Te aviso yo» y «Todo listo, <nombre>».
+- **Saludo de Inicio** (`saludoInicio`): arriba, el avatar y «Buenos días/Buenas tardes/Buenas noches, <nombre>» con una frase según lo que haya: vencidas → `ojo` («Se te ha pasado «…».»), de hoy → `hola`, solo lo que se acerca o sin fecha → `hola`, nada pendiente y algo hecho hoy → `bien`, nada → `zzz`.
+- **Pistas** (`PISTAS`, `mostrarPista`, al final de cada `render`): la primera vez en Tareas, el resumen de Listas (con más de una), dentro de una lista, Calendario → Mes y Gastos, un globo abajo con el gesto animado (mano que desliza, mantiene o toca) y «Entendido». Una a la vez, nunca con hojas abiertas, con la presentación o antes de verla; vistas en `panel.pistas` (este dispositivo). Sin animación con «reducir movimiento».
+- **Configuración → Ayuda**: «Ver la presentación», «Trucos» (`TRUCOS`, `openTrucos`) y «Volver a ver las pistas» (borra `panel.pistas`).
 
 ## Avisos por WhatsApp
 La PWA no puede avisar en segundo plano. Una GitHub Action diaria en `panel-data` (no en este repo) lee `datos.json` y envía por **WhatsApp con CallMeBot** (`api.callmebot.com/whatsapp.php`; Secrets `CALLMEBOT_PHONE` y `CALLMEBOT_APIKEY`) un único mensaje con las tareas de hoy, las vencidas y las que están dentro de su `avisoDias`, solo si hay algo. El mensaje lleva solo títulos y fechas, nunca notas: es un servicio de terceros y Álvaro ha aceptado que ese texto pase por sus servidores.
@@ -106,6 +115,7 @@ Paso más del workflow de avisos de `panel-data` (cada hora, `if: always()`), y 
 - Todo en español de España: euros, fechas `dd/mm/aaaa`, semana empezando en lunes.
 - Iconos: todos los selectores de emoji (tareas, listas, cuentas y categorías de Savey) tienen su catálogo y el campo «Icono personalizado» (`campoEmoji` + `accionEmoji` en `app.js`, también usados desde `savey.js`): se queda con el primer emoji escrito o pegado y lo añade al final de la cuadrícula si no está en el catálogo.
 - Paleta de Nora (variables en `styles.css`, modo claro/oscuro/auto): índigo `--accent` (color de la app: botones, pestaña activa, interruptores, enlaces), menta `--income` (ingresos, hecho), ámbar `--warn`, coral `--red` (gastos, vencidas, prioridad alta, alertas y banners) y marino `--navy`. Los colores de las categorías y cuentas de Savey son datos del usuario y no se tocan. Icono: anillo de cuatro colores con el bocadillo blanco de Nora (la forma del avatar, sin cara, con sombra suave y brillo), sin letra (`app/icons/`, a sangre completa: iOS redondea las esquinas). Se genera con Chrome sin ventana desde un SVG (`render.html`, ventana de 512 y `--force-device-scale-factor` para 192 y 180).
+- Node.js (v26) y Pillow están instalados en este equipo: los scripts de `panel-data` y `savey-data` se prueban con `node` antes de subirlos, y `node --check app/app.js` detecta errores de sintaxis (por ejemplo, nombres repetidos) antes de abrir el navegador.
 - Prueba en el navegador en ancho móvil y escritorio antes de dar algo por bueno. Antes de probar en `localhost`, guarda una copia de su `localStorage` y restáurala al terminar.
 - La app solo envía datos a la API de GitHub (y, al activar las notificaciones, el navegador se suscribe a su servicio de push). Las únicas excepciones son las Actions de `panel-data`: los avisos con CallMeBot, las notificaciones (cifradas de extremo a extremo; el servicio de push solo las entrega) y la sincronización con el Google Calendar de Álvaro (solo títulos y fechas).
 - `.gitignore`: nada de datos ni tokens en el repo de la app. La app es pública en Pages y los datos solo viven en los repos privados.

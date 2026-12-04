@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-04.8';
+const APP_VERSION = 'panel-2026-12-04.9';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -25,6 +25,8 @@ function defaultDB() {
     // Turnos (Configuración → Calendario → Gestión de turnos): áreas con sus turnos y el turno apuntado de cada día
     areas: [],
     turnos: [],
+    // Perfil: el nombre con el que Nora saluda (Configuración → Perfil y presentación)
+    perfil: { u: 0, nombre: '' },
     trabajo: { u: 0, 'año': new Date().getFullYear(), vacacionesTotales: 24, ausencias: [] }, // 22 de vacaciones + 2 de libre disposición
     // Configuración de los avisos por WhatsApp: la lee la Action diaria de panel-data (scripts/avisos.mjs)
     avisos: { u: 0, modo: 'diario', hitos: [7, 1], entrar: true, vencidas: 'lunes', hora: 7, sinFecha: 'lunes' },
@@ -64,6 +66,7 @@ function normalize() {
   // Los días pedidos cuentan para un año ("año"); si falta, el de su fecha de inicio
   for (const a of db.trabajo.ausencias) if (!a['año']) a['año'] = +a.desde.slice(0, 4);
   db.avisos = Object.assign(d.avisos, db.avisos || {});
+  db.perfil = Object.assign({ u: 0, nombre: '' }, db.perfil || {});
   db.deleted = db.deleted || {};
   // Ajustes del calendario: si no hay, los de antes (Sevilla, como días de vacaciones) a quien ya tenía días pedidos o
   // festivos puestos; si no, España y en su fecha. Sin tocar «u»: no cuenta como cambio y no pisa los de otro dispositivo.
@@ -83,6 +86,7 @@ function saveRaw() {
 const LISTS = [d => d.caducidades, d => d.tareas, d => d.trabajo.ausencias, d => d.listas, d => d.elementos, d => d.areas, d => d.turnos];
 const trabajoCab = () => { const { u, ausencias, ...rest } = db.trabajo; return JSON.stringify(rest); };
 const avisosCab = () => { const { u, ...rest } = db.avisos || {}; return JSON.stringify(rest); };
+const perfilCab = () => { const { u, ...rest } = db.perfil || {}; return JSON.stringify(rest); };
 let snap = new Map();
 const stripU = r => { const { u, ...rest } = r; return JSON.stringify(rest); };
 function takeSnap() {
@@ -90,6 +94,7 @@ function takeSnap() {
   for (const get of LISTS) for (const r of get(db)) snap.set(r.id, stripU(r));
   snap.set('__trabajo', trabajoCab());
   snap.set('__avisos', avisosCab());
+  snap.set('__perfil', perfilCab());
 }
 function stamp() {
   actualizarNoLab(); // si cambian los ajustes o los quitados, la lista guardada cambia y «trabajo» cuenta como cambiado
@@ -101,6 +106,7 @@ function stamp() {
   for (const id of snap.keys()) if (!id.startsWith('__') && !seen.has(id)) db.deleted[id] = now;
   if (snap.get('__trabajo') !== trabajoCab()) db.trabajo.u = now;
   if (snap.get('__avisos') !== avisosCab()) db.avisos.u = now;
+  if (snap.get('__perfil') !== perfilCab()) db.perfil.u = now;
 }
 
 /* ---------------- Utilidades ---------------- */
@@ -202,6 +208,7 @@ function render() {
   $('#fab').hidden = !tab.fab || (tab.k === 'listas' && !!ui.lista); // dentro de una lista se apunta en el campo de arriba
   $('#view').innerHTML = tab.view();
   sheets.forEach(s => s.live && s.refreshLive());
+  setTimeout(mostrarPista, 400); // la primera vez en una pantalla con gestos ocultos
 }
 
 /* ---------------- Tareas (incluidas las periódicas: renovaciones, caducidades…) ----------------
@@ -326,7 +333,7 @@ function viewHome() {
   const fs = finSemana(), lista = pendientes().filter(t => !t.fecha || t.fecha <= fs || enAviso(t));
   const avisos = lista.filter(enAviso).length;
   const pend = `<h2 class="sec">Tareas${avisos ? ` <span class="tag red" style="vertical-align:middle">${plural(avisos, 'con aviso', 'con aviso')}</span>` : ''}</h2>
-    ${lista.length ? gruposTareas(lista, true) : `<div class="empty-state" style="padding:24px 10px">Nada vencido, para esta semana ni sin fecha.<br>Pulsa <b>+</b> para añadir algo.</div>`}`;
+    ${lista.length ? gruposTareas(lista, true) : `<div class="empty-state" style="padding:18px 10px">Pulsa <b>+</b> para añadir algo.</div>`}`;
   // Al final, lo gastado este mes con su balance y el botón para apuntar un gasto sin ir a Gastos (los días libres, solo en Trabajo)
   const g = Savey.resumenMes(), pctG = g.inc ? Math.min(100, g.exp / g.inc * 100) : g.exp ? 100 : 0;
   const gasto = `<h2 class="sec">Gastos</h2><div class="bcard gcard" data-act="irGastos" role="button">
@@ -337,7 +344,7 @@ function viewHome() {
   // Listas marcadas para Inicio que tienen algo apuntado
   const enInicio = listasOrden().filter(l => l.inicio && quedan(l.id));
   const listas = enInicio.length ? `<h2 class="sec">Listas</h2>${enInicio.map(l => listaRow(l, true)).join('')}` : '';
-  return `${backupBanner()}${avisosBanner()}${pend}${listas}${gasto}`;
+  return `${saludoInicio(lista)}${backupBanner()}${avisosBanner()}${pend}${listas}${gasto}`;
 }
 
 function openTareaForm(existing, preset = {}) {
@@ -1291,6 +1298,8 @@ function openSettings() {
   openSheet({
     cls: 'full',
     render: () => `${head('Configuración')}
+      <div class="set-h">Perfil</div>
+      <button class="set-row" data-act="perfil"><span class="ic">☺</span><span class="t">Nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
       <div class="set-h">Apariencia</div>
       <div class="set-row"><span class="ic">☾</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
       <div class="set-h">Sincronización</div>
@@ -1309,6 +1318,10 @@ function openSettings() {
       <button class="set-row" data-act="backup"><span class="ic">☁︎</span><span class="t">Exportar copia de seguridad<div class="small">Descarga un archivo con todo${st.lastBackup ? ' · última: ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
       <button class="set-row" data-act="restore"><span class="ic">⤓</span><span class="t">Restaurar copia de seguridad</span>›</button>
       <button class="set-row" data-act="reset"><span class="ic">⟲</span><span class="t">Restablecer datos</span>›</button>
+      <div class="set-h">Ayuda</div>
+      <button class="set-row" data-act="presentacion"><span class="ic">▶︎</span><span class="t">Ver la presentación</span>›</button>
+      <button class="set-row" data-act="trucos"><span class="ic">✦</span><span class="t">Trucos<div class="small">Lo que no se ve a simple vista</div></span>›</button>
+      <button class="set-row" data-act="pistas"><span class="ic">↺</span><span class="t">Volver a ver las pistas<div class="small">Salen otra vez la primera vez que entres en cada pantalla</div></span></button>
       <div class="set-h">Acerca de</div>
       <div class="set-row"><span class="ic">ⓘ</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
@@ -1318,6 +1331,10 @@ function openSettings() {
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
+      perfil: () => openPerfil(),
+      presentacion: (t, s) => { s.close(); openPresentacion(); },
+      trucos: () => openTrucos(),
+      pistas: () => { try { localStorage.removeItem('panel.pistas'); } catch (e) { } toast('Las pistas volverán a salir'); },
       turnosSetup: () => openAjustesTurnos(),
       notifSetup: () => openNotificaciones(),
       saveySetup: () => Savey.ajustes(),
@@ -1715,13 +1732,13 @@ const b64enc = s => {
 const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
 // Lo que se sube a GitHub: los datos, sin los ajustes locales del dispositivo
-const syncPayload = d => ({ version: 1, caducidades: d.caducidades, tareas: d.tareas, listas: d.listas || [], elementos: d.elementos || [], areas: d.areas || [], turnos: d.turnos || [], trabajo: d.trabajo, avisos: d.avisos, deleted: d.deleted || {} });
+const syncPayload = d => ({ version: 1, caducidades: d.caducidades, tareas: d.tareas, listas: d.listas || [], elementos: d.elementos || [], areas: d.areas || [], turnos: d.turnos || [], trabajo: d.trabajo, avisos: d.avisos, perfil: d.perfil || { u: 0, nombre: '' }, deleted: d.deleted || {} });
 const esDePanel = d => d && Array.isArray(d.caducidades) && Array.isArray(d.tareas) && d.trabajo && Array.isArray(d.trabajo.ausencias);
 // Representación ordenada por id, para comparar contenidos sin que importe el orden
 function canon(d) {
   const p = syncPayload(d), byId = l => [...(l || [])].sort((a, b) => a.id < b.id ? -1 : 1);
   const { ausencias, ...cab } = p.trabajo || {};
-  return JSON.stringify({ c: byId(p.caducidades), t: byId(p.tareas), l: byId(p.listas), e: byId(p.elementos), ar: byId(p.areas), tu: byId(p.turnos), w: cab, a: byId(ausencias), v: p.avisos || null, d: Object.keys(p.deleted).sort().map(k => [k, p.deleted[k]]) });
+  return JSON.stringify({ c: byId(p.caducidades), t: byId(p.tareas), l: byId(p.listas), e: byId(p.elementos), ar: byId(p.areas), tu: byId(p.turnos), w: cab, a: byId(ausencias), v: p.avisos || null, pf: p.perfil || null, d: Object.keys(p.deleted).sort().map(k => [k, p.deleted[k]]) });
 }
 // Combina registro a registro: gana la versión modificada más recientemente; los borrados se respetan.
 // La cabecera de Trabajo (año, días totales) y la configuración de avisos ganan enteras según su "u".
@@ -1742,7 +1759,8 @@ function mergeData(L, R) {
   const Lt = L.trabajo || {}, Rt = R.trabajo || {};
   const { ausencias: _a, ...cab } = (Rt.u || 0) > (Lt.u || 0) ? Rt : Lt;
   const avisos = (R.avisos?.u || 0) > (L.avisos?.u || 0) ? R.avisos : L.avisos;
-  return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), areas: mergeList(L.areas, R.areas), turnos: mergeList(L.turnos, R.turnos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, deleted: del };
+  const perfil = (R.perfil?.u || 0) > (L.perfil?.u || 0) ? R.perfil : L.perfil;
+  return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), areas: mergeList(L.areas, R.areas), turnos: mergeList(L.turnos, R.turnos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, perfil, deleted: del };
 }
 
 async function gh(path, opts = {}, cfg = sync) {
@@ -1952,9 +1970,162 @@ function openSyncSetup() {
   });
 }
 
+/* ---------------- Nora: avatar, presentación, saludo de Inicio, pistas y ayuda ----------------
+   Avatar elegido: el bocadillo blanco del icono, sin detalle y con coloretes, con cuatro expresiones:
+   'hola' (saludo), 'bien' (todo hecho), 'ojo' (hay vencidas) y 'zzz' (nada pendiente). */
+let avatarN = 0;
+const FORMA_NORA = 'M22 52a30 30 0 0 1 30-30h16a30 30 0 0 1 30 30v14a30 30 0 0 1-30 30H48l-16 12 4-15A30 30 0 0 1 22 66z';
+function avatarNora(e = 'hola') {
+  const id = ++avatarN, s = 1.15, cx = 60, cy = 54, c = '#2b2550', mej = '#f29b9b';
+  const L = cx - 11 * s, R = cx + 11 * s, ey = cy - 3 * s, my = cy + 9 * s, w = 2.6 * s;
+  const mejillas = (dy, r, op) => `<circle cx="${L - 3 * s}" cy="${my + dy * s}" r="${r * s}" fill="${mej}" opacity="${op}"/><circle cx="${R + 3 * s}" cy="${my + dy * s}" r="${r * s}" fill="${mej}" opacity="${op}"/>`;
+  const cara = {
+    hola: `<ellipse cx="${L}" cy="${ey}" rx="${2.6 * s}" ry="${3.4 * s}" fill="${c}"/><ellipse cx="${R}" cy="${ey}" rx="${2.6 * s}" ry="${3.4 * s}" fill="${c}"/><circle cx="${L + s}" cy="${ey - 1.3 * s}" r="${.9 * s}" fill="#fff"/><circle cx="${R + s}" cy="${ey - 1.3 * s}" r="${.9 * s}" fill="#fff"/><path d="M${cx - 6 * s} ${my - s}q${6 * s} ${5 * s} ${12 * s} 0" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>${mejillas(-1, 3, .45)}`,
+    bien: `<path d="M${L - 4 * s} ${ey + s}q${4 * s} -${6 * s} ${8 * s} 0M${R - 4 * s} ${ey + s}q${4 * s} -${6 * s} ${8 * s} 0" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M${cx - 8 * s} ${my - 2 * s}h${16 * s}q0 ${9 * s} -${8 * s} ${9 * s}t-${8 * s} -${9 * s}z" fill="${c}"/><path d="M${cx - 4 * s} ${my + 5 * s}q${4 * s} -${3 * s} ${8 * s} 0" fill="${mej}"/>${mejillas(-2, 3.4, .7)}`,
+    ojo: `<ellipse cx="${L}" cy="${ey + s}" rx="${2.6 * s}" ry="${3.2 * s}" fill="${c}"/><ellipse cx="${R}" cy="${ey + s}" rx="${2.6 * s}" ry="${3.2 * s}" fill="${c}"/><path d="M${L - 5 * s} ${ey - 6 * s}l${9 * s} -${2.5 * s}M${R + 5 * s} ${ey - 6 * s}l-${9 * s} -${2.5 * s}" stroke="${c}" stroke-width="${w * .85}" stroke-linecap="round"/><path d="M${cx - 6 * s} ${my + 3 * s}q${3 * s} -${4 * s} ${6 * s} -${s}t${6 * s} -${s}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><path d="M${R + 9 * s} ${ey - 9 * s}q${2 * s} ${4 * s} 0 ${6 * s}q-${2 * s} -${2 * s} 0 -${6 * s}z" fill="#8fc3f0"/>`,
+    zzz: `<path d="M${L - 4 * s} ${ey}q${4 * s} ${4 * s} ${8 * s} 0M${R - 4 * s} ${ey}q${4 * s} ${4 * s} ${8 * s} 0" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/><ellipse cx="${cx}" cy="${my + s}" rx="${2.4 * s}" ry="${2 * s}" fill="${c}"/>${mejillas(-1, 2.6, .3)}<text x="92" y="22" font-family="Georgia,serif" font-size="13" fill="var(--muted)">z<tspan font-size="10" dx="1" dy="-6">z</tspan></text>`,
+  }[e] || '';
+  return `<svg class="avatar" viewBox="0 0 120 120" aria-hidden="true"><defs><clipPath id="nora${id}"><path d="${FORMA_NORA}"/></clipPath></defs>
+    <ellipse cx="60" cy="112" rx="30" ry="4.5" fill="var(--line)"/><path d="${FORMA_NORA}" fill="#fbfaff"/>
+    <g clip-path="url(#nora${id})"><path d="M98 30v80H70q22-8 26-44 1-20-8-36z" fill="#e4e1f4"/><path d="M30 40a26 26 0 0 1 22-14h8" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+    <path d="${FORMA_NORA}" fill="none" stroke="#cfcbe6" stroke-width="1.6"/>${cara}</svg>`;
+}
+
+// Saludo de Inicio: la expresión y la frase según lo que haya
+function saludoInicio(lista) {
+  const h = hoy(), hora = new Date().getHours(), nombre = (db.perfil?.nombre || '').trim();
+  const venc = lista.filter(t => t.fecha && t.fecha < h), deHoy = lista.filter(t => t.fecha === h), resto = lista.length - venc.length - deHoy.length;
+  const hechasHoy = db.tareas.some(t => t.estado === 'hecha' && t.u && dayKey(new Date(t.u)) === h);
+  let e, sub;
+  if (venc.length) { e = 'ojo'; sub = venc.length === 1 ? `Se te ha pasado «${esc(venc[0].titulo)}».` : `Tienes ${venc.length} cosas vencidas.`; }
+  else if (deHoy.length) { e = 'hola'; sub = `Hoy tienes ${plural(deHoy.length, 'cosa', 'cosas')}${resto ? ` y ${plural(resto, 'más se acerca', 'más se acercan')}` : ''}.`; }
+  else if (resto) { e = 'hola'; sub = `Hoy no tienes nada; ${resto === 1 ? 'hay 1 cosa a la vista' : `hay ${resto} cosas a la vista`}.`; }
+  else if (hechasHoy) { e = 'bien'; sub = '¡Todo hecho! Disfruta del día.'; }
+  else { e = 'zzz'; sub = 'Nada pendiente. Te aviso si algo se acerca.'; }
+  const saludo = hora >= 6 && hora < 14 ? 'Buenos días' : hora >= 14 && hora < 21 ? 'Buenas tardes' : 'Buenas noches';
+  return `<div class="saludo">${avatarNora(e)}<div><div class="serif st">${saludo}${nombre ? ', ' + esc(nombre) : ''}</div><div class="small">${sub}</div></div></div>`;
+}
+
+/* Presentación: sale sola la primera vez en cada dispositivo (panel.presentacion) y desde Configuración → Ayuda.
+   Pide el nombre (perfil.nombre, sincronizado). Si se abre en el navegador, añade la pantalla de instalar. */
+const visto = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return true; } };
+const marcar = k => { try { localStorage.setItem(k, '1'); } catch (e) { } };
+function openPresentacion() {
+  if ($('#intro')) return;
+  const nom = (db.perfil?.nombre || '').trim(), coma = nom ? ', ' + esc(nom) : '';
+  const fila = (t, sub = '', tag = '', dot = '') => `<div class="in-row"><span class="in-ck"></span>${dot ? `<span class="in-dot" style="background:${dot}"></span>` : ''}<div class="in-nm">${t}${sub ? `<div class="small">${sub}</div>` : ''}</div>${tag}</div>`;
+  const marca = { 7: 'ok', 8: 'nac', 21: 'pend', 22: 'pend', 23: 'pend', 24: 'nac', 25: 'nac', 31: 'nac' };
+  let calHtml = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<div class="h">${x}</div>`).join('') + '<div></div>';
+  for (let d = 1; d <= 31; d++) { const dw = (d + 1) % 7; calHtml += `<div class="d ${marca[d] || (dw === 6 || dw === 0 ? 'fin' : '')} ${d === 4 ? 'hoy' : ''} ${[10, 19].includes(d) ? 'conTareas' : ''}">${d}</div>`; }
+  const S = [
+    [avatarNora('hola'), 'Hola, soy Nora', 'Llevo tus tareas, tus listas, tus días libres y tus gastos, y te aviso cuando algo se acerca.', `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
+    [`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
+      'Lo que toca, de un vistazo', 'En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ya te aviso yo.'],
+    [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '', 'var(--red)')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año', '', 'var(--warn)')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>', 'var(--warn)')}</div>`,
+      'Tareas, también las que se repiten', 'La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres que te avise.'],
+    [`<div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}${fila('Café')}</div>`,
+      'Listas para lo que no es una tarea', 'La compra, ideas de regalos, la maleta de un viaje… Apunta seguido y tacha al terminar. Las que quieras, también salen en Inicio.'],
+    [`<div class="in-mock"><div class="serif in-t">Diciembre 2026</div><div class="cal mini in-cal">${calHtml}</div></div>`,
+      'Tus días libres, contados', 'Pide vacaciones, mira cuántos días te quedan y ten a la vista festivos, turnos y tareas de cada mes.'],
+    [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
+      'Y tus gastos', 'Apunta un gasto en segundos con el botón +. Cada mes ves cuánto llevas y en qué se va.'],
+    ...(esInstalada() ? [] : [[`<div class="in-pasos"><div><span>1</span>Toca Compartir en el navegador</div><div><span>2</span>«Añadir a pantalla de inicio»</div><div><span>3</span>Ábreme desde mi icono</div></div>`,
+      'Primero, instálame', 'Desde la pantalla de inicio funciono como una app y puedo mandarte notificaciones. Abierta en el navegador no puedo avisarte.']]),
+    [`<div class="in-mock in-noti"><div class="small">NORA · ahora</div><b>3 tareas · 1 vencida</b><div>• Pagar el seguro del coche — hace 2 días<br>• Llamar al dentista — hoy<br>• Pasar la ITV — en 6 días</div></div>`,
+      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Notificaciones.'],
+    [avatarNora('bien'), `Todo listo<span class="in-coma">${coma}</span>`, 'Empieza por una tarea o una lista. Si algo no queda claro, en Configuración → Ayuda tienes esta presentación y unos cuantos trucos.'],
+  ];
+  const el = document.createElement('div');
+  el.id = 'intro'; el.className = 'intro';
+  el.innerHTML = `<div class="in-track">${S.map(([pic, t, p, extra = '']) => `<section class="in-slide"><div class="in-pic">${pic}</div><h2 class="serif">${t}</h2><p>${p}</p>${extra}</section>`).join('')}</div>
+    <div class="in-foot"><button class="in-saltar" data-in="saltar">Saltar</button><div class="in-dots"></div><button class="btn navy in-sig" data-in="sig">Siguiente</button></div>`;
+  document.body.appendChild(el);
+  // La pantalla actual se lleva aparte (cur): mientras se desplaza, scrollLeft aún no ha llegado
+  const track = el.querySelector('.in-track'), n = S.length;
+  let cur = 0;
+  const actual = () => cur;
+  const pinta = () => {
+    const i = Math.min(cur, n - 1);
+    el.querySelector('.in-dots').innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
+    el.querySelector('.in-sig').textContent = i === n - 1 ? 'Empezar' : 'Siguiente';
+    el.querySelector('.in-saltar').style.visibility = i === n - 1 ? 'hidden' : 'visible';
+  };
+  const ir = i => { cur = Math.max(0, Math.min(i, n - 1)); track.scrollTo({ left: cur * track.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); pinta(); };
+  const cerrar = () => {
+    const v = (el.querySelector('#in-nombre')?.value || '').trim().slice(0, 30);
+    if (v !== (db.perfil.nombre || '')) { db.perfil.nombre = v; save(); }
+    marcar('panel.presentacion'); el.remove(); render();
+  };
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-in]'); if (!b) return;
+    if (b.dataset.in === 'saltar') ir(n - 1);
+    else if (actual() >= n - 1) cerrar(); else { el.querySelector('#in-nombre')?.blur(); ir(actual() + 1); }
+  });
+  el.querySelector('#in-nombre')?.addEventListener('input', ev => { const v = ev.target.value.trim(); el.querySelectorAll('.in-coma').forEach(x => x.textContent = v ? ', ' + v : ''); });
+  el.querySelector('#in-nombre')?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); ir(1); } });
+  track.addEventListener('scroll', () => { clearTimeout(track._t); track._t = setTimeout(() => { cur = Math.round(track.scrollLeft / track.clientWidth); pinta(); }, 120); });
+  pinta();
+}
+
+/* Pistas: la primera vez que se entra en una pantalla con un gesto oculto, un globo abajo con el gesto animado.
+   Una sola a la vez, nunca con hojas abiertas ni con la presentación. Las vistas, en panel.pistas (este dispositivo). */
+const PISTAS = {
+  tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Todas, Personal, Trabajo y Periódicas. Y mantén pulsada una tarea para ordenarla.'],
+  listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
+  lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Con Intro o ✓ apuntas seguido; mantén pulsado para ordenar.'],
+  calendario: ['toca', 'Toca un día para ver sus tareas', 'Desde ahí puedes pedirlo libre o añadir una tarea. Desliza para cambiar de mes.'],
+  gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'Toca el nombre del mes para volver al actual.'],
+};
+const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel.pistas')) || []; } catch (e) { return []; } };
+function pistaDe() {
+  if (ui.tab === 'tareas') return 'tareas';
+  if (ui.tab === 'listas') return ui.lista ? 'lista' : (db.listas.length > 1 ? 'listas' : null);
+  if (ui.tab === 'trabajo') return (ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : null;
+  if (ui.tab === 'gastos') return 'gastos';
+  return null;
+}
+function mostrarPista() {
+  const k = pistaDe(), vieja = $('#pista');
+  if (vieja && vieja.dataset.k !== k) vieja.remove();
+  if (!k || $('#pista') || $('#intro') || sheets.length || !visto('panel.presentacion') || pistasVistas().includes(k)) return;
+  const [gesto, t, s] = PISTAS[k];
+  const el = document.createElement('div');
+  el.id = 'pista'; el.className = 'pista'; el.dataset.k = k;
+  el.innerHTML = `<div class="mano ${gesto}" aria-hidden="true"><svg viewBox="0 0 40 48"><circle class="toque" cx="15" cy="9" r="9"/><path d="M12 9a3 3 0 0 1 6 0v12l2-.6a3 3 0 0 1 3 1l.4.5 1.8-.5a3 3 0 0 1 3.3 1.6l1.6-.3A3 3 0 0 1 34 26v9c0 6-4 11-10 11h-3c-3.5 0-6.5-2-8-5L8 32a3 3 0 0 1 4-4z" fill="var(--card)" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/></svg></div>
+    <div class="globo" role="status"><div><b>${t}</b><div class="small">${s}</div></div><button class="btn navy" data-pista="ok">Entendido</button></div>`;
+  el.querySelector('[data-pista]').addEventListener('click', () => {
+    try { localStorage.setItem('panel.pistas', JSON.stringify([...pistasVistas(), k])); } catch (e) { }
+    el.remove();
+  });
+  document.body.appendChild(el);
+}
+
+// Configuración → Ayuda → Trucos: lo que no se ve a simple vista
+const TRUCOS = [
+  ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su inicio: Tareas a «Todas», Listas de vuelta a todas tus listas, y Calendario y Gastos al mes actual.'],
+    ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del iPhone.']]],
+  ['Tareas', [['Desliza a los lados', 'Cambias entre Todas, Personal, Trabajo y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.']]],
+  ['Listas', [['Intro o ✓ para apuntar seguido', 'El teclado no se cierra: escribe, Intro, y la siguiente.'], ['Desliza a la derecha dentro de una lista', 'Vuelves a todas tus listas.'], ['Mantén pulsado y arrastra', 'Ordena las listas, y lo apuntado dentro de cada una.']]],
+  ['Calendario', [['Toca un día', 'Ves sus tareas y puedes pedirlo libre o añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.']]],
+  ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Ordena categorías y cuentas arrastrándolas', 'Ese orden es el que ves al apuntar un gasto.']]],
+];
+function openTrucos() {
+  openSheet({ cls: 'full', render: () => `${head('Trucos')}${TRUCOS.map(([g, l]) => `<div class="set-h">${g}</div>${l.map(([t, s]) => `<div class="truco"><b>${t}</b><div class="small">${s}</div></div>`).join('')}`).join('')}` });
+}
+function openPerfil() {
+  let nombre = db.perfil.nombre || '';
+  openSheet({
+    render: () => `${head('Perfil')}<div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(nombre)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>
+      <p class="small">Lo uso para saludarte en Inicio. Se guarda con tus datos y lo ven todos tus dispositivos.</p>
+      <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
+    actions: { nombre: t => nombre = t.value, save: (t, s) => { db.perfil.nombre = nombre.trim().slice(0, 30); save(); s.close(); render(); sheets.forEach(x => x.live && x.refreshLive()); toast('Guardado'); } },
+  });
+}
+
 /* ---------------- Arranque ---------------- */
 load();
 if (!mantenerUi) reiniciarUi();
+if (!visto('panel.presentacion')) setTimeout(openPresentacion, 300); // la primera vez en este dispositivo
 // El antiguo resumen de gastos de solo lectura ya no existe (ahora Gastos es Savey): se borra su token y su caché
 try { localStorage.removeItem('panel.gastos'); localStorage.removeItem('panel.gastos.resumen'); } catch (e) { }
 render();

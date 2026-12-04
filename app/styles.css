@@ -315,3 +315,12 @@ i.d.sw { width: 22px; height: 22px; border-radius: 7px; }
 .emojis { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; padding: 6px 0; }
 .emojis button { font-size: 22px; padding: 6px 0; border-radius: 8px; }
 .emojis button.on { background: var(--line); }
+
+/* Turnos: colores del área, filas de turno (de … a …) y punto de color */
+.colores { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.colores button { width: 34px; height: 34px; border-radius: 50%; border: 3px solid transparent; }
+.colores button.on { border-color: var(--text); }
+.turno-fila { display: flex; align-items: center; gap: 8px; margin: 6px 0; }
+.turno-fila input[type=time] { flex: 1; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; }
+.turno-fila span { color: var(--muted); font-size: 14px; }
+i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }

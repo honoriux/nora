@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-04.1';
+const APP_VERSION = 'panel-2026-12-04.2';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -22,6 +22,9 @@ function defaultDB() {
     // Listas sueltas (compra, AliExpress, regalos…) y lo apuntado en ellas
     listas: [],
     elementos: [],
+    // Turnos (Configuración → Calendario → Gestión de turnos): áreas con sus turnos y el turno apuntado de cada día
+    areas: [],
+    turnos: [],
     trabajo: { u: 0, 'año': new Date().getFullYear(), vacacionesTotales: 24, ausencias: [] }, // 22 de vacaciones + 2 de libre disposición
     // Configuración de los avisos por WhatsApp: la lee la Action diaria de panel-data (scripts/avisos.mjs)
     avisos: { u: 0, modo: 'diario', hitos: [7, 1], entrar: true, vencidas: 'lunes', hora: 7, sinFecha: 'lunes' },
@@ -50,6 +53,8 @@ function normalize() {
   for (const t of db.tareas) { if (t.repite === undefined) t.repite = null; if (t.avisoDias === undefined) t.avisoDias = null; if (t.tipo === undefined) t.tipo = null; }
   db.listas = db.listas || [];
   db.elementos = db.elementos || [];
+  db.areas = db.areas || [];
+  db.turnos = db.turnos || [];
   db.trabajo = Object.assign(d.trabajo, db.trabajo || {});
   db.trabajo.ausencias = db.trabajo.ausencias || [];
   // Los festivos ya no son fechas sino un número por año (trabajo.festivos). Los antiguos se eliminan
@@ -75,7 +80,7 @@ function saveRaw() {
 
 /* Seguimiento de cambios por registro (como en Savey): cada registro lleva "u" (última modificación)
    y los borrados quedan en db.deleted. Así, cuando llegue la sincronización, no hará falta migrar nada. */
-const LISTS = [d => d.caducidades, d => d.tareas, d => d.trabajo.ausencias, d => d.listas, d => d.elementos];
+const LISTS = [d => d.caducidades, d => d.tareas, d => d.trabajo.ausencias, d => d.listas, d => d.elementos, d => d.areas, d => d.turnos];
 const trabajoCab = () => { const { u, ausencias, ...rest } = db.trabajo; return JSON.stringify(rest); };
 const avisosCab = () => { const { u, ...rest } = db.avisos || {}; return JSON.stringify(rest); };
 let snap = new Map();
@@ -183,7 +188,7 @@ const TABS = [
   { k: 'home', label: 'Inicio', icon: I.home, title: 'Inicio', view: viewHome, fab: () => openTareaForm(null) },
   { k: 'gastos', label: 'Gastos', icon: I.chart, title: 'Gastos', top: () => Savey.top(), view: () => Savey.view(), fab: () => Savey.nuevo() },
   // «Calendario» (antes «Trabajo»; por dentro sigue siendo 'trabajo'): días libres, festivos y las tareas con fecha
-  { k: 'trabajo', label: 'Calendario', icon: I.calendario, title: 'Calendario', view: viewTrabajo, fab: () => pickList('Añadir', [['aus', '🏖️ Pedir días'], ['tarea', '☑️ Tarea']], null, v => v === 'tarea' ? openTareaForm(null) : openAusForm(null)) },
+  { k: 'trabajo', label: 'Calendario', icon: I.calendario, title: 'Calendario', view: viewTrabajo, fab: () => pickList('Añadir', [...(cal().turnos ? [['turno', '🕒 Turno']] : []), ['aus', '🏖️ Pedir días'], ['tarea', '☑️ Tarea']], null, v => v === 'tarea' ? openTareaForm(null) : v === 'turno' ? openTurnoForm() : openAusForm(null)) },
 ];
 const tabOf = k => TABS.find(t => t.k === (k === 'cad' ? 'tareas' : k)) || TABS[0]; // 'cad' era la antigua pestaña Caducidades
 
@@ -671,6 +676,7 @@ const festivosAño = y => enBolsa() ? db.trabajo.festivos?.[y] ?? festivosCalcul
 // (salvo para contar el propio festivo: conFestivos).
 function diasLaborables(desde, hasta, conFestivos = false) {
   if (!desde || !hasta || hasta < desde) return 0;
+  if (cal().turnos && !conFestivos) return Math.round((parseDia(hasta) - parseDia(desde)) / 864e5) + 1; // con turnos cuentan todos los días
   const fest = conFestivos ? new Set() : fechasFestivos();
   let n = 0;
   for (let d = parseDia(desde), g = 0; dayKey(d) <= hasta && g < 800; d.setDate(d.getDate() + 1), g++) {
@@ -770,6 +776,7 @@ function openAusForm(existing, preset = {}) {
       ${dateRow('hasta', 'Hasta')}
       ${unDia() && !fes ? `<button class="set-row" data-act="medio"><span class="t">Medio día</span><span class="switch ${f.medio ? 'on' : ''}"></span></button>` : ''}
       ${f.desde && !fes ? `<div class="small" style="padding:8px 0">${f.hasta && f.hasta < f.desde ? '<span class="red">La fecha final es anterior a la inicial.</span>'
+        : cal().turnos ? `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día' : plural(n, 'día', 'días')} (con turnos cuentan todos los días).`
         : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día laborable' : plural(n, 'día laborable', 'días laborables')} (sin fines de semana, fiestas nacionales ni 24 y 31 de diciembre).`}</div>` : ''}
       ${fes || otro ? '' : `<div class="frow"><span>Cuenta para</span><span class="v">Días de ${f['año']} ›</span><select class="overlay" data-on="año">${años.map(a => `<option value="${a}" ${a === f['año'] ? 'selected' : ''}>Días de ${a}</option>`).join('')}</select></div>`}
       ${fes ? '<div class="small" style="padding:6px 0">Un día no laborable que no sale solo, como las fiestas nacionales o el 24 y 31 de diciembre: se ve en rojo y no descuenta de ningún sitio.</div>'
@@ -839,7 +846,8 @@ function openTotales() {
       save: (t, s) => {
         const n = parseInt(v, 10), nf = bolsa ? parseInt(fv, 10) : 0;
         const ne = ex.trim() ? Math.round(parseFloat(ex.replace(',', '.')) * 100) / 100 : 0;
-        if (!(n >= 0 && n <= 99) || !(nf >= 0 && nf <= 20) || !(ne >= 0 && ne <= 99)) return toast('Número no válido');
+        if (!(n >= 0 && n <= 99) || !(nf >= 0 && nf <= 20)) return toast('Número no válido');
+        if (!(ne >= 0 && ne <= 99) || ne * 2 !== Math.round(ne * 2)) return toast('Días extra: un número entero o con ,5 (por ejemplo 5 o 5,5)');
         db.trabajo.vacacionesTotales = n;
         const extra = { ...(db.trabajo.extra || {}) };
         if (ne) extra[y] = ne; else delete extra[y];
@@ -868,12 +876,139 @@ function openAjustesCal() {
       <div class="small" style="margin:18px 2px 0"><b>Cómo cuentan los autonómicos y locales</b></div>
       <div class="seg lg" style="margin:6px 0">${[['fecha', 'En su fecha'], ['bolsa', 'Como días de vacaciones']].map(([k, l]) => `<button class="${c.modo === k ? 'on' : ''}" data-act="modo" data-m="${k}">${l}</button>`).join('')}</div>
       <p class="small">${c.modo === 'bolsa' ? 'Tu empresa te los da como días que pides cuando quieras: se suman a tus días libres del año y en su fecha se trabaja.' : 'Se libran el día que caen: salen en rojo en el calendario, con los no laborables.'}</p>
-      <p class="small">Cualquier día que no cuadre (porque ese año se trabaja o la regla no acierta) se quita en Calendario → Lista → No laborables.</p>`; },
+      <p class="small">Cualquier día que no cuadre (porque ese año se trabaja o la regla no acierta) se quita en Calendario → Lista → No laborables.</p>
+      <div class="set-h">Turnos</div>
+      <button class="set-row" data-act="tur"><span class="t">Gestión de turnos<div class="small">Para quien trabaja por turnos: se apuntan en el calendario y las vacaciones cuentan todos los días.</div></span><span class="switch ${c.turnos ? 'on' : ''}"></span></button>
+      ${c.turnos ? `<button class="set-row" data-act="areas"><span class="t">Áreas y turnos<div class="small">${db.areas.length ? plural(db.areas.length, 'área', 'áreas') + ' · ' + plural(db.areas.reduce((n, a) => n + a.turnos.length, 0), 'turno', 'turnos') : 'Aún no hay ninguna'}</div></span>›</button>` : ''}`; },
     actions: {
       nac: (t, s) => cambia(s, { nacionales: cal().nacionales === false }),
       aut: (t, s) => cambia(s, { autonomicos: !cal().autonomicos, sitio: cal().sitio || 'madrid' }),
       sitio: (t, s) => cambia(s, { sitio: t.value }),
       modo: (t, s) => cambia(s, { modo: t.dataset.m }),
+      tur: (t, s) => cambia(s, { turnos: !cal().turnos }),
+      areas: () => openAreas(),
+    },
+  });
+}
+
+/* ---------------- Turnos (Configuración → Calendario → Gestión de turnos) ----------------
+   Para quien trabaja por turnos: áreas (Urgencias, Anestesia…) con su color y sus turnos (inicio y fin, HH:MM), en
+   db.areas = [{ id, u, nombre, color, orden, turnos: [{ id, inicio, fin }] }]. El turno de cada día va en
+   db.turnos = [{ id: 'tu' + fecha, u, fecha, area, turno, nombre, color, inicio, fin }]: uno por día (el id sale de la
+   fecha, así dos dispositivos no lo duplican) y con copia del nombre, el color y las horas, para que cambiar un área
+   el año que viene no cambie los ya apuntados. Con turnos, las vacaciones cuentan todos los días del tramo. */
+const TURNO_COLORES = ['#e8659b', '#5b9cf0', '#3fae8c', '#f08a3c', '#8e6ce0', '#43b5c9', '#e0605f', '#c9a227'];
+const areasOrden = () => [...db.areas].sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre));
+const turnoDe = f => db.turnos.find(x => x.fecha === f) || null;
+// «14:00–23:00»; si acaba al día siguiente (noche), «22:00–08:00 (+1)»
+const horasTurno = x => `${x.inicio}–${x.fin}${x.fin <= x.inicio ? ' (+1)' : ''}`;
+
+function openAreas() {
+  openSheet({
+    cls: 'full',
+    render: () => `${head('Áreas y turnos')}
+      <p class="small">Cada área (por ejemplo Urgencias o Anestesia) tiene su color y sus turnos. Al apuntar un turno se elige el área y luego el turno.</p>
+      ${areasOrden().map(a => `<button class="row" data-act="editar" data-id="${a.id}"><span class="ico" style="background:${a.color}"></span><div class="main"><div class="name">${esc(a.nombre)}</div><div class="sub">${a.turnos.map(horasTurno).join(' · ') || 'Sin turnos'}</div></div><span class="chev">›</span></button>`).join('')
+        || '<div class="small" style="padding:8px 2px">Aún no hay ninguna.</div>'}
+      <div class="form-foot"><button class="btn navy" data-act="nueva">+ Añadir área</button></div>`,
+    actions: {
+      editar: t => openAreaForm(db.areas.find(a => a.id === t.dataset.id)),
+      nueva: () => openAreaForm(null),
+    },
+  });
+}
+
+function openAreaForm(existing) {
+  const isEdit = !!existing;
+  const f = { nombre: existing?.nombre || '', color: existing?.color || TURNO_COLORES[db.areas.length % TURNO_COLORES.length], turnos: (existing?.turnos || [{ id: uid(), inicio: '', fin: '' }]).map(x => ({ ...x })) };
+  openSheet({
+    cls: 'full',
+    render: () => `${head(isEdit ? 'Editar área' : 'Nueva área')}
+      <div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Urgencias"></div>
+      <div class="field"><label>Color</label><div class="colores">${TURNO_COLORES.map(c => `<button class="${c === f.color ? 'on' : ''}" style="background:${c}" data-act="color" data-c="${c}" aria-label="Color"></button>`).join('')}</div></div>
+      <div class="field"><label>Turnos</label>
+        ${f.turnos.map((x, i) => `<div class="turno-fila"><span>De</span><input type="time" data-input="ini" data-i="${i}" value="${esc(x.inicio)}"><span>a</span><input type="time" data-input="fin" data-i="${i}" value="${esc(x.fin)}"><button class="tag" data-act="quitar" data-i="${i}" aria-label="Quitar turno">✕</button></div>`).join('')}
+        <button class="link" data-act="otro">+ Añadir turno</button></div>
+      <p class="small">Si un turno acaba al día siguiente (de noche), pon la hora de fin tal cual: se entiende que es del día siguiente.</p>
+      <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">Guardar</button></div>`,
+    actions: {
+      nombre: t => f.nombre = t.value,
+      ini: t => f.turnos[+t.dataset.i].inicio = t.value,
+      fin: t => f.turnos[+t.dataset.i].fin = t.value,
+      color: (t, s) => { f.color = t.dataset.c; s.refresh(); },
+      otro: (t, s) => { f.turnos.push({ id: uid(), inicio: '', fin: '' }); s.refresh(); },
+      quitar: (t, s) => { f.turnos.splice(+t.dataset.i, 1); s.refresh(); },
+      save: (t, s) => {
+        if (!f.nombre.trim()) return toast('Ponle nombre al área');
+        const turnos = f.turnos.filter(x => x.inicio || x.fin);
+        if (!turnos.length) return toast('Añade al menos un turno');
+        if (turnos.some(x => !x.inicio || !x.fin || x.inicio === x.fin)) return toast('Cada turno necesita hora de inicio y de fin');
+        const d = { nombre: f.nombre.trim(), color: f.color, turnos: turnos.sort((a, b) => a.inicio.localeCompare(b.inicio)) };
+        if (isEdit) Object.assign(existing, d);
+        else db.areas.push({ id: uid(), ...d, orden: db.areas.reduce((m, a) => Math.max(m, a.orden ?? 0), 0) + 1 });
+        save(); s.close(); render(); sheets.forEach(x => x.live && x.refreshLive()); toast(isEdit ? 'Área guardada' : 'Área creada');
+      },
+      del: (t, s) => {
+        if (!confirm(`¿Eliminar el área «${existing.nombre}»? Los turnos ya apuntados se quedan como están.`)) return;
+        db.areas = db.areas.filter(a => a.id !== existing.id);
+        save(); s.close(); render(); sheets.forEach(x => x.live && x.refreshLive()); toast('Área eliminada');
+      },
+    },
+  });
+}
+
+// Apuntar un turno de «Desde» a «Hasta» (cada día lleva el mismo). Si algún día ya tenía turno, se cambia.
+function openTurnoForm(preset = {}) {
+  const areas = areasOrden().filter(a => a.turnos.length);
+  if (!areas.length) { toast('Primero crea tus áreas y turnos'); return openAreas(); }
+  const f = { area: areas.some(a => a.id === preset.area) ? preset.area : areas.length === 1 ? areas[0].id : '', turno: preset.turno || '', desde: preset.desde || '', hasta: preset.hasta || '' };
+  const area = () => areas.find(a => a.id === f.area);
+  const ajustaTurno = () => { const a = area(); if (!a) f.turno = ''; else if (!a.turnos.some(x => x.id === f.turno)) f.turno = a.turnos.length === 1 ? a.turnos[0].id : ''; };
+  ajustaTurno();
+  const dateRow = (k, label) => `<div class="frow"><span>${label}</span><span class="v ${f[k] ? '' : 'ph'}">${f[k] ? `${DAYS[parseDia(f[k]).getDay()]}, ${fmtDia(f[k])}` : 'Seleccionar ›'}</span><input type="date" data-valor="${f[k] || (k === 'hasta' ? f.desde : '') || ''}" data-on="${k}"></div>`;
+  openSheet({
+    cls: 'full',
+    render: () => {
+      const a = area(), tu = a?.turnos.find(x => x.id === f.turno), hasta = f.hasta || f.desde;
+      const n = f.desde && hasta >= f.desde ? Math.round((parseDia(hasta) - parseDia(f.desde)) / 864e5) + 1 : 0;
+      const ya = n ? db.turnos.filter(x => x.fecha >= f.desde && x.fecha <= hasta).length : 0;
+      return `${head('Turno')}
+      ${areas.length > 1 ? `<div class="frow"><span>Área</span><span class="v ${a ? '' : 'ph'}">${a ? `<i class="punto" style="background:${a.color}"></i>${esc(a.nombre)}` : 'Elegir'} ›</span><select class="overlay" data-on="area"><option value="" disabled ${a ? '' : 'selected'}>Elige el área</option>${areas.map(x => `<option value="${x.id}" ${x.id === f.area ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`
+        : `<div class="frow"><span>Área</span><span class="v"><i class="punto" style="background:${a.color}"></i>${esc(a.nombre)}</span></div>`}
+      ${a ? (a.turnos.length > 1 ? `<div class="frow"><span>Turno</span><span class="v ${tu ? '' : 'ph'}">${tu ? horasTurno(tu) : 'Elegir'} ›</span><select class="overlay" data-on="turno"><option value="" disabled ${tu ? '' : 'selected'}>Elige el turno</option>${a.turnos.map(x => `<option value="${x.id}" ${x.id === f.turno ? 'selected' : ''}>${horasTurno(x)}</option>`).join('')}</select></div>`
+        : `<div class="frow"><span>Turno</span><span class="v">${horasTurno(tu)}</span></div>`) : ''}
+      ${dateRow('desde', 'Desde')}
+      ${dateRow('hasta', 'Hasta')}
+      ${f.desde ? `<div class="small" style="padding:8px 0">${hasta < f.desde ? '<span class="red">La fecha final es anterior a la inicial.</span>' : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día. '}${plural(n, 'día', 'días')}${ya ? ` · ${ya === 1 ? 'uno ya tenía turno y se cambia' : `${ya} ya tenían turno y se cambian`}` : ''}. Los días libres de en medio se quitan luego tocándolos en el calendario.`}</div>` : ''}
+      <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`;
+    },
+    actions: {
+      area: (t, s) => { f.area = t.value; ajustaTurno(); s.refresh(); },
+      turno: (t, s) => { f.turno = t.value; s.refresh(); },
+      desde: (t, s) => {
+        f.desde = t.value; fechaEnSitio(t, s);
+        if (f.hasta && (!f.desde || f.hasta < f.desde)) { f.hasta = ''; const h = s.el.querySelector('[data-on=hasta]'); if (h) fechaEnSitio(h, s, ''); }
+        const h = s.el.querySelector('[data-on=hasta]'); if (h && !f.hasta) h.value = f.desde || '';
+      },
+      hasta: (t, s) => {
+        f.hasta = t.value; fechaEnSitio(t, s);
+        if (!f.hasta && f.desde) { f.desde = ''; const d = s.el.querySelector('[data-on=desde]'); if (d) fechaEnSitio(d, s, ''); }
+      },
+      save: (t, s) => {
+        const a = area(), tu = a?.turnos.find(x => x.id === f.turno);
+        if (!a) return toast('Elige el área');
+        if (!tu) return toast('Elige el turno');
+        if (!f.desde) return toast('Elige la fecha');
+        const hasta = f.hasta || f.desde;
+        if (hasta < f.desde) return toast('La fecha final es anterior a la inicial');
+        let n = 0;
+        for (let d = parseDia(f.desde), g = 0; dayKey(d) <= hasta && g < 400; d.setDate(d.getDate() + 1), g++) {
+          const fecha = dayKey(d), rec = { fecha, area: a.id, turno: tu.id, nombre: a.nombre, color: a.color, inicio: tu.inicio, fin: tu.fin }, x = turnoDe(fecha);
+          if (x) Object.assign(x, rec); else db.turnos.push({ id: 'tu' + fecha, ...rec });
+          n++;
+        }
+        save(); s.close(); render(); toast(n === 1 ? 'Turno apuntado' : `Turno apuntado en ${n} días`);
+      },
     },
   });
 }
@@ -903,7 +1038,8 @@ function gridMes(y, m, mini = false) {
   const resto = (7 - (pad + n) % 7) % 7;
   const celda = (d, otro) => {
     const info = infoDia(dayKey(d));
-    return `<${mini ? 'div' : 'button'} class="d ${info.cls} ${info.f === h ? 'hoy' : ''} ${otro ? 'otro' : ''} ${!mini && info.tareas.length ? 'conTareas' : ''}" ${mini ? '' : `data-act="dia" data-f="${info.f}"`}>${d.getDate()}</${mini ? 'div' : 'button'}>`;
+    const tu = cal().turnos ? turnoDe(info.f) : null; // franja abajo del color de su área
+    return `<${mini ? 'div' : 'button'} class="d ${info.cls} ${info.f === h ? 'hoy' : ''} ${otro ? 'otro' : ''} ${!mini && info.tareas.length ? 'conTareas' : ''}" ${tu ? `style="box-shadow:inset 0 ${mini ? -2 : -4}px 0 ${tu.color}"` : ''} ${mini ? '' : `data-act="dia" data-f="${info.f}"`}>${d.getDate()}</${mini ? 'div' : 'button'}>`;
   };
   let cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<div class="h">${x}</div>`).join('');
   for (let i = pad; i > 0; i--) cells += mini ? '<div></div>' : celda(new Date(y, m, 1 - i), true);
@@ -911,7 +1047,7 @@ function gridMes(y, m, mini = false) {
   for (let i = 1; i <= resto; i++) cells += mini ? '' : celda(new Date(y, m + 1, i), true);
   return `<div class="cal ${mini ? 'mini' : ''}">${cells}</div>`;
 }
-const leyenda = () => `<div class="leyenda">${LEYENDA.map(([c, l]) => `<span><i class="d ${c}"></i>${l}</span>`).join('')}<span><i class="d hoy"></i>Hoy</span></div>`;
+const leyenda = () => `<div class="leyenda">${LEYENDA.map(([c, l]) => `<span><i class="d ${c}"></i>${l}</span>`).join('')}<span><i class="d hoy"></i>Hoy</span>${cal().turnos ? areasOrden().map(a => `<span><i class="d" style="box-shadow:inset 0 -4px 0 ${a.color}"></i>${esc(a.nombre)}</span>`).join('') : ''}</div>`;
 function calCursor() {
   if (ui.calY == null) { const t = new Date(); ui.calY = t.getFullYear(); ui.calM = t.getMonth(); }
   return { y: ui.calY, m: ui.calM };
@@ -949,18 +1085,23 @@ function openDia(f) {
     const e = estadoReal(a);
     lineas.push(`<button class="row" data-act="edit" data-id="${a.id}"><i class="d ${esFestivo(a) ? 'nac' : a.tipo === 'otro' ? 'aotro' : CLASE_ESTADO[e]}${a.medio ? ' medio' : ''} sw"></i><div class="main"><div class="name">${esc(a.nombre || TIPOS_AUS[a.tipo]?.n)}</div><div class="sub">${esFestivo(a) ? 'Festivo · no se pide' : a.tipo === 'otro' ? `${rangoTxt(a)}${a.medio ? ' · medio día' : ''} · no descuenta` : `${rangoTxt(a)}${a.medio ? ' · medio día' : ''} · ${ESTADOS[e]}${descuenta(a) ? ` · días de ${añoDe(a)}` : ''}`}</div></div><span class="chev">›</span></button>`);
   }
-  if (!lineas.length) lineas.push(`<div class="row"><i class="d sw"></i><div class="main"><div class="name">Día laborable</div></div></div>`);
-  const puedePedir = !info.nl && !info.finde && !info.pedidos.length;
+  if (!lineas.length && !cal().turnos) lineas.push(`<div class="row"><i class="d sw"></i><div class="main"><div class="name">Día laborable</div></div></div>`);
+  const puedePedir = !info.pedidos.length && (cal().turnos || (!info.nl && !info.finde)); // con turnos se puede pedir cualquier día
   openSheet({
     render: () => {
       const tareas = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha === f).sort(porTarea);
-      return `${head(longDate(info.d), fmtDia(f))}${lineas.join('')}
+      const tu = cal().turnos ? turnoDe(f) : null;
+      return `${head(longDate(info.d), fmtDia(f))}${tu ? `<div class="row"><i class="d sw" style="background:${tu.color}"></i><div class="main"><div class="name">${esc(tu.nombre)}</div><div class="sub">${horasTurno(tu)}</div></div><button class="tag" data-act="cambiarTurno">Cambiar</button><button class="tag" data-act="quitarTurno">Quitar</button></div>`
+        : cal().turnos ? '<button class="set-row" data-act="ponerTurno"><span class="t">🕒 Poner turno</span>›</button>' : ''}${lineas.join('')}
       ${tareas.length ? `<h2 class="sec" style="margin-top:14px">Tareas</h2>${tareas.map(t => tareaRow(t, true)).join('')}` : ''}
       <div class="form-foot">${puedePedir ? '<button class="btn ghost" style="flex:1 1 0;padding:15px 8px" data-act="pedir">Pedir este día</button>' : ''}<button class="btn navy" style="flex:1 1 0;padding:15px 8px" data-act="nuevaTarea">Añadir tarea</button></div>`;
     },
     actions: {
       edit: (t, s) => { s.close(); const a = aus(t.dataset.id); if (a) openAusForm(a); },
       pedir: (t, s) => { s.close(); openAusForm(null, { desde: f, hasta: f }); },
+      ponerTurno: (t, s, ev) => { ev?.stopPropagation(); s.close(); openTurnoForm({ desde: f, hasta: f }); },
+      cambiarTurno: (t, s, ev) => { ev?.stopPropagation(); const tu = turnoDe(f); s.close(); openTurnoForm({ desde: f, hasta: f, area: tu?.area, turno: tu?.turno }); },
+      quitarTurno: (t, s, ev) => { ev?.stopPropagation(); db.turnos = db.turnos.filter(x => x.fecha !== f); save(); render(); s.refresh(); toast('Turno quitado'); },
       nuevaTarea: (t, s) => { s.close(); openTareaForm(null, { fecha: f }); },
       // las tareas del día se abren o se marcan aquí mismo (y el clic no sigue hasta las acciones de la vista, que lo repetirían)
       editTarea: (t, s, ev) => { ev?.stopPropagation(); s.close(); const x = tarea(t.dataset.id); if (x) openTareaForm(x); },
@@ -1519,13 +1660,13 @@ const b64enc = s => {
 const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
 // Lo que se sube a GitHub: los datos, sin los ajustes locales del dispositivo
-const syncPayload = d => ({ version: 1, caducidades: d.caducidades, tareas: d.tareas, listas: d.listas || [], elementos: d.elementos || [], trabajo: d.trabajo, avisos: d.avisos, deleted: d.deleted || {} });
+const syncPayload = d => ({ version: 1, caducidades: d.caducidades, tareas: d.tareas, listas: d.listas || [], elementos: d.elementos || [], areas: d.areas || [], turnos: d.turnos || [], trabajo: d.trabajo, avisos: d.avisos, deleted: d.deleted || {} });
 const esDePanel = d => d && Array.isArray(d.caducidades) && Array.isArray(d.tareas) && d.trabajo && Array.isArray(d.trabajo.ausencias);
 // Representación ordenada por id, para comparar contenidos sin que importe el orden
 function canon(d) {
   const p = syncPayload(d), byId = l => [...(l || [])].sort((a, b) => a.id < b.id ? -1 : 1);
   const { ausencias, ...cab } = p.trabajo || {};
-  return JSON.stringify({ c: byId(p.caducidades), t: byId(p.tareas), l: byId(p.listas), e: byId(p.elementos), w: cab, a: byId(ausencias), v: p.avisos || null, d: Object.keys(p.deleted).sort().map(k => [k, p.deleted[k]]) });
+  return JSON.stringify({ c: byId(p.caducidades), t: byId(p.tareas), l: byId(p.listas), e: byId(p.elementos), ar: byId(p.areas), tu: byId(p.turnos), w: cab, a: byId(ausencias), v: p.avisos || null, d: Object.keys(p.deleted).sort().map(k => [k, p.deleted[k]]) });
 }
 // Combina registro a registro: gana la versión modificada más recientemente; los borrados se respetan.
 // La cabecera de Trabajo (año, días totales) y la configuración de avisos ganan enteras según su "u".
@@ -1546,7 +1687,7 @@ function mergeData(L, R) {
   const Lt = L.trabajo || {}, Rt = R.trabajo || {};
   const { ausencias: _a, ...cab } = (Rt.u || 0) > (Lt.u || 0) ? Rt : Lt;
   const avisos = (R.avisos?.u || 0) > (L.avisos?.u || 0) ? R.avisos : L.avisos;
-  return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, deleted: del };
+  return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), areas: mergeList(L.areas, R.areas), turnos: mergeList(L.turnos, R.turnos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, deleted: del };
 }
 
 async function gh(path, opts = {}, cfg = sync) {

@@ -1,0 +1,37 @@
+# Atajo de gastos: cuando llega un gasto a entradas/ (lo deja el atajo de Atajos del iPhone), lo pasa a los gastos de datos.json.
+name: Gastos del atajo
+on:
+  push:
+    paths: ['entradas/*.txt']
+  workflow_dispatch:
+concurrency:
+  group: entradas
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  entradas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 50
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Apuntar los gastos
+        run: |
+          git config user.name "Nora"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Si Nora guarda a la vez, se repite sobre lo último (el id de cada gasto sale del nombre del fichero: no se duplica)
+          for i in 1 2 3 4; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            node scripts/entradas.mjs
+            git add -A datos.json entradas
+            git diff --cached --quiet && exit 0
+            git commit -q -m "Gasto rápido desde Atajos"
+            git push -q origin HEAD:main && exit 0
+            sleep 3
+          done
+          exit 1

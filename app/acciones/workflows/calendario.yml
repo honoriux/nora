@@ -1,0 +1,28 @@
+# Sincroniza Nora con Google Calendar a mano (scripts/calendario.mjs). Normalmente lo hace cada hora el workflow de avisos.
+# Días libres y tareas con fecha → calendario «Nora»; cumpleaños (eventos anuales) → tareas periódicas en datos.json.
+# Secrets: GOOGLE_SA_KEY (JSON de la cuenta de servicio), GCAL_NORA y, opcional, GCAL_CUMPLES. Sin ellos no hace nada.
+name: Google Calendar
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+
+jobs:
+  calendario:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/calendario.mjs
+        env:
+          GOOGLE_SA_KEY: ${{ secrets.GOOGLE_SA_KEY }}
+          GCAL_NORA: ${{ secrets.GCAL_NORA }}
+          GCAL_CUMPLES: ${{ secrets.GCAL_CUMPLES }}
+          GCAL_PRINCIPAL: ${{ secrets.GCAL_PRINCIPAL }}
+          GITHUB_TOKEN: ${{ github.token }}

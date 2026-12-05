@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.16';
+const APP_VERSION = 'panel-2026-12-06.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1560,6 +1560,7 @@ function openSettings() {
   const st = new Proxy({}, { get: (o, k) => db.settings[k], set: (o, k, v) => { db.settings[k] = v; return true; } });
   nuevaVersion = null;
   if (notifActiva === null) comprobarNotif().then(() => sheets.forEach(x => x.live && x.refreshLive()));
+  if (sync?.token && (!acciones || acciones.error)) revisarAcciones().then(() => sheets.forEach(x => x.live && x.refreshLive()));
   comprobarVersion().then(() => sheets.forEach(x => x.live && x.refreshLive()));
   // Sincronización y avisos: a la vista si ya hay sincronización; si no, plegados al final en «Avanzado» (para quien
   // usa Nora solo en su dispositivo no hacen falta, y sin GitHub los avisos no pueden funcionar)
@@ -1568,9 +1569,10 @@ function openSettings() {
       <button class="set-row" data-act="syncSetup"><span class="ic">${IC.sync}</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
       ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">${IC.ahora}</span><span class="t">Sincronizar ahora</span></button>
         <button class="set-row" data-act="monthly"><span class="ic">${IC.copias}</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
-      <div class="set-h">Notificaciones</div>
+      <div class="set-h">Avisos</div>
+      ${sync?.token ? `<button class="set-row" data-act="accionesSetup"><span class="ic">${IC.sync}</span><span class="t">Avisos en tu repositorio<div class="small">${esc(textoAcciones())}</div></span>›</button>` : ''}
       <button class="set-row" data-act="notifSetup"><span class="ic">${IC.notif}</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
-      <button class="set-row" data-act="avisosSetup"><span class="ic">${IC.whatsapp}</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
+      <button class="set-row" data-act="avisosSetup"><span class="ic">${IC.whatsapp}</span><span class="t">Aviso diario y WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
 `;
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   openSheet({
@@ -1606,6 +1608,7 @@ function openSettings() {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
       verAvanzado: (t, s) => { verAvanzado = !verAvanzado; s.refresh(); },
       guia: () => openGuia(),
+      accionesSetup: () => openAcciones(),
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
@@ -1655,8 +1658,9 @@ function openAvisos() {
   };
   openSheet({
     cls: 'full',
-    render: () => `${head('Avisos por WhatsApp')}
-      <p class="small">Cada día a la hora que elijas te llega un WhatsApp con las tareas de hoy, las vencidas y las que se acercan, si hay alguna. Solo lleva títulos y fechas, nunca notas. Lo envía GitHub desde tu repositorio de datos con CallMeBot (se configura una vez, siguiendo el LEEME de Nora en GitHub).</p>
+    render: () => `${head('Aviso diario')}
+      <p class="small">Cada día a la hora que elijas te llega un aviso con las tareas de hoy, las vencidas y las que se acercan, si hay alguna: como notificación de Nora (Configuración → Notificaciones) y, si lo configuras, también por WhatsApp con CallMeBot (los pasos están en la guía de configuración). El WhatsApp solo lleva títulos y fechas, nunca notas. Lo envía GitHub desde tu repositorio de datos.</p>
+      <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Notificaciones y WhatsApp, paso a paso</div></span>›</button>
       ${estado()}
       <div class="frow"><span>Hora</span><span class="v">${horaTxt(f.hora)} ›</span><select class="overlay" data-on="hora">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === f.hora ? 'selected' : ''}>${horaTxt(h)}</option>`).join('')}</select></div>
       <p class="small">GitHub suele lanzarlo con unos minutos de retraso. Si un intento falla, lo repite cada hora ese mismo día.</p>
@@ -1670,6 +1674,7 @@ function openAvisos() {
       <p class="small">${f.sinFecha === 'nunca' ? 'Las tareas sin fecha no salen en el mensaje.' : `Al final del mensaje, ${f.sinFecha === 'lunes' ? 'los lunes' : 'cada día'}, para que no se te olviden. Si las hay, ese día llega el mensaje aunque no haya nada más.`}</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
+      guia: () => openGuia(),
       modo: (t, s) => { f.modo = t.dataset.m; s.refresh(); },
       sinFecha: (t, s) => { f.sinFecha = t.value; s.refresh(); },
       hitos: t => f.hitosTxt = t.value,
@@ -1783,11 +1788,12 @@ function openNotificaciones() {
   const s = openSheet({
     cls: 'full',
     render: () => `${head('Notificaciones')}
-      <p class="small">El aviso diario llega también como notificación de Nora, a la misma hora y con lo mismo que el WhatsApp (que sigue llegando). Va cifrado: solo lo puede leer este dispositivo. Al tocarla se abre Nora.</p>
+      <p class="small">El aviso diario llega como notificación de Nora, a la hora elegida en Configuración → Aviso diario (y con lo mismo que el WhatsApp, si lo tienes). Va cifrado: solo lo puede leer este dispositivo. Al tocarla se abre Nora.</p>
       <div class="set-row"><span class="t">En este dispositivo<div class="small">${esc(textoNotif())}</div></span></div>
       ${!pushPosible() ? `<p class="small">${/iPhone|iPad/.test(navigator.userAgent) ? 'En el iPhone, las notificaciones solo funcionan abriendo Nora desde su icono de la pantalla de inicio (en el navegador, Compartir → Añadir a pantalla de inicio), con iOS 16.4 o posterior.' : 'Prueba con Edge o Chrome, o con Nora instalada como app.'}</p>` : ''}
       ${pushPosible() && notifActiva ? '<button class="set-row" data-act="probar"><span class="t">Ver cómo se ve<div class="small">Muestra una notificación de ejemplo en este dispositivo</div></span>›</button>' : ''}
-      <p class="small">Para probar el envío de verdad: en GitHub, tu repositorio de datos → Actions → Avisos por WhatsApp → Run workflow (manda también el WhatsApp de prueba).</p>
+      ${acciones && !acciones.error && !acciones.instalados ? '<p class="small red">Primero instala los avisos en tu repositorio: Configuración → Avisos en tu repositorio.</p>' : ''}
+      <p class="small">Para probar el envío de verdad: Configuración → Avisos en tu repositorio → Enviar un aviso de prueba (manda también el WhatsApp, si lo tienes).</p>
       <div class="form-foot">${pushPosible() && Notification.permission !== 'denied' ? (notifActiva
         ? `<button class="btn ghost" data-act="off" ${ocupado ? 'disabled' : ''}>Desactivar</button>`
         : `<button class="btn navy" data-act="on" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Activando…' : 'Activar en este dispositivo'}</button>`) : ''}</div>`,
@@ -2189,6 +2195,80 @@ async function lanzarCalendario() {
     return r.status === 204;
   } catch (e) { return false; }
 }
+/* ---------------- Avisos en tu repositorio (las GitHub Actions) ----------------
+   Los workflows y scripts de los avisos (notificación, WhatsApp, Google Calendar y el buzón del atajo de gastos) se
+   publican con la app en acciones/ y Nora los copia a .github/workflows/ y scripts/ del repositorio de datos. Esa es la
+   copia buena: se cambian en app/acciones y Nora los actualiza sola al sincronizar (una vez por sesión) si ya estaban
+   instalados. Se comparan por el sha de git de cada fichero. Escribir en .github/workflows necesita que el token tenga
+   «Workflows: Read and write»; lanzar la prueba, «Actions: Read and write». Primero los scripts y luego los workflows. */
+const ACCIONES = ['scripts/avisos-logica.mjs', 'scripts/push.mjs', 'scripts/avisos.mjs', 'scripts/calendario-logica.mjs', 'scripts/calendario.mjs',
+  'scripts/entradas-logica.mjs', 'scripts/entradas.mjs', '.github/workflows/avisos.yml', '.github/workflows/calendario.yml', '.github/workflows/entradas.yml'];
+const urlAccion = ruta => 'acciones/' + ruta.replace('.github/', '') + '?fresh=1'; // ?fresh: el service worker no lo sirve de su caché
+let acciones = null, accionesMiradas = false; // acciones: { instalados, ficheros, pendientes } o { error }
+async function shaGit(texto) { // sha de git de un fichero (blob): así se sabe si el del repositorio es igual sin descargarlo
+  const b = new TextEncoder().encode(texto), cab = new TextEncoder().encode(`blob ${b.length}\0`), todo = new Uint8Array(cab.length + b.length);
+  todo.set(cab); todo.set(b, cab.length);
+  return [...new Uint8Array(await crypto.subtle.digest('SHA-1', todo))].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function revisarAcciones() {
+  try {
+    const pub = await Promise.all(ACCIONES.map(async ruta => { const x = await fetch(urlAccion(ruta), { cache: 'no-store' }); if (!x.ok) throw new Error('No se han podido descargar los avisos de Nora. Comprueba la conexión.'); return x.text(); }));
+    const repo = {};
+    for (const d of ['scripts', '.github/workflows']) {
+      const x = await gh(`/contents/${d}`);
+      if (x.status === 404) continue;
+      if (!x.ok) throw new Error(ghError(x));
+      for (const f of await x.json()) repo[f.path] = f.sha;
+    }
+    const ficheros = await Promise.all(ACCIONES.map(async (ruta, i) => ({ ruta, texto: pub[i], sha: repo[ruta] || null, igual: repo[ruta] === await shaGit(pub[i]) })));
+    acciones = { instalados: !!repo['.github/workflows/avisos.yml'], ficheros, pendientes: ficheros.filter(f => !f.igual).length };
+  } catch (e) { acciones = { error: e.message || String(e) }; }
+  return acciones;
+}
+async function instalarAcciones() {
+  const a = await revisarAcciones();
+  if (a.error) throw new Error(a.error);
+  for (const f of a.ficheros.filter(f => !f.igual)) {
+    const x = await gh(`/contents/${f.ruta}`, { method: 'PUT', body: JSON.stringify({ message: `Nora: ${f.sha ? 'actualiza' : 'instala'} ${f.ruta}`, content: b64enc(f.texto), ...(f.sha ? { sha: f.sha } : {}) }) });
+    if (x.ok) continue;
+    if (f.ruta.startsWith('.github/') && (x.status === 403 || x.status === 404)) throw new Error('El token no tiene permiso para instalar las Actions. En GitHub → Settings → Developer settings → Personal access tokens, edita el de Nora y en «Repository permissions» pon «Workflows: Read and write» (y, para la prueba, «Actions: Read and write»).');
+    throw new Error(ghError(x));
+  }
+  return revisarAcciones();
+}
+const textoAcciones = () => !acciones ? 'Comprobando…' : acciones.error ? '⚠️ ' + acciones.error : !acciones.instalados ? 'Sin instalar: hacen falta para las notificaciones y el WhatsApp'
+  : acciones.pendientes ? 'Hay una versión nueva: toca para actualizar' : 'Instalados y al día';
+function openAcciones() {
+  let ocupado = '';
+  const repoUrl = () => `https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}`;
+  const s = openSheet({
+    cls: 'full',
+    render: () => `${head('Avisos en tu repositorio')}
+      <p class="small">El aviso de cada mañana (la notificación y, si lo configuras, el WhatsApp) lo envía GitHub desde tu repositorio <b>${esc(sync.repo)}</b> con unos pequeños programas (GitHub Actions). Nora los instala y los mantiene al día.</p>
+      <div class="set-row"><span class="t">Estado<div class="small">${esc(textoAcciones())}</div></span></div>
+      <p class="small">Se ejecutan cada hora (solo envían algo a la hora del aviso) y gastan unos 1.100 de los 2.000 minutos gratis al mes que GitHub da para repositorios privados.</p>
+      ${acciones?.instalados ? `<button class="set-row" data-act="probar" ${ocupado ? 'disabled' : ''}><span class="ic">${IC.notif}</span><span class="t">${ocupado === 'probar' ? 'Pidiendo la prueba…' : 'Enviar un aviso de prueba'}<div class="small">Llega en un minuto o dos, aunque no haya nada pendiente</div></span>›</button>
+        <a class="set-row" href="${repoUrl()}/actions" target="_blank" rel="noopener"><span class="ic">${IC.info}</span><span class="t">Ver lo que ha hecho GitHub<div class="small">El registro de cada ejecución, en Actions</div></span>›</a>` : ''}
+      <div class="form-foot">${acciones && !acciones.error && !acciones.pendientes ? `<button class="btn ghost" data-act="mirar" ${ocupado ? 'disabled' : ''}>Comprobar otra vez</button>`
+        : `<button class="btn navy" data-act="instalar" ${ocupado ? 'disabled' : ''}>${ocupado === 'instalar' ? 'Instalando…' : acciones?.instalados ? 'Actualizar' : 'Instalar'}</button>`}</div>`,
+    actions: {
+      instalar: async (t, s) => {
+        ocupado = 'instalar'; s.refresh();
+        try { await instalarAcciones(); toast(acciones.instalados ? 'Avisos instalados' : 'Hecho'); } catch (e) { alert(e.message || String(e)); }
+        ocupado = ''; s.refresh(); sheets.forEach(x => x.live && x.refreshLive());
+      },
+      mirar: async (t, s) => { acciones = null; s.refresh(); await revisarAcciones(); s.refresh(); },
+      probar: async (t, s) => {
+        ocupado = 'probar'; s.refresh();
+        const x = await gh('/actions/workflows/avisos.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { enviar: true } }) }).catch(() => null);
+        ocupado = ''; s.refresh();
+        if (x?.status === 204) toast('Prueba pedida: llega en un minuto o dos');
+        else alert(x?.status === 403 || x?.status === 404 ? 'El token no tiene permiso para lanzar la prueba: edítalo en GitHub y en «Repository permissions» pon «Actions: Read and write».' : 'No se ha podido pedir la prueba' + (x ? ' (' + ghError(x) + ')' : '') + '.');
+      },
+    },
+  });
+  if (!acciones || acciones.error) revisarAcciones().then(() => sheets.includes(s) && s.refreshLive());
+}
 async function syncNow() {
   clearTimeout(syncTimer); syncTimer = null;
   if (!sync?.token || !navigator.onLine) return;
@@ -2212,6 +2292,10 @@ async function syncNow() {
     sync.lastSync = new Date().toISOString(); sync.lastError = null; sync.gastosUnidos = true;
     await leerEstadoAvisos();
     publicarCategorias().catch(() => { }); // para el atajo de gastos; si falla, se reintenta en la próxima
+    if (!accionesMiradas) { // avisos del repositorio: si ya están instalados y hay versión nueva, se actualizan solos
+      accionesMiradas = true;
+      revisarAcciones().then(a => a.instalados && a.pendientes ? instalarAcciones() : a).catch(e => { acciones = { error: e.message || String(e) }; });
+    }
     await monthlySnapshot();
   } catch (e) {
     sync.lastError = e.message || String(e);
@@ -2272,7 +2356,7 @@ function estadoAvisos() {
 function avisosBanner() {
   const e = estadoAvisos();
   if (!e || e.nivel === 'ok') return '';
-  return `<button class="banner" data-act="avisosSetup">⚠️ <span>${e.nivel === 'error' ? 'No se ha podido enviar el aviso de WhatsApp.' : `El aviso de WhatsApp del ${fmtDia(e.fecha).slice(0, 5)} no se ha llegado a ejecutar.`} <b>Toca para revisarlo.</b></span></button>`;
+  return `<button class="banner" data-act="avisosSetup">⚠️ <span>${e.nivel === 'error' ? 'No se ha podido enviar el aviso del día.' : `El aviso del ${fmtDia(e.fecha).slice(0, 5)} no se ha llegado a ejecutar.`} <b>Toca para revisarlo.</b></span></button>`;
 }
 const horaTxt = h => `${String(h ?? 7).padStart(2, '0')}:00`;
 
@@ -2397,7 +2481,7 @@ function openPresentacion() {
     ...(esInstalada() ? [] : [[pasosInstalar(),
       'Primero, instálame', (esIOS() ? 'Desde la pantalla de inicio funciono como una app y tus datos se quedan guardados: en el navegador, si pasas una semana sin entrar, puede borrar lo que apuntes.' : 'Instalada, me abres desde mi icono como cualquier app, sin las barras del navegador.') + (sync?.token ? ' Y así puedo mandarte notificaciones.' : '')]]),
     ...(sync?.token ? [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
-      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Notificaciones.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
+      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Avisos.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
       'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (Configuración → Datos) y guárdala donde quieras: yo te lo recuerdo.'],
       [`<div class="in-extra">${[[IC.sync, 'En la nube y en todos tus dispositivos'], [IC.notif, 'Notificaciones cada mañana'], [IC.whatsapp, 'Y hasta un WhatsApp']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
         'Y si quieres más', 'Con algo de configuración extra (una cuenta gratis de GitHub) puedo guardar tus datos en la nube, tenerlos iguales en todos tus dispositivos y avisarte cada mañana. Tienes la guía en Configuración → Avanzado.']]),
@@ -2498,7 +2582,7 @@ function openGuia() {
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <div class="set-h">2. La llave (token)</div>
       <div class="in-pasos">${[
-        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write', 'Abre este enlace')}: ya viene con el nombre, sin caducidad y con el permiso <i>Contents: Read and write</i>.`,
+        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write', 'Abre este enlace')}: ya viene con el nombre, sin caducidad y con los permisos que hacen falta (<i>Contents</i>, <i>Workflows</i> y <i>Actions</i>: los dos últimos, para los avisos).`,
         'En <b>Repository access</b>, elige <i>Only select repositories</i> y busca <b>nora-datos</b>. Es lo único que hay que tocar.',
         'Pulsa <b>Generate token</b> y copia el código (<i>github_pat_…</i>). Solo se ve una vez.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
@@ -2509,9 +2593,24 @@ function openGuia() {
         'En cada dispositivo, lo mismo. En el segundo te pregunta si usar los datos de la nube: <b>Aceptar</b> para quedarte con los del primero.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <p class="small">El token se guarda solo en el dispositivo, nunca en las copias. Si algún día deja de funcionar, Nora te avisa: crea otro y pégalo en el mismo sitio.</p>
-      <div class="set-h">Notificaciones y WhatsApp</div>
-      <p class="small">Los avisos de cada mañana los envía GitHub desde tu repositorio, así que además de lo anterior hacen falta unos programas (GitHub Actions) en él. Si los quieres, pide ayuda a quien te pasó Nora.</p>`,
-    actions: { conectar: () => openSyncSetup() },
+      <div class="set-h">4. Notificaciones cada mañana</div>
+      <p class="small">El aviso lo envía GitHub desde tu repositorio con unos pequeños programas (GitHub Actions) que instala Nora.</p>
+      <div class="in-pasos">${[
+        '<button class="enlace" data-act="acciones">Avisos en tu repositorio</button> → <b>Instalar</b> (también en Configuración → Avisos). Si dice que falta un permiso, edita el token en GitHub y añade <i>Workflows: Read and write</i>.',
+        'En el iPhone, abre Nora desde su icono de la pantalla de inicio (iOS 16.4 o posterior).',
+        'Configuración → Notificaciones → <b>Activar en este dispositivo</b>, y acepta el permiso. En cada dispositivo donde las quieras.',
+        'La hora y lo que lleva, en Configuración → Aviso diario. Para comprobarlo: Avisos en tu repositorio → <b>Enviar un aviso de prueba</b>.',
+      ].map((x, i) => paso(i + 1, x)).join('')}</div>
+      <div class="set-h">5. WhatsApp (opcional)</div>
+      <p class="small">El mismo aviso, también por WhatsApp, con el servicio gratuito CallMeBot. Sus títulos y fechas pasan por los servidores de CallMeBot (nunca las notas).</p>
+      <div class="in-pasos">${[
+        `Sigue ${enlace('https://www.callmebot.com/blog/free-api-whatsapp-messages/', 'las instrucciones de CallMeBot')}: guardar su número en tus contactos y mandarle por WhatsApp el mensaje que indican. Te responde con tu <i>apikey</i>.`,
+        `${sync?.token ? enlace(`https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}/settings/secrets/actions/new`, 'Abre este enlace') : 'En GitHub, abre tu repositorio <b>nora-datos</b> → <i>Settings</i> → <i>Secrets and variables</i> → <i>Actions</i> → <i>New repository secret</i>'} y crea el secreto <b>CALLMEBOT_PHONE</b> con tu número con prefijo y sin «+» (por ejemplo, 34600111222).`,
+        'Crea otro, <b>CALLMEBOT_APIKEY</b>, con la apikey que te dio CallMeBot.',
+        'Listo: el siguiente aviso llega también por WhatsApp. Puedes probarlo con <b>Enviar un aviso de prueba</b>.',
+      ].map((x, i) => paso(i + 1, x)).join('')}</div>
+      <p class="small">GitHub da 2.000 minutos gratis al mes para las Actions de un repositorio privado; los avisos gastan unos 1.100.</p>`,
+    actions: { conectar: () => openSyncSetup(), acciones: () => sync?.token ? openAcciones() : toast('Primero conecta Nora (paso 3)') },
   });
 }
 function openPerfil() {

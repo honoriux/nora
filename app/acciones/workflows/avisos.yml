@@ -1,0 +1,50 @@
+# Aviso diario de Nora (notificación de la app y, si están sus Secrets, WhatsApp con CallMeBot) a la hora elegida en la app.
+# GitHub programa en UTC y con retrasos: se lanza cada hora y el script decide si toca (hora de España,
+# con horario de verano) y si hoy ya se avisó. Guarda cada intento en avisos-estado.json para que la app lo vea.
+# Después sincroniza con Google Calendar (scripts/calendario.mjs), si están sus Secrets.
+# Secrets opcionales, para el WhatsApp: CALLMEBOT_PHONE (número con prefijo, p. ej. 34600000000) y CALLMEBOT_APIKEY.
+# Estos ficheros los instala y actualiza Nora (Configuración → Avisos en tu repositorio): no los cambies aquí.
+name: Avisos de Nora
+
+on:
+  schedule:
+    - cron: '7 * * * *'
+    # GitHub a veces se salta la ejecución de una hora: alrededor de la hora del aviso (7 h en España, 5-6 UTC) se lanza
+    # también cada 15 minutos para que llegue a su hora. Si ya se envió, el script termina enseguida.
+    - cron: '22,37,52 5-8 * * *'
+  workflow_dispatch:
+    inputs:
+      enviar:
+        description: 'Enviar el aviso de prueba (si no, solo se muestra el mensaje en el registro)'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: avisos
+  cancel-in-progress: false
+
+jobs:
+  avisos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/avisos.mjs
+        env:
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+          PRUEBA: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          SIN_ENVIAR: ${{ github.event_name == 'workflow_dispatch' && !inputs.enviar && '1' || '' }}
+      # Cada hora, también Google Calendar (si está configurado), aunque el aviso haya fallado. A mano: workflow «Google Calendar».
+      - if: always() && github.event_name == 'schedule'
+        run: node scripts/calendario.mjs
+        env:
+          GOOGLE_SA_KEY: ${{ secrets.GOOGLE_SA_KEY }}
+          GCAL_NORA: ${{ secrets.GCAL_NORA }}
+          GCAL_CUMPLES: ${{ secrets.GCAL_CUMPLES }}
+          GCAL_PRINCIPAL: ${{ secrets.GCAL_PRINCIPAL }}
+          GITHUB_TOKEN: ${{ github.token }}

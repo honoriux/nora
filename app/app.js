@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.5';
+const APP_VERSION = 'panel-2026-12-05.6';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -401,7 +401,7 @@ function openTareaForm(existing, preset = {}) {
         <button class="set-row" data-act="cumple"><span class="t">🎂 Es un cumpleaños</span><span class="switch ${f.tipo === 'cumple' ? 'on' : ''}"></span></button>
         <div class="frow"><span>Avisar</span><span class="v" data-aviso-v>${avisoX ? textoAvisoX() : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
         ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}" placeholder="Ej. 60"></div>` : ''}`
-        : '<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o que te avise con antelación.</div>'}
+        : `<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o ${sync?.token ? 'que te avise' : 'verla en Inicio'} con antelación.</div>`}
       <div class="field"><label>Prioridad</label>${seg('prioridad', Object.fromEntries(Object.entries(PRIORIDADES).map(([k, v]) => [k, v.n])))}</div>
       <button class="frow" data-act="verIconos"><span>Icono</span><span class="v ${f.icono ? '' : 'ph'}">${f.icono ? `<span style="font-size:20px">${esc(f.icono)}</span>` : 'Ninguno'} ${verIconos ? '▾' : '›'}</span></button>
       ${verIconos ? `<div class="iconos" style="margin-top:8px">${conPropio(ICONOS_TAREA, f.icono).map(ic => `<button class="${f.icono === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}</div>
@@ -1471,7 +1471,7 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedirInstalar
 addEventListener('appinstalled', () => { pedirInstalar = null; render(); });
 const INSTALAR_KEY = 'panel.instalar.pospuesto';
 function pasosInstalar() {
-  const p = esIOS() ? ['Toca <b>Compartir</b> en la barra del navegador', 'Elige <b>«Añadir a pantalla de inicio»</b>', 'Ábreme desde mi icono']
+  const p = esIOS() ? ['Toca <b>Compartir</b> en el navegador (el cuadrado con la flecha)', 'Elige <b>«Añadir a pantalla de inicio»</b>', 'Ábreme desde mi icono']
     : /Android/.test(navigator.userAgent) ? ['Abre el menú <b>⋮</b> del navegador', 'Elige <b>«Instalar aplicación»</b> o «Añadir a pantalla de inicio»', 'Ábreme desde mi icono']
       : ['Pulsa el icono de <b>instalar</b> de la barra de direcciones (o el menú del navegador)', 'Elige <b>«Instalar Nora»</b>', 'Ábreme desde mi icono o el menú de inicio'];
   return `<div class="in-pasos">${p.map((x, i) => `<div><span>${i + 1}</span><span class="tx">${x}</span></div>`).join('')}</div>`;
@@ -1483,7 +1483,7 @@ function instalarBanner() {
 function openInstalar() {
   openSheet({
     render: () => `${head('Instálame')}
-      <p class="small" style="margin-bottom:14px">${esIOS() ? 'Abierta en el navegador, si pasas una semana sin entrar, Safari puede borrar lo que hayas apuntado. Desde la pantalla de inicio funciono como una app, tus datos se quedan guardados y puedo mandarte notificaciones.' : 'Instalada, me abres desde mi icono como cualquier app, sin barras del navegador, y puedo mandarte notificaciones.'}</p>
+      <p class="small" style="margin-bottom:14px">${esIOS() ? 'Abierta en el navegador, si pasas una semana sin entrar, el navegador puede borrar lo que hayas apuntado. Desde la pantalla de inicio funciono como una app y tus datos se quedan guardados.' : 'Instalada, me abres desde mi icono como cualquier app, sin las barras del navegador.'}${sync?.token ? ' Y así puedo mandarte notificaciones.' : ''}</p>
       ${pedirInstalar ? '' : pasosInstalar()}
       <div class="form-foot">${pedirInstalar ? '<button class="btn navy" data-act="ya">Instalar ahora</button>' : ''}${esIOS() ? '<button class="btn ghost" data-act="luego">Recuérdamelo en una semana</button>' : ''}</div>`,
     actions: {
@@ -1545,7 +1545,7 @@ function openNotificaciones() {
     render: () => `${head('Notificaciones')}
       <p class="small">El aviso diario llega también como notificación de Nora, a la misma hora y con lo mismo que el WhatsApp (que sigue llegando). Va cifrado: solo lo puede leer este dispositivo. Al tocarla se abre Nora.</p>
       <div class="set-row"><span class="t">En este dispositivo<div class="small">${esc(textoNotif())}</div></span></div>
-      ${!pushPosible() ? `<p class="small">${/iPhone|iPad/.test(navigator.userAgent) ? 'En el iPhone, las notificaciones solo funcionan abriendo Nora desde su icono de la pantalla de inicio (Safari → Compartir → Añadir a pantalla de inicio), con iOS 16.4 o posterior.' : 'Prueba con Edge o Chrome, o con Nora instalada como app.'}</p>` : ''}
+      ${!pushPosible() ? `<p class="small">${/iPhone|iPad/.test(navigator.userAgent) ? 'En el iPhone, las notificaciones solo funcionan abriendo Nora desde su icono de la pantalla de inicio (en el navegador, Compartir → Añadir a pantalla de inicio), con iOS 16.4 o posterior.' : 'Prueba con Edge o Chrome, o con Nora instalada como app.'}</p>` : ''}
       ${pushPosible() && notifActiva ? '<button class="set-row" data-act="probar"><span class="t">Ver cómo se ve<div class="small">Muestra una notificación de ejemplo en este dispositivo</div></span>›</button>' : ''}
       <p class="small">Para probar el envío de verdad: en GitHub, tu repositorio de datos → Actions → Avisos por WhatsApp → Run workflow (manda también el WhatsApp de prueba).</p>
       <div class="form-foot">${pushPosible() && Notification.permission !== 'denied' ? (notifActiva
@@ -2118,7 +2118,7 @@ function saludoInicio(lista) {
   else if (deHoy.length) { e = 'hola'; sub = `Hoy tienes ${plural(deHoy.length, 'cosa', 'cosas')}${resto ? ` y ${plural(resto, 'más se acerca', 'más se acercan')}` : ''}.`; }
   else if (resto) { e = 'hola'; sub = `Hoy no tienes nada; ${resto === 1 ? 'hay 1 cosa a la vista' : `hay ${resto} cosas a la vista`}.`; }
   else if (hechasHoy) { e = 'bien'; sub = '¡Todo hecho! Disfruta del día.'; }
-  else { e = 'zzz'; sub = 'Nada pendiente. Te aviso si algo se acerca.'; }
+  else { e = 'zzz'; sub = sync?.token ? 'Nada pendiente. Te aviso si algo se acerca.' : 'Nada pendiente. Cuando algo se acerque, lo verás aquí.'; }
   const saludo = hora >= 6 && hora < 14 ? 'Buenos días' : hora >= 14 && hora < 21 ? 'Buenas tardes' : 'Buenas noches';
   return `<div class="saludo">${avatarNora(e)}<div><div class="serif st">${saludo}${nombre ? ', ' + esc(nombre) : ''}</div><div class="small">${sub}</div></div></div>`;
 }
@@ -2137,11 +2137,11 @@ function openPresentacion() {
   for (let d = 1; d <= 31; d++) { const dw = (d + 1) % 7; calHtml += `<div class="d ${marca[d] || (dw === 6 || dw === 0 ? 'fin' : '')} ${d === 4 ? 'hoy' : ''} ${[10, 19].includes(d) ? 'conTareas' : ''}">${d}</div>`; }
   calHtml += [1, 2, 3].map((d, i) => `<div class="d otro ${i ? 'fin' : 'nac'}">${d}</div>`).join('');
   const S = [
-    [avatarNora('hola'), 'Hola, soy Nora', 'Llevo tus tareas, tus listas, tus días libres y tus gastos, y te aviso cuando algo se acerca.', `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
+    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus listas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
     [`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
-      'Lo que toca, de un vistazo', 'En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ya te aviso yo.'],
+      'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
     [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '', 'var(--red)')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año', '', 'var(--warn)')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>', 'var(--warn)')}</div>`,
-      'Tareas, también las que se repiten', 'La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres que te avise.'],
+      'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token ? 'que te avise' : 'verla en Inicio'}.`],
     [`<div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}${fila('Café')}</div>`,
       'Listas para lo que no es una tarea', 'La compra, ideas de regalos, la maleta de un viaje… Apunta seguido y tacha al terminar. Las que quieras, también salen en Inicio.'],
     [`<div class="in-calbox"><div class="calnav"><span class="iconbtn">${I.left}</span><span class="serif" style="font-size:21px">Diciembre <span style="color:var(--accent)">2026</span></span><span class="iconbtn">${I.right}</span></div><div class="cal">${calHtml}</div><div class="small" style="text-align:center;margin-top:8px">1 día libre · 3 sin aprobar</div></div>`,
@@ -2149,7 +2149,7 @@ function openPresentacion() {
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
       'Y tus gastos', 'Apunta un gasto en segundos con el botón +. Cada mes ves cuánto llevas y en qué se va.'],
     ...(esInstalada() ? [] : [[pasosInstalar(),
-      'Primero, instálame', esIOS() ? 'Desde la pantalla de inicio funciono como una app, tus datos se quedan guardados y puedo mandarte notificaciones. En el navegador, si pasas una semana sin entrar, Safari puede borrar lo que apuntes.' : 'Instalada, me abres desde mi icono como cualquier app y puedo mandarte notificaciones.']]),
+      'Primero, instálame', (esIOS() ? 'Desde la pantalla de inicio funciono como una app y tus datos se quedan guardados: en el navegador, si pasas una semana sin entrar, puede borrar lo que apuntes.' : 'Instalada, me abres desde mi icono como cualquier app, sin las barras del navegador.') + (sync?.token ? ' Y así puedo mandarte notificaciones.' : '')]]),
     ...(sync?.token ? [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
       'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Notificaciones.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
       'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (Configuración → Datos) y guárdala donde quieras: yo te lo recuerdo. Si un día quieres usarme en varios dispositivos, mira Configuración → Avanzado.']]),

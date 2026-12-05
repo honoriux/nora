@@ -57,7 +57,7 @@ function gruposTareas(datos) {
   const h = hoy(), fs = finSemana();
   const l = (datos.tareas || []).filter(t => t.estado !== 'hecha' && (t.tipo !== 'cumple' || enAviso(t))).sort(porTarea);
   return [
-    ['Vencidas', COL.red, l.filter(t => t.fecha && t.fecha < h)],
+    ['Vencidas', COL.vencida, l.filter(t => t.fecha && t.fecha < h)],
     ['Hoy', COL.accent, l.filter(t => t.fecha === h)],
     ['Esta semana', COL.muted, l.filter(t => t.fecha && t.fecha > h && t.fecha <= fs)],
     ['Próximas', COL.muted, l.filter(t => t.fecha && t.fecha > fs && (diasHasta(t.fecha) <= DIAS_PROXIMAS || enAviso(t)))],
@@ -163,7 +163,7 @@ function widgetTareas(datos, fam) {
   const c = w.addStack(); c.centerAlignContent(); c.spacing = 5;
   texto(c, 'Tareas', { size: peq ? 14 : 15, peso: 'bold' });
   c.addSpacer();
-  if (venc) etiqueta(c, peq ? String(venc) : `${venc} vencida${venc > 1 ? 's' : ''}`, COL.red);
+  if (venc) etiqueta(c, peq ? String(venc) : `${venc} vencida${venc > 1 ? 's' : ''}`, COL.vencida);
   if (deHoy) etiqueta(c, peq ? String(deHoy) : `${deHoy} hoy`, COL.accent);
   w.addSpacer(peq ? 5 : 6);
   const mañana = (d => { d.setDate(d.getDate() + 1); return dayKey(d); })(new Date());
@@ -190,10 +190,10 @@ function widgetTareas(datos, fam) {
       const fila = w.addStack(); fila.centerAlignContent(); fila.spacing = peq ? 5 : 6;
       // Marca de color a la izquierda: rojo vencida, índigo hoy; si no, la prioridad
       const barra = fila.addStack(); barra.size = new Size(3, size + 3); barra.cornerRadius = 1.5;
-      barra.backgroundColor = t.fecha && t.fecha < hoy() ? COL.red : t.fecha === hoy() ? COL.accent : PRIO[t.prioridad] || COL.warn;
+      barra.backgroundColor = t.fecha && t.fecha < hoy() ? COL.vencida : t.fecha === hoy() ? COL.accent : PRIO[t.prioridad] || COL.warn;
       texto(fila, `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, { size });
       fila.addSpacer();
-      if (t.fecha) texto(fila, cuando(t.fecha), { size: size - 1.5, peso: t.fecha <= hoy() ? 'semibold' : 'regular', color: t.fecha < hoy() ? COL.red : t.fecha === hoy() ? COL.accent : COL.muted });
+      if (t.fecha) texto(fila, cuando(t.fecha), { size: size - 1.5, peso: t.fecha <= hoy() ? 'semibold' : 'regular', color: t.fecha < hoy() ? COL.vencida : t.fecha === hoy() ? COL.accent : COL.muted });
       w.addSpacer(grande ? 4 : 3);
       puestas++;
     }
@@ -573,13 +573,13 @@ function htmlTareas(datos) {
   const json = JSON.stringify(grupos).replace(/</g, '\\u003c');
   return `<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <style>
-:root{--bg:#f2f1f7;--card:#fbfaff;--text:#23213a;--muted:#8a879c;--line:#e1dfec;--accent:#6c63d9;--red:#e0605f;--warn:#f2b84b}
+:root{--bg:#f2f1f7;--card:#fbfaff;--text:#23213a;--muted:#8a879c;--line:#e1dfec;--accent:#6c63d9;--red:#e0605f;--warn:#f2b84b;--venc:#e0161d}
 @media(prefers-color-scheme:dark){:root{--bg:#15141f;--card:#1f1d2c;--text:#ecebf3;--muted:#8e8ba3;--line:#2d2b3d;--accent:#7c74e6;--red:#ef7d7d}}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;padding:18px 16px 40px;background:var(--bg);color:var(--text);font:16px -apple-system,system-ui,sans-serif}
 h1{font:600 24px Georgia,serif;margin:0 0 12px}.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin-bottom:10px}
 .seg button{flex:1;border:0;background:none;color:var(--text);padding:8px 0;border-radius:9px;font-size:14px}.seg button.on{background:var(--accent);color:#fff}
 .g{color:var(--muted);font-size:13px;margin:16px 0 4px}.r{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
-.b{width:4px;align-self:stretch;border-radius:2px;flex:none}.tit{flex:1;min-width:0}.f{color:var(--muted);font-size:13px;flex:none}.f.v{color:var(--red);font-weight:600}.f.h{color:var(--accent);font-weight:600}
+.b{width:4px;align-self:stretch;border-radius:2px;flex:none}.tit{flex:1;min-width:0}.f{color:var(--muted);font-size:13px;flex:none}.f.v{color:var(--venc);font-weight:600}.f.h{color:var(--accent);font-weight:600}
 .pl{background:none;border:0;color:var(--muted);font-size:14px;padding:14px 0 4px}.vacio{color:var(--muted);padding:20px 0}
 </style></head><body><h1>Tareas</h1>
 <div id="l"></div>
@@ -587,7 +587,7 @@ h1{font:600 24px Georgia,serif;margin:0 0 12px}.seg{display:flex;background:var(
 const G=${json},P={alta:'var(--red)',media:'var(--warn)',baja:'var(--muted)'};let cumples=false;
 function pinta(){let h='';for(const [n,l] of G){const x=l.filter(t=>!t.c||n.startsWith('🎂'));if(!x.length)continue;
  if(n.startsWith('🎂')){h+='<button class="pl" id="cu">'+(cumples?'▾':'▸')+' '+n+' ('+x.length+')</button>';if(!cumples)continue;}else h+='<div class="g">'+n+'</div>';
- h+=x.map(t=>'<div class="r"><span class="b" style="background:'+(t.h.includes('f v')?'var(--red)':t.h.includes('f h')?'var(--accent)':P[t.p])+'"></span>'+t.h+'</div>').join('');}
+ h+=x.map(t=>'<div class="r"><span class="b" style="background:'+(t.h.includes('f v')?'var(--venc)':t.h.includes('f h')?'var(--accent)':P[t.p])+'"></span>'+t.h+'</div>').join('');}
  document.getElementById('l').innerHTML=h||'<div class="vacio">Nada pendiente 🎉</div>';const cu=document.getElementById('cu');if(cu)cu.onclick=()=>{cumples=!cumples;pinta();};}
 pinta();
 </script></body></html>`;

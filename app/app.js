@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.2';
+const APP_VERSION = 'panel-2026-12-05.3';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1922,6 +1922,7 @@ async function syncNow() {
     }
     sync.lastSync = new Date().toISOString(); sync.lastError = null; sync.gastosUnidos = true;
     await leerEstadoAvisos();
+    revisarBuzon();
     publicarCategorias().catch(() => { }); // para el atajo de gastos; si falla, se reintenta en la próxima
     await monthlySnapshot();
   } catch (e) {
@@ -1932,6 +1933,21 @@ async function syncNow() {
     if (syncAgain) { syncAgain = false; scheduleSync(300); }
   }
 }
+/* Buzón del atajo de gastos: si al sincronizar aún queda algún gasto en entradas/ (la Action de panel-data tarda unos
+   segundos en pasarlo a datos.json), se vuelve a sincronizar poco después, hasta que el buzón quede vacío. Si no, al
+   abrir Nora justo después de apuntar con el atajo, el gasto no salía hasta la siguiente vez. */
+let buzonIntentos = 0, buzonTimer = null;
+async function revisarBuzon() {
+  try {
+    const r = await gh('/contents/entradas');
+    const lista = r.ok ? await r.json() : [];
+    const hay = Array.isArray(lista) && lista.some(f => f.type === 'file' && f.name.endsWith('.txt'));
+    clearTimeout(buzonTimer); buzonTimer = null;
+    if (!hay) { buzonIntentos = 0; return; }
+    if (buzonIntentos < 15 && !document.hidden) { buzonIntentos++; buzonTimer = setTimeout(syncNow, 8000); } // unos 2 minutos como mucho
+  } catch (e) { }
+}
+
 /* Resultado de los avisos por WhatsApp: la Action de panel-data lo guarda en avisos-estado.json en cada intento.
    Se lee (solo lectura) al sincronizar y se guarda aparte en este dispositivo: no forma parte de los datos. */
 const AVISOS_ESTADO_KEY = 'panel.avisos.estado';
@@ -2183,7 +2199,7 @@ render();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { ocultaDesde = Date.now(); if (syncTimer) syncNow(); Savey.alOcultar(); return; } // sube lo pendiente antes de que iOS congele la app
   if (ocultaDesde && Date.now() - ocultaDesde > REINICIO_MIN * 60e3 && !sheets.length) reiniciarUi(); // mucho rato fuera: como recién abierta
-  ocultaDesde = 0;
+  ocultaDesde = 0; buzonIntentos = 0;
   render(); // al volver a la app, recalcula los días restantes
   syncNow();
   Savey.alVolver(); // apunta los recurrentes que tocan y sincroniza con savey-data

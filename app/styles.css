@@ -413,3 +413,21 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 
 /* Enlaces de la guía de configuración */
 .enlace { color: var(--accent); font-weight: 600; text-decoration: none; background: none; border: 0; padding: 0; font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Notas: resumen, buscador y editor (una hoja a pantalla completa que se guarda sola) */
+.row .nota-ic { background: var(--line); color: var(--muted); }
+.row .nota-ic svg { width: 20px; height: 20px; }
+.field.busca { margin: 10px 0 4px; }
+.sheet.nota-ed { padding-bottom: 0; }
+.sheet.nota-ed .shead h3:empty { display: none; }
+.nota-bar { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 6px; }
+.nota-ico { display: inline-flex; align-items: center; gap: 8px; color: var(--accent); font-size: 14px; font-weight: 600; padding: 4px 0; }
+.nota-ico span { font-size: 22px; }
+.nota-bar .iconbtn svg, .shead .fijar svg { width: 21px; height: 21px; }
+.shead .fijar { color: var(--muted); }
+.shead .fijar.on { color: var(--accent); }
+.shead .fijar.on svg { fill: currentColor; fill-opacity: .2; }
+#notaTxt { flex: 1; min-height: 40vh; width: 100%; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; line-height: 1.5; resize: none; outline: none; padding: 4px 2px 12px; }
+.nota-enlaces { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 0 calc(var(--safe-b, 0px) + 14px); }
+.nota-enlaces:empty { display: none; }
+.nota-link { background: var(--accent-soft); color: var(--accent); border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 600; text-decoration: none; }

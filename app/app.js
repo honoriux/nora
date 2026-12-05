@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.9';
+const APP_VERSION = 'panel-2026-12-05.10';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -22,6 +22,7 @@ function defaultDB() {
     // Listas sueltas (compra, AliExpress, regalos…) y lo apuntado en ellas
     listas: [],
     elementos: [],
+    notas: [],
     // Turnos (Configuración → Calendario → Gestión de turnos): áreas con sus turnos y el turno apuntado de cada día
     areas: [],
     turnos: [],
@@ -55,6 +56,7 @@ function normalize() {
   for (const t of db.tareas) { if (t.repite === undefined) t.repite = null; if (t.avisoDias === undefined) t.avisoDias = null; if (t.tipo === undefined) t.tipo = null; }
   db.listas = db.listas || [];
   db.elementos = db.elementos || [];
+  db.notas = db.notas || [];
   db.areas = db.areas || [];
   db.turnos = db.turnos || [];
   db.trabajo = Object.assign(d.trabajo, db.trabajo || {});
@@ -83,7 +85,7 @@ function saveRaw() {
 
 /* Seguimiento de cambios por registro (como en Savey): cada registro lleva "u" (última modificación)
    y los borrados quedan en db.deleted. Así, cuando llegue la sincronización, no hará falta migrar nada. */
-const LISTS = [d => d.caducidades, d => d.tareas, d => d.trabajo.ausencias, d => d.listas, d => d.elementos, d => d.areas, d => d.turnos];
+const LISTS = [d => d.caducidades, d => d.tareas, d => d.trabajo.ausencias, d => d.listas, d => d.elementos, d => d.notas, d => d.areas, d => d.turnos];
 const trabajoCab = () => { const { u, ausencias, ...rest } = db.trabajo; return JSON.stringify(rest); };
 const avisosCab = () => { const { u, ...rest } = db.avisos || {}; return JSON.stringify(rest); };
 const perfilCab = () => { const { u, ...rest } = db.perfil || {}; return JSON.stringify(rest); };
@@ -152,13 +154,14 @@ try { mantenerUi = sessionStorage.getItem('panel.mantenerUi') === '1'; sessionSt
 try {
   const saved = JSON.parse(localStorage.getItem(UI_KEY)) || {};
   if (mantenerUi) for (const k of ['tab', 'filtroTareas', 'vistaTrabajo', 'lista', 'añoLista']) if (saved[k]) ui[k] = saved[k];
+  ui.seccion = saved.seccion === 'listas' ? 'listas' : 'notas'; // pestaña Notas: el apartado de la última vez
 } catch (e) { }
 function reiniciarUi() {
   Object.assign(ui, { tab: 'home', filtroTareas: 'todas', lista: null, vistaTrabajo: 'mes', calY: null, añoLista: null, verCompletadas: false, verCumples: false });
   Savey.reiniciar(); saveUi(); window.scrollTo(0, 0);
 }
 let ocultaDesde = 0;
-function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, filtroTareas: ui.filtroTareas, vistaTrabajo: ui.vistaTrabajo, lista: ui.lista, añoLista: ui.añoLista })); } catch (e) { } }
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify({ tab: ui.tab, seccion: ui.seccion, filtroTareas: ui.filtroTareas, vistaTrabajo: ui.vistaTrabajo, lista: ui.lista, añoLista: ui.añoLista })); } catch (e) { } }
 
 /* ---------------- Iconos SVG ---------------- */
 const svg = p => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
@@ -181,6 +184,7 @@ const I = {
   tick: svg('<path d="M5 12.5l4.5 4.5L19 7"/>'),
   check: svg('<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 12.5l3 3 5-6"/>'),
   chart: svg('<path d="M3 17l5-6 4 3 6-8 3 3"/><path d="M3 21h18"/>'),
+  nota: svg('<path d="M6.5 3.5h8l4 4v12a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z"/><path d="M14.5 3.5v4h4M8.5 12h7M8.5 15.5h7M8.5 8.5h3"/>'),
   list: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1.2"/><circle cx="4.5" cy="12" r="1.2"/><circle cx="4.5" cy="18" r="1.2"/>'),
   calendario: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/><path d="M8 14h.01M12 14h.01M16 14h.01M8 17.5h.01M12 17.5h.01"/>'),
   briefcase: svg('<rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/><path d="M3 12.5h18"/>'),
@@ -206,6 +210,7 @@ const IC = {
   trucos: svg('<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.8.6 1.3 1.5 1.3 2.6h4c0-1.1.5-2 1.3-2.6A5.5 5.5 0 0 0 12 3.5z"/>'),
   pistas: svg('<path d="M10 11V5.5a1.5 1.5 0 0 1 3 0v5l3.5.6A2 2 0 0 1 18 13.2l-.7 4.3A3 3 0 0 1 14.3 20H11a3 3 0 0 1-2.4-1.2L6 15.4a1.4 1.4 0 0 1 2.1-1.8L10 15"/>'),
   info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
+  fijar: svg('<path d="M9 4h6l-1 5 3 3.5H7L10 9z"/><path d="M12 12.5V20"/>'),
   guia: svg('<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13"/>'),
   neto: svg('<path d="M12 4v16M6 20h12M4 8h16"/><path d="M6.5 8l-2.5 6a3 3 0 0 0 5 0zM17.5 8l-2.5 6a3 3 0 0 0 5 0z"/>'),
   decimales: svg('<path d="M4 17.5h.01"/><rect x="7.5" y="6.5" width="5" height="11" rx="2.5"/><rect x="15" y="6.5" width="5" height="11" rx="2.5"/>'),
@@ -218,7 +223,8 @@ const IC = {
    "fab" es lo que hace el botón + en esa pestaña. Gastos es Savey (savey.js): pone su propia barra de arriba ("top"). */
 const TABS = [
   { k: 'tareas', label: 'Tareas', icon: I.check, title: 'Tareas', view: viewTareas, fab: () => openTareaForm(null, { ambito: ui.filtroTareas === 'trabajo' ? 'trabajo' : 'personal' }) },
-  { k: 'listas', label: 'Listas', icon: I.list, get title() { const l = ui.lista && lista(ui.lista); return l ? esc(l.nombre) : 'Listas'; }, view: viewListas, fab: () => fabListas() },
+  // «Notas» (por dentro sigue siendo 'listas'): dos apartados, Notas y Listas (ui.seccion)
+  { k: 'listas', label: 'Notas', icon: I.nota, get title() { const l = ui.lista && lista(ui.lista); return l ? esc(l.nombre) : 'Notas'; }, view: viewListas, fab: () => ui.seccion === 'notas' && !ui.lista ? openNota(null) : fabListas() },
   { k: 'home', label: 'Inicio', icon: I.home, title: 'Inicio', view: viewHome, fab: () => openTareaForm(null) },
   { k: 'gastos', label: 'Gastos', icon: I.chart, title: 'Gastos', top: () => Savey.top(), view: () => Savey.view(), fab: () => Savey.nuevo() },
   // «Calendario» (antes «Trabajo»; por dentro sigue siendo 'trabajo'): días libres, festivos y las tareas con fecha
@@ -500,9 +506,11 @@ function viewListas() {
   const l = ui.lista && lista(ui.lista);
   if (!l) {
     ui.lista = null;
+    const seg = `<div class="seg" style="margin:6px 0 4px">${[['notas', 'Notas'], ['listas', 'Listas']].map(([k, n]) => `<button class="${ui.seccion === k ? 'on' : ''}" data-act="seccion" data-s="${k}">${n}</button>`).join('')}</div>`;
+    if (ui.seccion !== 'listas') return seg + viewNotas();
     const ls = listasOrden();
-    return ls.length ? `${ls.map(x => listaRow(x)).join('')}<button class="fold" data-act="nuevaLista" style="margin-top:6px">＋ Nueva lista</button>`
-      : `<div class="empty-state">Para lo que no es una tarea pero no quieres olvidar: la compra, lo que pedir por AliExpress, ideas de regalos…<br>Pulsa <b>+</b> para crear tu primera lista.</div>`;
+    return seg + (ls.length ? `${ls.map(x => listaRow(x)).join('')}<button class="fold" data-act="nuevaLista" style="margin-top:6px">＋ Nueva lista</button>`
+      : `<div class="empty-state">Para lo que no es una tarea pero no quieres olvidar: la compra, lo que pedir por AliExpress, ideas de regalos…<br>Pulsa <b>+</b> para crear tu primera lista.</div>`);
   }
   const items = db.elementos.filter(e => e.lista === l.id);
   const pend = items.filter(e => !e.hecho).sort((a, b) => ordenDe(a) - ordenDe(b));
@@ -524,7 +532,7 @@ function añadirElemento(inp, enfocar = true) {
   if (enfocar) $('#addItem')?.focus();
 }
 function abrirLista(id, enfocar = false) {
-  ui.tab = 'listas'; ui.lista = id; ui.verTachados = false; render(); window.scrollTo(0, 0);
+  ui.tab = 'listas'; ui.seccion = 'listas'; ui.lista = id; ui.verTachados = false; render(); window.scrollTo(0, 0);
   if (enfocar) $('#addItem')?.focus();
 }
 function fabListas() {
@@ -587,6 +595,94 @@ function openElementoForm(e) {
         save(); s.close(); render(); toast(f.lista !== ui.lista ? `Movido a ${lista(f.lista)?.nombre}` : 'Guardado');
       },
       del: (t, s) => { db.elementos = db.elementos.filter(x => x.id !== e.id); save(); s.close(); render(); toast('Eliminado'); },
+    },
+  });
+}
+
+/* ---------------- Notas (en la pestaña Notas, junto a las Listas) ----------------
+   Texto libre, como las notas del iPhone: db.notas = [{ id, u, texto, icono, fijada, creada (ms) }]. La primera línea es el
+   título. Se guardan solas mientras se escribe (sin botón Guardar) y una nota que se queda vacía se borra al cerrarla.
+   Resumen: las fijadas arriba y luego las demás, por la última modificación (u); buscador a partir de 4 notas.
+   Se sincronizan registro a registro como las tareas (gana la versión más reciente de cada nota) y van en las copias. */
+const ICONOS_NOTA = ['📝', '💡', '📌', '🍳', '📞', '🔑', '🏠', '✈️', '🎁', '📚', '🎬', '🎵', '💼', '💰', '🩺', '🐶', '🌱', '⭐', '❤️', '🛠️'];
+const nota = id => db.notas.find(n => n.id === id);
+const lineasNota = txt => (txt || '').split('\n').map(x => x.trim()).filter(Boolean);
+const tituloNota = n => lineasNota(n.texto)[0] || 'Nota sin título';
+const sinTildes = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const notasOrden = () => [...db.notas].sort((a, b) => (b.fijada ? 1 : 0) - (a.fijada ? 1 : 0) || (b.u || b.creada || 0) - (a.u || a.creada || 0));
+function fechaNota(ms) {
+  if (!ms) return '';
+  const d = new Date(ms), k = dayKey(d), hoy = new Date(), ayer = new Date(); ayer.setDate(ayer.getDate() - 1);
+  if (k === dayKey(hoy)) return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (k === dayKey(ayer)) return 'Ayer';
+  return fmtDia(k);
+}
+const notaRow = n => `<button class="row" data-act="abrirNota" data-id="${n.id}"><span class="ico nota-ic">${n.icono || I.nota}</span><div class="main"><div class="name">${esc(tituloNota(n))}</div><div class="sub">${fechaNota(n.u || n.creada)}${lineasNota(n.texto)[1] ? ' · ' + esc(lineasNota(n.texto)[1]) : ''}</div></div><span class="chev">›</span></button>`;
+function notasRes() {
+  const q = sinTildes(ui.buscaNota || '').trim(), todas = notasOrden();
+  const ns = q ? todas.filter(n => sinTildes(n.texto).includes(q)) : todas;
+  if (q) return ns.length ? ns.map(notaRow).join('') : '<div class="empty-state" style="padding:22px 10px">Ninguna nota tiene ese texto.</div>';
+  const fij = ns.filter(n => n.fijada), resto = ns.filter(n => !n.fijada);
+  return fij.length ? `<h2 class="sec">Fijadas</h2>${fij.map(notaRow).join('')}${resto.length ? `<h2 class="sec">Notas</h2>${resto.map(notaRow).join('')}` : ''}` : resto.map(notaRow).join('');
+}
+function viewNotas() {
+  if (!db.notas.length) { ui.buscaNota = ''; return `<div class="empty-state">Para todo lo demás: una receta, lo que te dijeron en una llamada, ideas sueltas…<br>Pulsa <b>+</b> para escribir tu primera nota.</div>`; }
+  return `${db.notas.length >= 4 ? `<div class="field busca"><input id="buscaNota" type="search" value="${esc(ui.buscaNota || '')}" placeholder="Buscar en tus notas" autocomplete="off" enterkeyhint="search"></div>` : ''}
+    <div id="notasRes">${notasRes()}</div>
+    ${sync?.token ? '<p class="small" style="margin-top:18px">Tus notas se guardan también en tu repositorio privado de GitHub, sin cifrar: no apuntes contraseñas ni números de tarjeta.</p>' : ''}`;
+}
+// Enlaces del texto, para poder tocarlos (en el campo de texto no se puede)
+function enlacesNota(txt) {
+  const urls = [...new Set(((txt || '').match(/\b(?:https?:\/\/|www\.)[^\s<>"]+/gi) || []).map(u => u.replace(/[.,;:!?)»”]+$/, '')))];
+  return urls.map(u => { const h = /^www\./i.test(u) ? 'https://' + u : u; let nom = u; try { nom = new URL(h).hostname.replace(/^www\./, ''); } catch (e) { } return `<a class="nota-link" href="${esc(h)}" target="_blank" rel="noopener">${esc(nom)}</a>`; }).join('');
+}
+// Editor: la nota se crea al escribir la primera letra y se guarda sola (save() 0,6 s después de dejar de escribir).
+// Se busca siempre por id: una sincronización puede sustituir los objetos de db mientras está abierta.
+function openNota(id) {
+  let nid = id, timer = null;
+  const n = () => nid && nota(nid);
+  const asegura = () => { let x = n(); if (!x) { x = { id: uid(), texto: '', icono: null, fijada: false, creada: Date.now() }; db.notas.push(x); nid = x.id; } return x; };
+  const guardar = () => { clearTimeout(timer); timer = null; save(); render(); };
+  openSheet({
+    cls: 'form nota-ed',
+    render: () => { const x = n(); return `${head('', x?.u ? 'Editada: ' + fechaNota(x.u).toLowerCase() : 'Nota nueva', `<button class="iconbtn fijar ${x?.fijada ? 'on' : ''}" data-act="fijar" aria-label="${x?.fijada ? 'Dejar de fijar' : 'Fijar arriba'}">${IC.fijar}</button>`)}
+      <div class="nota-bar"><button class="nota-ico" data-act="icono">${x?.icono ? `<span>${x.icono}</span>Cambiar icono` : 'Añadir icono'}</button>${x ? `<button class="iconbtn" data-act="borrar" aria-label="Eliminar nota">${IC.borrar}</button>` : ''}</div>
+      <textarea id="notaTxt" data-input="texto" placeholder="Escribe aquí. La primera línea es el título." autocapitalize="sentences">${esc(x?.texto || '')}</textarea>
+      <div class="nota-enlaces">${enlacesNota(x?.texto)}</div>`; },
+    actions: {
+      texto: t => {
+        if (!n() && !t.value.trim()) return;
+        asegura().texto = t.value;
+        t.closest('.sheet').querySelector('.nota-enlaces').innerHTML = enlacesNota(t.value);
+        clearTimeout(timer); timer = setTimeout(guardar, 600);
+      },
+      fijar: (t, s) => { const x = asegura(); x.fijada = !x.fijada; guardar(); s.refresh(); toast(x.fijada ? 'Fijada arriba' : 'Ya no está fijada'); },
+      icono: (t, s) => openIconoNota(asegura(), () => { guardar(); s.refresh(); }),
+      borrar: (t, s) => {
+        if (!confirm('¿Eliminar esta nota?')) return;
+        db.notas = db.notas.filter(x => x.id !== nid); nid = null; s.close(); toast('Nota eliminada');
+      },
+    },
+    onRender: s => { if (!id && !s.enfocado) { s.enfocado = true; setTimeout(() => s.el.querySelector('#notaTxt')?.focus(), 300); } },
+    onClose: () => {
+      clearTimeout(timer);
+      const x = n();
+      if (x && !x.texto.trim()) db.notas = db.notas.filter(y => y.id !== x.id); // vacía: no se queda
+      save(); render();
+    },
+  });
+}
+function openIconoNota(x, alCambiar) {
+  const poner = (e, s) => { x.icono = e; alCambiar(); s.close(); };
+  openSheet({
+    render: () => `${head('Icono')}
+      <div class="iconos">${conPropio(ICONOS_NOTA, x.icono).map(ic => `<button class="${x.icono === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}</div>
+      ${campoEmoji('iconoLibre')}
+      ${x.icono ? '<div class="form-foot"><button class="btn ghost" data-act="quitar">Sin icono</button></div>' : ''}`,
+    actions: {
+      icono: (t, s) => poner(t.dataset.v, s),
+      iconoLibre: (t, s) => { const e = primerEmoji(t.value); if (e) poner(e, s); },
+      quitar: (t, s) => poner(null, s),
     },
   });
 }
@@ -1201,12 +1297,12 @@ function openDia(f) {
 
 /* ---------------- Hojas (sheets) — igual que en Savey ---------------- */
 const sheets = [];
-function openSheet({ render, actions = {}, cls = '', onRender }) {
+function openSheet({ render, actions = {}, cls = '', onRender, onClose }) {
   const wrap = document.createElement('div');
   wrap.className = 'sheet-wrap';
   wrap.innerHTML = `<div class="backdrop"></div><div class="sheet ${cls}"></div>`;
   document.body.appendChild(wrap);
-  const s = { wrap, el: wrap.querySelector('.sheet'), actions, render, onRender, live: cls === 'full' };
+  const s = { wrap, el: wrap.querySelector('.sheet'), actions, render, onRender, onClose, live: cls === 'full' };
   s.refresh = () => {
     const st = s.el.scrollTop; s.el.innerHTML = s.render(s); s.el.scrollTop = st;
     // Las fechas se ponen como propiedad y no como atributo value: así su valor «inicial» queda vacío y el botón
@@ -1278,7 +1374,9 @@ function openSheet({ render, actions = {}, cls = '', onRender }) {
 }
 function closeSheet(s = sheets[sheets.length - 1]) {
   if (!s) return;
+  if (!sheets.includes(s)) return;
   sheets.splice(sheets.indexOf(s), 1);
+  s.onClose?.();
   if (s.onUp) window.removeEventListener('pointerup', s.onUp);
   s.wrap.classList.remove('open');
   setTimeout(() => s.wrap.remove(), 280);
@@ -1611,7 +1709,7 @@ function restoreBackup(text) {
 }
 function backupBanner() {
   // Con algo apuntado en cualquier sección (también quien solo usa Gastos o Listas)
-  if (!db.tareas.length && !db.trabajo.ausencias.length && !db.elementos.length && !(db.turnos || []).length && Savey.sinMovimientos()) return '';
+  if (!db.tareas.length && !db.trabajo.ausencias.length && !db.elementos.length && !db.notas.length && !(db.turnos || []).length && Savey.sinMovimientos()) return '';
   if (sync?.token) {
     // Con sincronización, GitHub ya guarda una copia de todo (y su historial): solo avisar si lleva días sin sincronizar
     const ls = sync.lastSync ? new Date(sync.lastSync) : null;
@@ -1631,7 +1729,7 @@ const mainActions = {
   tab: t => {
     const k = t.dataset.tab;
     if (k === ui.tab) {
-      if (k === 'listas') ui.lista = null;
+      if (k === 'listas') { ui.lista = null; ui.buscaNota = ''; }
       if (k === 'tareas') ui.filtroTareas = 'todas';
       if (k === 'trabajo') { ui.vistaTrabajo = 'mes'; ui.calY = null; ui.añoLista = null; }
       if (k === 'gastos') Savey.reiniciar();
@@ -1652,6 +1750,8 @@ const mainActions = {
   editTarea: t => { const x = tarea(t.dataset.id); if (x) openTareaForm(x); },
   editAus: t => { const a = aus(t.dataset.id); if (a) openAusForm(a); },
   abrirLista: t => abrirLista(t.dataset.id),
+  abrirNota: t => openNota(t.dataset.id),
+  seccion: t => { ui.seccion = t.dataset.s; render(); window.scrollTo(0, 0); },
   cerrarLista: () => { ui.lista = null; render(); window.scrollTo(0, 0); },
   nuevaLista: () => openListaForm(null),
   editLista: () => { const l = lista(ui.lista); if (l) openListaForm(l); },
@@ -1707,6 +1807,7 @@ document.addEventListener('keydown', ev => {
 document.addEventListener('pointerdown', ev => { if (ev.target.closest('.add-ok')) ev.preventDefault(); });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'addItem') ui.borrador = { lista: ev.target.dataset.lista, texto: ev.target.value };
+  if (ev.target.id === 'buscaNota') { ui.buscaNota = ev.target.value; $('#notasRes').innerHTML = notasRes(); } // sin redibujar: el campo no pierde el foco
 });
 document.addEventListener('change', ev => {
   if (ev.target.closest('.sheet-wrap')) return;
@@ -1731,6 +1832,7 @@ $('#view').addEventListener('touchend', e => {
     const i = Math.max(0, FILTROS.findIndex(([k]) => k === ui.filtroTareas)), j = i + (dx < 0 ? 1 : -1);
     if (j >= 0 && j < FILTROS.length) { ui.filtroTareas = FILTROS[j][0]; render(); }
   } else if (ui.tab === 'listas' && ui.lista && dx > 0) mainActions.cerrarLista();
+  else if (ui.tab === 'listas' && !ui.lista && (ui.seccion === 'listas') !== (dx < 0)) { ui.seccion = dx < 0 ? 'listas' : 'notas'; render(); } // Notas ⇄ Listas
   else if (ui.tab === 'gastos') Savey.swipe(dx);
 }, { passive: true });
 
@@ -1811,13 +1913,13 @@ const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/
 // Gastos dentro de datos.json (desde diciembre de 2026; antes iban en savey-data). db.gastos se rellena desde Savey
 // justo antes de sincronizar o copiar (conGastos) y no se guarda en el almacén de Nora (Savey guarda los suyos).
 const conGastos = () => { db.gastos = Savey.datos(); return db; };
-const syncPayload = d => ({ version: 1, gastos: d.gastos || null, caducidades: d.caducidades, tareas: d.tareas, listas: d.listas || [], elementos: d.elementos || [], areas: d.areas || [], turnos: d.turnos || [], trabajo: d.trabajo, avisos: d.avisos, perfil: d.perfil || { u: 0, nombre: '' }, deleted: d.deleted || {} });
+const syncPayload = d => ({ version: 1, gastos: d.gastos || null, caducidades: d.caducidades, tareas: d.tareas, listas: d.listas || [], elementos: d.elementos || [], notas: d.notas || [], areas: d.areas || [], turnos: d.turnos || [], trabajo: d.trabajo, avisos: d.avisos, perfil: d.perfil || { u: 0, nombre: '' }, deleted: d.deleted || {} });
 const esDePanel = d => d && Array.isArray(d.caducidades) && Array.isArray(d.tareas) && d.trabajo && Array.isArray(d.trabajo.ausencias);
 // Representación ordenada por id, para comparar contenidos sin que importe el orden
 function canon(d) {
   const p = syncPayload(d), byId = l => [...(l || [])].sort((a, b) => a.id < b.id ? -1 : 1);
   const { ausencias, ...cab } = p.trabajo || {};
-  return JSON.stringify({ c: byId(p.caducidades), t: byId(p.tareas), l: byId(p.listas), e: byId(p.elementos), ar: byId(p.areas), tu: byId(p.turnos), w: cab, a: byId(ausencias), v: p.avisos || null, pf: p.perfil || null, g: p.gastos ? Savey.canonDe(p.gastos) : null, d: Object.keys(p.deleted).sort().map(k => [k, p.deleted[k]]) });
+  return JSON.stringify({ c: byId(p.caducidades), t: byId(p.tareas), l: byId(p.listas), e: byId(p.elementos), n: byId(p.notas), ar: byId(p.areas), tu: byId(p.turnos), w: cab, a: byId(ausencias), v: p.avisos || null, pf: p.perfil || null, g: p.gastos ? Savey.canonDe(p.gastos) : null, d: Object.keys(p.deleted).sort().map(k => [k, p.deleted[k]]) });
 }
 // Combina registro a registro: gana la versión modificada más recientemente; los borrados se respetan.
 // La cabecera de Trabajo (año, días totales) y la configuración de avisos ganan enteras según su "u".
@@ -1842,7 +1944,7 @@ function mergeData(L, R) {
   // Gastos: registro a registro como en Savey; un dispositivo sin movimientos toma los de la nube tal cual (así no se
   // duplican la cuenta y las categorías por defecto)
   const gastos = !R.gastos ? L.gastos || null : !L.gastos || (Savey.sinMovimientos() && !sync?.gastosUnidos) ? R.gastos : Savey.combinar(L.gastos, R.gastos);
-  return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), areas: mergeList(L.areas, R.areas), turnos: mergeList(L.turnos, R.turnos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, perfil, gastos, deleted: del };
+  return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), notas: mergeList(L.notas, R.notas), areas: mergeList(L.areas, R.areas), turnos: mergeList(L.turnos, R.turnos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, perfil, gastos, deleted: del };
 }
 
 async function gh(path, opts = {}, cfg = sync) {
@@ -2141,13 +2243,13 @@ function openPresentacion() {
   for (let d = 1; d <= 31; d++) { const dw = (d + 1) % 7; calHtml += `<div class="d ${marca[d] || (dw === 6 || dw === 0 ? 'fin' : '')} ${d === 4 ? 'hoy' : ''} ${[10, 19].includes(d) ? 'conTareas' : ''}">${d}</div>`; }
   calHtml += [1, 2, 3].map((d, i) => `<div class="d otro ${i ? 'fin' : 'nac'}">${d}</div>`).join('');
   const S = [
-    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus listas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
+    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus notas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
     [`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
       'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
     [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '', 'var(--red)')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año', '', 'var(--warn)')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>', 'var(--warn)')}</div>`,
       'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token ? 'que te avise' : 'verla en Inicio'}.`],
     [`<div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}${fila('Café')}</div>`,
-      'Listas para lo que no es una tarea', 'La compra, ideas de regalos, la maleta de un viaje… Apunta seguido y tacha al terminar. Las que quieras, también salen en Inicio.'],
+      'Notas y listas', 'Para lo que no es una tarea: la compra o la maleta de un viaje en una lista, que tachas al terminar, y una receta o lo que te dijeron en una llamada en una nota.'],
     [`<div class="in-calbox"><div class="calnav"><span class="iconbtn">${I.left}</span><span class="serif" style="font-size:21px">Diciembre <span style="color:var(--accent)">2026</span></span><span class="iconbtn">${I.right}</span></div><div class="cal">${calHtml}</div><div class="small" style="text-align:center;margin-top:8px">1 día libre · 3 sin aprobar</div></div>`,
       'Tus días libres, contados', 'Pide vacaciones, mira cuántos días te quedan y ten a la vista festivos, turnos y tareas de cada mes.'],
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
@@ -2197,6 +2299,7 @@ function openPresentacion() {
    Una sola a la vez, nunca con hojas abiertas ni con la presentación. Las vistas, en panel.pistas (este dispositivo). */
 const PISTAS = {
   tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Todas, Personal, Trabajo y Periódicas. Y mantén pulsada una tarea para ordenarla.'],
+  notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Las notas se guardan solas mientras escribes.'],
   listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
   lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Con Intro o ✓ apuntas seguido; mantén pulsado para ordenar.'],
   calendario: ['toca', 'Toca un día para ver sus tareas', 'Desde ahí puedes pedirlo libre o añadir una tarea. Desliza para cambiar de mes.'],
@@ -2205,7 +2308,7 @@ const PISTAS = {
 const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel.pistas')) || []; } catch (e) { return []; } };
 function pistaDe() {
   if (ui.tab === 'tareas') return 'tareas';
-  if (ui.tab === 'listas') return ui.lista ? 'lista' : (db.listas.length > 1 ? 'listas' : null);
+  if (ui.tab === 'listas') return ui.lista ? 'lista' : ui.seccion !== 'listas' ? 'notas' : (db.listas.length > 1 ? 'listas' : null);
   if (ui.tab === 'trabajo') return (ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : null;
   if (ui.tab === 'gastos') return 'gastos';
   return null;
@@ -2228,9 +2331,10 @@ function mostrarPista() {
 
 // Configuración → Ayuda → Trucos: lo que no se ve a simple vista
 const TRUCOS = [
-  ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su inicio: Tareas a «Todas», Listas de vuelta a todas tus listas, y Calendario y Gastos al mes actual.'],
+  ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su inicio: Tareas a «Todas», Notas de vuelta a todas tus notas o listas, y Calendario y Gastos al mes actual.'],
     ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del iPhone.']]],
   ['Tareas', [['Desliza a los lados', 'Cambias entre Todas, Personal, Trabajo y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.']]],
+  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas. Al volver, sigues en el apartado de la última vez.'], ['La primera línea es el título', 'Y se guarda sola mientras escribes. Una nota que dejas vacía desaparece.'], ['Fija las importantes', 'Con la chincheta de la nota, sale siempre arriba.']]],
   ['Listas', [['Intro o ✓ para apuntar seguido', 'El teclado no se cierra: escribe, Intro, y la siguiente.'], ['Desliza a la derecha dentro de una lista', 'Vuelves a todas tus listas.'], ['Mantén pulsado y arrastra', 'Ordena las listas, y lo apuntado dentro de cada una.']]],
   ['Calendario', [['Toca un día', 'Ves sus tareas y puedes pedirlo libre o añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.']]],
   ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Ordena categorías y cuentas arrastrándolas', 'Ese orden es el que ves al apuntar un gasto.']]],

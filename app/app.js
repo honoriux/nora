@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.12';
+const APP_VERSION = 'panel-2026-12-05.13';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -644,7 +644,7 @@ function caretY(c, pos) {
   let m = document.getElementById('caretMedida');
   if (!m) { m = document.createElement('div'); m.id = 'caretMedida'; document.body.appendChild(m); }
   const cs = getComputedStyle(c);
-  Object.assign(m.style, { position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', boxSizing: cs.boxSizing,
+  Object.assign(m.style, { position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', whiteSpace: 'pre-wrap', overflowWrap: cs.overflowWrap, wordBreak: cs.wordBreak, boxSizing: cs.boxSizing,
     width: c.clientWidth + 'px', font: cs.font, lineHeight: cs.lineHeight, padding: cs.padding, letterSpacing: cs.letterSpacing });
   m.textContent = c.value.slice(0, pos); const sp = document.createElement('span'); sp.textContent = '\u200b'; m.appendChild(sp);
   return sp.offsetTop;
@@ -691,20 +691,40 @@ function openNota(id) {
       if (x && !x.texto.trim()) db.notas = db.notas.filter(y => y.id !== x.id); // vacía: no se queda
       save(); render();
       visualViewport?.removeEventListener('resize', ajustar); visualViewport?.removeEventListener('scroll', ajustar);
+      soltarPagina();
     },
   });
   s.live = false;
+  s.wrap.classList.add('nota-wrap');
+  /* La página de detrás no se mueve mientras la nota está abierta (fija en su sitio): si no, el iPhone la desplaza al
+     abrirse el teclado y la hoja salta. Al cerrar, vuelve a donde estaba. La barra de pestañas se ve debajo de la nota
+     (como una página más) y tocar una pestaña cierra la nota. */
+  const yPagina = window.scrollY, B = document.body.style;
+  Object.assign(B, { position: 'fixed', top: -yPagina + 'px', left: '0', right: '0' });
+  document.documentElement.classList.add('con-nota');
+  document.documentElement.style.setProperty('--tabbar-h', ($('#tabbar')?.offsetHeight || 0) + 'px');
+  function soltarPagina() {
+    Object.assign(B, { position: '', top: '', left: '', right: '' }); window.scrollTo(0, yPagina);
+    if (!sheets.some(x => x.wrap.classList.contains('nota-wrap'))) document.documentElement.classList.remove('con-nota');
+  }
   /* Teclado del iPhone: no encoge la pantalla, se pone encima. La hoja se ajusta al trozo visible (visualViewport) y,
      escribiendo el texto, el campo ocupa justo ese espacio y hace scroll por dentro (el iPhone mantiene el cursor a la
-     vista); el título queda arriba. */
+     vista); el título queda arriba. Solo se recoloca la hoja: el scroll del texto lo lleva el propio campo (tocarlo
+     aquí en cada movimiento del teclado era lo que hacía saltar la vista). Una sola vez, al abrirse el teclado, se
+     comprueba que el cursor no haya quedado tapado. */
+  let conTeclado = false;
   function ajustar() {
     const vv = window.visualViewport, w = s.wrap; if (!vv) return;
     const teclado = innerHeight - vv.height > 80;
     w.style.top = teclado ? vv.offsetTop + 'px' : ''; w.style.height = teclado ? vv.height + 'px' : ''; w.style.bottom = teclado ? 'auto' : '';
-    if (teclado) window.scrollTo(0, window.scrollY); // que la página de detrás no se desplace
-    alaVista();
+    w.classList.toggle('teclado', teclado);
+    if (s.el.classList.contains('escribiendo')) s.el.scrollTop = 0;
+    if (teclado && !conTeclado) setTimeout(alaVista, 50);
+    conTeclado = teclado;
   }
   visualViewport?.addEventListener('resize', ajustar); visualViewport?.addEventListener('scroll', ajustar);
+  // Escribiendo, la hoja no hace scroll (el iPhone a veces la desplaza para enseñar el cursor y tapaba el título)
+  s.el.addEventListener('scroll', () => { if (s.el.classList.contains('escribiendo') && s.el.scrollTop) s.el.scrollTop = 0; });
   // Si el cursor del texto queda fuera de lo visible del campo (por ejemplo, al abrirse el teclado), se lleva a la vista
   function alaVista() {
     const c = s.el.querySelector('#notaCuerpo'); if (!c || c.hidden || document.activeElement !== c) return;
@@ -725,8 +745,9 @@ function openNota(id) {
     s.el.classList.add('escribiendo'); s.el.scrollTop = 0;
     v.hidden = true; c.hidden = false; c.style.height = ''; c.focus({ preventScroll: true });
     const p = Math.min(pos ?? c.value.length, c.value.length); c.setSelectionRange(p, p);
-    // La línea tocada se queda a la misma altura de la pantalla (si se puede); luego, que el cursor quede a la vista
-    if (dentro != null) c.scrollTop = Math.max(0, dentro - (yToque - c.getBoundingClientRect().top));
+    // La línea tocada se queda a la misma altura de la pantalla, pero nunca en la parte que va a tapar el teclado (así
+    // el iPhone no tiene que desplazar la pantalla para enseñar el cursor); luego, que el cursor quede a la vista
+    if (dentro != null) c.scrollTop = Math.max(0, dentro - (Math.min(yToque, innerHeight * .35) - c.getBoundingClientRect().top));
     alaVista(); setTimeout(ajustar, 350);
   }
   function verTexto(s) {
@@ -1836,6 +1857,7 @@ const mainActions = {
   // y Gastos a Línea temporal del mes actual
   tab: t => {
     const k = t.dataset.tab;
+    while (sheets.length) closeSheet(); // con una nota abierta, la barra de pestañas se ve: tocar una pestaña la cierra
     if (k === ui.tab) {
       if (k === 'listas') { ui.lista = null; ui.buscaNota = ''; }
       if (k === 'tareas') ui.filtroTareas = 'todas';
@@ -2356,7 +2378,8 @@ function openPresentacion() {
       'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
     [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '', 'var(--red)')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año', '', 'var(--warn)')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>', 'var(--warn)')}</div>`,
       'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token ? 'que te avise' : 'verla en Inicio'}.`],
-    [`<div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}${fila('Café')}</div>`,
+    [`<div class="in-dos"><div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}</div>
+      <div class="in-mock in-nota"><div class="serif in-t">🍳 Lentejas</div><p>Para 4 personas</p><p>300 g de lentejas, 1 chorizo, 2 zanahorias y un pimiento</p><p class="in-link">recetas.es/lentejas</p></div></div>`,
       'Notas y listas', 'Para lo que no es una tarea: la compra o la maleta de un viaje en una lista, que tachas al terminar, y una receta o lo que te dijeron en una llamada en una nota.'],
     [`<div class="in-calbox"><div class="calnav"><span class="iconbtn">${I.left}</span><span class="serif" style="font-size:21px">Diciembre <span style="color:var(--accent)">2026</span></span><span class="iconbtn">${I.right}</span></div><div class="cal">${calHtml}</div><div class="small" style="text-align:center;margin-top:8px">1 día libre · 3 sin aprobar</div></div>`,
       'Tus días libres, contados', 'Pide vacaciones, mira cuántos días te quedan y ten a la vista festivos, turnos y tareas de cada mes.'],

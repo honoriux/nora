@@ -347,6 +347,12 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .in-dots i.on { width: 18px; border-radius: 4px; background: var(--accent); }
 .in-mock { width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; font-size: 14px; box-shadow: var(--shadow); }
 .in-t { font-size: 18px; margin: 2px 0 6px; }
+/* Notas y listas: una lista y una nota, lado a lado */
+.in-dos { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-items: start; }
+.in-dos .in-mock { padding: 10px 11px; font-size: 13px; }
+.in-dos .in-t { font-size: 16px; }
+.in-nota p { margin: 0 0 6px; line-height: 1.4; font-size: 12px; color: var(--text); }
+.in-nota .in-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; margin: 0; }
 .in-grp { font-size: 12px; color: var(--muted); margin: 8px 0 2px; }
 .in-row { display: flex; align-items: center; gap: 9px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .in-row:last-child { border-bottom: 0; }
@@ -421,8 +427,14 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .sheet.nota-ed { padding-bottom: 40px; }
 /* Escribiendo el texto: la hoja no hace scroll; el campo ocupa el resto (sobre el teclado) y hace scroll por dentro */
 .sheet.nota-ed.escribiendo { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 6px; }
-.sheet.nota-ed.escribiendo #notaCuerpo { flex: 1; min-height: 0; overflow-y: auto; }
+/* Margen abajo: así cualquier línea, también las últimas, se puede subir por encima de donde saldrá el teclado */
+.sheet.nota-ed.escribiendo #notaCuerpo { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 40vh; }
 .sheet-wrap .sheet.full.nota-ed { transition: transform .28s cubic-bezier(.2,.8,.2,1), top 0s; }
+/* La nota es como una página: acaba encima de la barra de pestañas, que se ve (con el teclado, la tapa el teclado) */
+html.con-nota #tabbar { z-index: 21; }
+.sheet-wrap.nota-wrap ~ .sheet-wrap { z-index: 22; }
+.sheet-wrap:not(.teclado) .sheet.full.nota-ed { bottom: var(--tabbar-h, 0px); padding-bottom: 40px; }
+.sheet-wrap:not(.teclado) .sheet.full.nota-ed.escribiendo { padding-bottom: 6px; }
 .sheet.nota-ed .shead h3:empty { display: none; }
 .sheet.nota-ed .shead .iconbtn svg { width: 22px; height: 22px; }
 .nota-tit { display: flex; align-items: flex-start; gap: 10px; margin: 6px 0 4px; }

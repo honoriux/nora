@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.6';
+const APP_VERSION = 'panel-2026-12-05.7';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -206,6 +206,7 @@ const IC = {
   trucos: svg('<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.8.6 1.3 1.5 1.3 2.6h4c0-1.1.5-2 1.3-2.6A5.5 5.5 0 0 0 12 3.5z"/>'),
   pistas: svg('<path d="M10 11V5.5a1.5 1.5 0 0 1 3 0v5l3.5.6A2 2 0 0 1 18 13.2l-.7 4.3A3 3 0 0 1 14.3 20H11a3 3 0 0 1-2.4-1.2L6 15.4a1.4 1.4 0 0 1 2.1-1.8L10 15"/>'),
   info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
+  guia: svg('<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13"/>'),
   neto: svg('<path d="M12 4v16M6 20h12M4 8h16"/><path d="M6.5 8l-2.5 6a3 3 0 0 0 5 0zM17.5 8l-2.5 6a3 3 0 0 0 5 0z"/>'),
   decimales: svg('<path d="M4 17.5h.01"/><rect x="7.5" y="6.5" width="5" height="11" rx="2.5"/><rect x="15" y="6.5" width="5" height="11" rx="2.5"/>'),
   contar: svg('<path d="M9.5 4l-2 16M16.5 4l-2 16M4.5 9h15M3.5 15h15"/>'),
@@ -1357,8 +1358,10 @@ function openSettings() {
       <button class="set-row" data-act="presentacion"><span class="ic">${IC.presentacion}</span><span class="t">Ver la presentación</span>›</button>
       <button class="set-row" data-act="trucos"><span class="ic">${IC.trucos}</span><span class="t">Trucos<div class="small">Lo que no se ve a simple vista</div></span>›</button>
       <button class="set-row" data-act="pistas"><span class="ic">${IC.pistas}</span><span class="t">Volver a ver las pistas<div class="small">Salen otra vez la primera vez que entres en cada pantalla</div></span></button>
-      ${sync?.token ? '' : `<button class="fold" data-act="verAvanzado">${verAvanzado ? '▾' : '▸'} Avanzado: sincronización y avisos</button>
-        ${verAvanzado ? `<p class="small" style="margin:0 4px 6px">Sincronizar entre dispositivos y recibir avisos necesita una cuenta de GitHub (gratis). Sin ella, Nora funciona igual en este dispositivo: haz copias de seguridad de vez en cuando.</p>${avanzado()}` : ''}`}
+      ${sync?.token ? '' : `<button class="set-h set-fold ${verAvanzado ? 'open' : ''}" data-act="verAvanzado">Avanzado${I.down}</button>
+        ${verAvanzado ? `<p class="small" style="margin:0 2px 6px">Guardar tus datos en la nube, tenerlos en varios dispositivos y recibir avisos necesita una cuenta de GitHub (gratis). Sin ella, Nora funciona igual en este dispositivo: haz copias de seguridad de vez en cuando.</p>
+          <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Paso a paso, desde cero</div></span>›</button>${avanzado()}`
+          : '<p class="small" style="margin:0 2px">Nube, varios dispositivos y avisos.</p>'}`}
       <div class="set-h">Acerca de</div>
       <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
@@ -1366,6 +1369,7 @@ function openSettings() {
     actions: {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
       verAvanzado: (t, s) => { verAvanzado = !verAvanzado; s.refresh(); },
+      guia: () => openGuia(),
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
@@ -2152,7 +2156,9 @@ function openPresentacion() {
       'Primero, instálame', (esIOS() ? 'Desde la pantalla de inicio funciono como una app y tus datos se quedan guardados: en el navegador, si pasas una semana sin entrar, puede borrar lo que apuntes.' : 'Instalada, me abres desde mi icono como cualquier app, sin las barras del navegador.') + (sync?.token ? ' Y así puedo mandarte notificaciones.' : '')]]),
     ...(sync?.token ? [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
       'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Notificaciones.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
-      'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (Configuración → Datos) y guárdala donde quieras: yo te lo recuerdo. Si un día quieres usarme en varios dispositivos, mira Configuración → Avanzado.']]),
+      'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (Configuración → Datos) y guárdala donde quieras: yo te lo recuerdo.'],
+      [`<div class="in-extra">${[[IC.sync, 'En la nube y en todos tus dispositivos'], [IC.notif, 'Notificaciones cada mañana'], [IC.whatsapp, 'Y hasta un WhatsApp']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
+        'Y si quieres más', 'Con algo de configuración extra (una cuenta gratis de GitHub) puedo guardar tus datos en la nube, tenerlos iguales en todos tus dispositivos y avisarte cada mañana. Tienes la guía en Configuración → Avanzado.']]),
     [avatarNora('bien'), `Todo listo<span class="in-coma">${coma}</span>`, 'Empieza por una tarea o una lista. Si algo no queda claro, en Configuración → Ayuda tienes esta presentación y unos cuantos trucos.'],
   ];
   const el = document.createElement('div');
@@ -2231,6 +2237,37 @@ const TRUCOS = [
 ];
 function openTrucos() {
   openSheet({ cls: 'full', render: () => `${head('Trucos')}${TRUCOS.map(([g, l]) => `<div class="set-h">${g}</div>${l.map(([t, s]) => `<div class="truco"><b>${t}</b><div class="small">${s}</div></div>`).join('')}`).join('')}` });
+}
+// Configuración → Avanzado → Guía de configuración: lo necesario para sincronizar, desde cero (para quien no conoce GitHub)
+function openGuia() {
+  const paso = (n, x) => `<div><span>${n}</span><span class="tx">${x}</span></div>`;
+  openSheet({
+    cls: 'full',
+    render: () => `${head('Guía de configuración')}
+      <p class="small">Nora guarda tus datos en este dispositivo. Para tenerlos también en la nube y en todos tus dispositivos, se guardan en un repositorio <b>privado</b> de GitHub (gratis): solo tú puedes verlo y cada cambio queda en su historial, así que además es una copia de seguridad.</p>
+      <div class="set-h">1. Cuenta y repositorio</div>
+      <div class="in-pasos">${[
+        'Crea una cuenta en <b>github.com</b> (si no tienes).',
+        'Pulsa <b>+ → New repository</b>. Nombre: <b>nora-datos</b>. Marca <b>Private</b> y pulsa <b>Create repository</b>.',
+      ].map((x, i) => paso(i + 1, x)).join('')}</div>
+      <div class="set-h">2. La llave (token)</div>
+      <div class="in-pasos">${[
+        'En GitHub: tu foto → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.',
+        'Nombre: <b>nora</b>. Caducidad: la más larga que te deje.',
+        '<b>Repository access</b>: <i>Only select repositories</i> → <b>nora-datos</b>.',
+        '<b>Permissions</b> → <i>Contents</i>: <b>Read and write</b>.',
+        'Pulsa <b>Generate token</b> y copia el código (<i>github_pat_…</i>). Solo se ve una vez.',
+      ].map((x, i) => paso(i + 1, x)).join('')}</div>
+      <div class="set-h">3. Conectar Nora</div>
+      <div class="in-pasos">${[
+        'Configuración → Avanzado → <b>Sincronizar entre dispositivos</b>.',
+        'Escribe tu usuario de GitHub, <b>nora-datos</b> y el token, y pulsa <b>Conectar</b>.',
+        'En cada dispositivo, lo mismo. En el segundo te pregunta si usar los datos de la nube: <b>Aceptar</b> para quedarte con los del primero.',
+      ].map((x, i) => paso(i + 1, x)).join('')}</div>
+      <p class="small">El token se guarda solo en el dispositivo, nunca en las copias. Si caduca, Nora te avisa: crea otro y pégalo en el mismo sitio.</p>
+      <div class="set-h">Notificaciones y WhatsApp</div>
+      <p class="small">Los avisos de cada mañana los envía GitHub desde tu repositorio, así que además de lo anterior hacen falta unos programas (GitHub Actions) en él. Si los quieres, pide ayuda a quien te pasó Nora.</p>`,
+  });
 }
 function openPerfil() {
   let nombre = db.perfil.nombre || '';

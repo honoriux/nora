@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.4';
+const APP_VERSION = 'panel-2026-12-05.5';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -27,7 +27,7 @@ function defaultDB() {
     turnos: [],
     // Perfil: el nombre con el que Nora saluda (Configuración → Perfil y presentación)
     perfil: { u: 0, nombre: '' },
-    trabajo: { u: 0, 'año': new Date().getFullYear(), vacacionesTotales: 24, ausencias: [] }, // 22 de vacaciones + 2 de libre disposición
+    trabajo: { u: 0, 'año': new Date().getFullYear(), vacacionesTotales: 22, ausencias: [] }, // los 22 laborables de vacaciones del Estatuto (Álvaro tiene 24: 22 + 2 de libre disposición)
     // Configuración de los avisos por WhatsApp: la lee la Action diaria de panel-data (scripts/avisos.mjs)
     avisos: { u: 0, modo: 'diario', hitos: [7, 1], entrar: true, vencidas: 'lunes', hora: 7, sinFecha: 'lunes' },
     deleted: {},
@@ -71,7 +71,7 @@ function normalize() {
   // Ajustes del calendario: si no hay, los de antes (Sevilla, como días de vacaciones) a quien ya tenía días pedidos o
   // festivos puestos; si no, España y en su fecha. Sin tocar «u»: no cuenta como cambio y no pisa los de otro dispositivo.
   if (!db.trabajo.cal) db.trabajo.cal = db.trabajo.ausencias.length || Object.keys(db.trabajo.festivos || {}).length
-    ? { nacionales: true, autonomicos: true, sitio: 'sevilla', modo: 'bolsa' } : { nacionales: true, autonomicos: false, sitio: 'madrid', modo: 'fecha' };
+    ? { nacionales: true, autonomicos: true, sitio: 'sevilla', modo: 'bolsa' } : { nacionales: true, autonomicos: false, sitio: 'madrid', modo: 'fecha', empresa: false };
 }
 // Guarda un cambio hecho en este dispositivo: marca qué registros cambiaron (para sincronizar) y guarda.
 function save() { stamp(); saveRaw(); scheduleSync(); }
@@ -371,7 +371,7 @@ function viewHome() {
   // Listas marcadas para Inicio que tienen algo apuntado
   const enInicio = listasOrden().filter(l => l.inicio && quedan(l.id));
   const listas = enInicio.length ? `<h2 class="sec">Listas</h2>${enInicio.map(l => listaRow(l, true)).join('')}` : '';
-  return `${saludoInicio(lista)}${backupBanner()}${avisosBanner()}${pend}${listas}${gasto}`;
+  return `${saludoInicio(lista)}${instalarBanner()}${backupBanner()}${avisosBanner()}${pend}${listas}${gasto}`;
 }
 
 function openTareaForm(existing, preset = {}) {
@@ -630,6 +630,7 @@ const NACIONALES = [['01-01', 'Año Nuevo'], ['01-06', 'Epifanía del Señor'], 
 const EMPRESA = [['12-24', 'Nochebuena'], ['12-31', 'Nochevieja']];
 // Ajustes del calendario (Configuración → Calendario), en trabajo.cal (se sincroniza con el resto de «trabajo»):
 //  - nacionales: añadir solas las fiestas nacionales de España; autonomicos + sitio: las autonómicas y locales de ese sitio;
+//  - empresa: el 24 y el 31 de diciembre libres (si falta, sí: así estaba antes; a quien empieza, no);
 //  - modo: 'fecha' (se libran en su fecha: van con los no laborables) o 'bolsa' (la empresa las da como días que se piden
 //    cuando se quiera: se suman a los días libres del año; es el caso de Álvaro).
 const SITIOS = { sevilla: 'Sevilla', madrid: 'Madrid', badajoz: 'Badajoz' };
@@ -641,11 +642,11 @@ const quitado = f => !!db.trabajo.quitados?.[f];
 const noLaborables = y => noLaborablesTodos(y).filter(([f]) => !quitado(f));
 // Todos los fijos de un año según los ajustes, también los que caen en fin de semana (sin repetir fecha)
 function noLabBase(y) {
-  const c = cal(), k = `${y}|${c.nacionales !== false}|${c.modo}|${c.autonomicos ? c.sitio : ''}`;
+  const c = cal(), k = `${y}|${c.nacionales !== false}|${c.empresa !== false}|${c.modo}|${c.autonomicos ? c.sitio : ''}`;
   if (_noLab[k]) return _noLab[k];
   const vs = pascua(y); vs.setDate(vs.getDate() - 2);
   const l = [...(c.nacionales !== false ? [...NACIONALES.map(([md, n]) => [`${y}-${md}`, n, 'nacional']), [dayKey(vs), 'Viernes Santo', 'nacional']] : []),
-    ...EMPRESA.map(([md, n]) => [`${y}-${md}`, n, 'empresa']),
+    ...(c.empresa !== false ? EMPRESA.map(([md, n]) => [`${y}-${md}`, n, 'empresa']) : []),
     ...(c.modo === 'fecha' && c.autonomicos && SITIOS[c.sitio] ? festivosSitio(c.sitio, y) : [])];
   const vistos = new Set();
   return _noLab[k] = l.filter(([f]) => !vistos.has(f) && vistos.add(f)).sort((a, b) => a[0].localeCompare(b[0]));
@@ -821,9 +822,9 @@ function openAusForm(existing, preset = {}) {
       ${unDia() && !fes ? `<button class="set-row" data-act="medio"><span class="t">Medio día</span><span class="switch ${f.medio ? 'on' : ''}"></span></button>` : ''}
       ${f.desde && !fes ? `<div class="small" style="padding:8px 0">${f.hasta && f.hasta < f.desde ? '<span class="red">La fecha final es anterior a la inicial.</span>'
         : cal().turnos ? `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día' : plural(n, 'día', 'días')} (con turnos cuentan todos los días).`
-        : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día laborable' : plural(n, 'día laborable', 'días laborables')} (sin fines de semana, fiestas nacionales ni 24 y 31 de diciembre).`}</div>` : ''}
+        : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día laborable' : plural(n, 'día laborable', 'días laborables')} (sin fines de semana ni días no laborables).`}</div>` : ''}
       ${fes || otro ? '' : `<div class="frow"><span>Cuenta para</span><span class="v">Días de ${f['año']} ›</span><select class="overlay" data-on="año">${años.map(a => `<option value="${a}" ${a === f['año'] ? 'selected' : ''}>Días de ${a}</option>`).join('')}</select></div>`}
-      ${fes ? '<div class="small" style="padding:6px 0">Un día no laborable que no sale solo, como las fiestas nacionales o el 24 y 31 de diciembre: se ve en rojo y no descuenta de ningún sitio.</div>'
+      ${fes ? '<div class="small" style="padding:6px 0">Un día no laborable que no sale solo (por ejemplo, la fiesta de tu pueblo): se ve en rojo y no descuenta de ningún sitio.</div>'
         : otro ? '<div class="small" style="padding:6px 0">No descuenta de tus días libres; en el calendario se ve en su propio color.</div>'
         : `<div class="frow"><span>Estado</span><span class="v">${ESTADOS[f.estado]} ›</span><select class="overlay" data-on="estado">${Object.entries(ESTADOS_ELEGIR).map(([k, l]) => `<option value="${k}" ${k === f.estado ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
       <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">Guardar</button></div>`;
@@ -914,6 +915,7 @@ function openAjustesCal() {
     cls: 'full',
     render: () => { const c = cal(); return `${head('Calendario')}
       <button class="set-row" data-act="nac"><span class="t">Fiestas nacionales<div class="small">Las de toda España, solas cada año.</div></span><span class="switch ${c.nacionales !== false ? 'on' : ''}"></span></button>
+      <button class="set-row" data-act="emp"><span class="t">Nochebuena y Nochevieja<div class="small">El 24 y el 31 de diciembre libres, como dan muchas empresas.</div></span><span class="switch ${c.empresa !== false ? 'on' : ''}"></span></button>
       <button class="set-row" data-act="aut"><span class="t">Festivos autonómicos y locales<div class="small">Los de tu comunidad y tu ciudad, solos cada año.</div></span><span class="switch ${c.autonomicos ? 'on' : ''}"></span></button>
       ${c.autonomicos ? `<div class="frow"><span>Dónde</span><span class="v">${SITIOS[c.sitio] || 'Elige'} ›</span><select class="overlay" data-on="sitio">${Object.entries(SITIOS).map(([k, l]) => `<option value="${k}" ${k === c.sitio ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`
         : `<p class="small">Si tu ciudad no está, déjalo desactivado y añade cada festivo con + → Pedir días → Festivo${c.modo === 'bolsa' ? ', o pon cuántos son en Calendario → Lista → Días libres → Editar' : ''}.</p>`}
@@ -923,6 +925,7 @@ function openAjustesCal() {
       <p class="small">Cualquier día que no cuadre (porque ese año se trabaja o la regla no acierta) se quita en Calendario → Lista → No laborables.</p>`; },
     actions: {
       nac: (t, s) => cambia(s, { nacionales: cal().nacionales === false }),
+      emp: (t, s) => cambia(s, { empresa: cal().empresa === false }),
       aut: (t, s) => cambia(s, { autonomicos: !cal().autonomicos, sitio: cal().sitio || 'madrid' }),
       sitio: (t, s) => cambia(s, { sitio: t.value }),
       modo: (t, s) => cambia(s, { modo: t.dataset.m }),
@@ -1321,6 +1324,17 @@ function openSettings() {
   nuevaVersion = null;
   if (notifActiva === null) comprobarNotif().then(() => sheets.forEach(x => x.live && x.refreshLive()));
   comprobarVersion().then(() => sheets.forEach(x => x.live && x.refreshLive()));
+  // Sincronización y avisos: a la vista si ya hay sincronización; si no, plegados al final en «Avanzado» (para quien
+  // usa Nora solo en su dispositivo no hacen falta, y sin GitHub los avisos no pueden funcionar)
+  let verAvanzado = false;
+  const avanzado = () => `      <div class="set-h">Sincronización</div>
+      <button class="set-row" data-act="syncSetup"><span class="ic">${IC.sync}</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
+      ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">${IC.ahora}</span><span class="t">Sincronizar ahora</span></button>
+        <button class="set-row" data-act="monthly"><span class="ic">${IC.copias}</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
+      <div class="set-h">Notificaciones</div>
+      <button class="set-row" data-act="notifSetup"><span class="ic">${IC.notif}</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
+      <button class="set-row" data-act="avisosSetup"><span class="ic">${IC.whatsapp}</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
+`;
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   openSheet({
     cls: 'full',
@@ -1329,16 +1343,10 @@ function openSettings() {
       <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
       <div class="set-h">Apariencia</div>
       <div class="set-row"><span class="ic">${IC.tema}</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
-      <div class="set-h">Sincronización</div>
-      <button class="set-row" data-act="syncSetup"><span class="ic">${IC.sync}</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
-      ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">${IC.ahora}</span><span class="t">Sincronizar ahora</span></button>
-        <button class="set-row" data-act="monthly"><span class="ic">${IC.copias}</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
+      ${sync?.token ? avanzado() : ''}
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
       <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
-      <div class="set-h">Notificaciones</div>
-      <button class="set-row" data-act="notifSetup"><span class="ic">${IC.notif}</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
-      <button class="set-row" data-act="avisosSetup"><span class="ic">${IC.whatsapp}</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
       <div class="set-h">Savey (gastos)</div>
       <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, valor neto, CSV…</div></span>›</button>
       <div class="set-h">Datos</div>
@@ -1349,12 +1357,15 @@ function openSettings() {
       <button class="set-row" data-act="presentacion"><span class="ic">${IC.presentacion}</span><span class="t">Ver la presentación</span>›</button>
       <button class="set-row" data-act="trucos"><span class="ic">${IC.trucos}</span><span class="t">Trucos<div class="small">Lo que no se ve a simple vista</div></span>›</button>
       <button class="set-row" data-act="pistas"><span class="ic">${IC.pistas}</span><span class="t">Volver a ver las pistas<div class="small">Salen otra vez la primera vez que entres en cada pantalla</div></span></button>
+      ${sync?.token ? '' : `<button class="fold" data-act="verAvanzado">${verAvanzado ? '▾' : '▸'} Avanzado: sincronización y avisos</button>
+        ${verAvanzado ? `<p class="small" style="margin:0 4px 6px">Sincronizar entre dispositivos y recibir avisos necesita una cuenta de GitHub (gratis). Sin ella, Nora funciona igual en este dispositivo: haz copias de seguridad de vez en cuando.</p>${avanzado()}` : ''}`}
       <div class="set-h">Acerca de</div>
       <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
 `,
     actions: {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
+      verAvanzado: (t, s) => { verAvanzado = !verAvanzado; s.refresh(); },
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
@@ -1405,7 +1416,7 @@ function openAvisos() {
   openSheet({
     cls: 'full',
     render: () => `${head('Avisos por WhatsApp')}
-      <p class="small">Cada día a la hora que elijas te llega un WhatsApp con las tareas de hoy, las vencidas y las que se acercan, si hay alguna. Solo lleva títulos y fechas, nunca notas. Lo envía GitHub desde panel-data con CallMeBot (se configura una vez, siguiendo el LEEME).</p>
+      <p class="small">Cada día a la hora que elijas te llega un WhatsApp con las tareas de hoy, las vencidas y las que se acercan, si hay alguna. Solo lleva títulos y fechas, nunca notas. Lo envía GitHub desde tu repositorio de datos con CallMeBot (se configura una vez, siguiendo el LEEME de Nora en GitHub).</p>
       ${estado()}
       <div class="frow"><span>Hora</span><span class="v">${horaTxt(f.hora)} ›</span><select class="overlay" data-on="hora">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === f.hora ? 'selected' : ''}>${horaTxt(h)}</option>`).join('')}</select></div>
       <p class="small">GitHub suele lanzarlo con unos minutos de retraso. Si un intento falla, lo repite cada hora ese mismo día.</p>
@@ -1451,6 +1462,36 @@ const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\
 const deB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 const pushPosible = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const esInstalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+/* Instalar Nora. En iPhone y iPad, Safari borra lo guardado por una web si pasan 7 días sin abrirla; instalada en la
+   pantalla de inicio, no. Por eso en iOS sin instalar sale un aviso en Inicio (se puede posponer una semana). En Chrome
+   y Edge el navegador ofrece su propio botón (beforeinstallprompt), que se usa en la hoja de instalar si está. */
+let pedirInstalar = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedirInstalar = e; });
+addEventListener('appinstalled', () => { pedirInstalar = null; render(); });
+const INSTALAR_KEY = 'panel.instalar.pospuesto';
+function pasosInstalar() {
+  const p = esIOS() ? ['Toca <b>Compartir</b> en la barra del navegador', 'Elige <b>«Añadir a pantalla de inicio»</b>', 'Ábreme desde mi icono']
+    : /Android/.test(navigator.userAgent) ? ['Abre el menú <b>⋮</b> del navegador', 'Elige <b>«Instalar aplicación»</b> o «Añadir a pantalla de inicio»', 'Ábreme desde mi icono']
+      : ['Pulsa el icono de <b>instalar</b> de la barra de direcciones (o el menú del navegador)', 'Elige <b>«Instalar Nora»</b>', 'Ábreme desde mi icono o el menú de inicio'];
+  return `<div class="in-pasos">${p.map((x, i) => `<div><span>${i + 1}</span><span class="tx">${x}</span></div>`).join('')}</div>`;
+}
+function instalarBanner() {
+  if (esInstalada() || !esIOS() || Date.now() < +(localStorage.getItem(INSTALAR_KEY) || 0)) return '';
+  return `<button class="banner" data-act="instalar">📲 <span>Instálame en la pantalla de inicio para no perder lo que apuntas. <b>Toca para ver cómo.</b></span></button>`;
+}
+function openInstalar() {
+  openSheet({
+    render: () => `${head('Instálame')}
+      <p class="small" style="margin-bottom:14px">${esIOS() ? 'Abierta en el navegador, si pasas una semana sin entrar, Safari puede borrar lo que hayas apuntado. Desde la pantalla de inicio funciono como una app, tus datos se quedan guardados y puedo mandarte notificaciones.' : 'Instalada, me abres desde mi icono como cualquier app, sin barras del navegador, y puedo mandarte notificaciones.'}</p>
+      ${pedirInstalar ? '' : pasosInstalar()}
+      <div class="form-foot">${pedirInstalar ? '<button class="btn navy" data-act="ya">Instalar ahora</button>' : ''}${esIOS() ? '<button class="btn ghost" data-act="luego">Recuérdamelo en una semana</button>' : ''}</div>`,
+    actions: {
+      ya: async (t, s) => { const e = pedirInstalar; if (!e) return; e.prompt(); const r = await e.userChoice.catch(() => null); if (r?.outcome === 'accepted') { pedirInstalar = null; s.close(); } },
+      luego: (t, s) => { localStorage.setItem(INSTALAR_KEY, String(Date.now() + 7 * 864e5)); s.close(); render(); },
+    },
+  });
+}
 let notifActiva = null; // null = sin comprobar
 async function comprobarNotif() {
   try { notifActiva = pushPosible() && Notification.permission === 'granted' && !!(await (await navigator.serviceWorker.ready).pushManager.getSubscription()); }
@@ -1474,7 +1515,7 @@ async function escribirNotif(cambiar, mensaje) {
   throw new Error('GitHub no ha dejado guardarlo; inténtalo otra vez');
 }
 async function activarNotif() {
-  if (!sync?.token) throw new Error('Primero conecta la sincronización con panel-data (Configuración → Sincronización).');
+  if (!sync?.token) throw new Error('Primero conecta la sincronización (Configuración → Sincronización).');
   // El permiso se pide lo primero, en el mismo toque (el iPhone lo exige)
   if (await Notification.requestPermission() !== 'granted') throw new Error('No has dado permiso. Puedes darlo en Ajustes del iPhone → Notificaciones → Nora.');
   const reg = await navigator.serviceWorker.ready;
@@ -1506,7 +1547,7 @@ function openNotificaciones() {
       <div class="set-row"><span class="t">En este dispositivo<div class="small">${esc(textoNotif())}</div></span></div>
       ${!pushPosible() ? `<p class="small">${/iPhone|iPad/.test(navigator.userAgent) ? 'En el iPhone, las notificaciones solo funcionan abriendo Nora desde su icono de la pantalla de inicio (Safari → Compartir → Añadir a pantalla de inicio), con iOS 16.4 o posterior.' : 'Prueba con Edge o Chrome, o con Nora instalada como app.'}</p>` : ''}
       ${pushPosible() && notifActiva ? '<button class="set-row" data-act="probar"><span class="t">Ver cómo se ve<div class="small">Muestra una notificación de ejemplo en este dispositivo</div></span>›</button>' : ''}
-      <p class="small">Para probar el envío de verdad: en GitHub, panel-data → Actions → Avisos por WhatsApp → Run workflow (manda también el WhatsApp de prueba).</p>
+      <p class="small">Para probar el envío de verdad: en GitHub, tu repositorio de datos → Actions → Avisos por WhatsApp → Run workflow (manda también el WhatsApp de prueba).</p>
       <div class="form-foot">${pushPosible() && Notification.permission !== 'denied' ? (notifActiva
         ? `<button class="btn ghost" data-act="off" ${ocupado ? 'disabled' : ''}>Desactivar</button>`
         : `<button class="btn navy" data-act="on" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Activando…' : 'Activar en este dispositivo'}</button>`) : ''}</div>`,
@@ -1565,7 +1606,8 @@ function restoreBackup(text) {
   sheets.slice().forEach(closeSheet); render(); toast('Copia restaurada');
 }
 function backupBanner() {
-  if (!db.tareas.length && !db.trabajo.ausencias.length) return '';
+  // Con algo apuntado en cualquier sección (también quien solo usa Gastos o Listas)
+  if (!db.tareas.length && !db.trabajo.ausencias.length && !db.elementos.length && !(db.turnos || []).length && Savey.sinMovimientos()) return '';
   if (sync?.token) {
     // Con sincronización, GitHub ya guarda una copia de todo (y su historial): solo avisar si lleva días sin sincronizar
     const ls = sync.lastSync ? new Date(sync.lastSync) : null;
@@ -1595,6 +1637,7 @@ const mainActions = {
   avisosSetup: () => openAvisos(),
   settings: () => openSettings(),
   backup: () => exportBackup(),
+  instalar: () => openInstalar(),
   filtroTareas: t => { ui.filtroTareas = t.dataset.f; render(); },
   nuevoGasto: () => Savey.nuevo(),
   irGastos: () => { Savey.irAlMes(); ui.tab = 'gastos'; render(); window.scrollTo(0, 0); },
@@ -1827,7 +1870,7 @@ async function pullRemote(cfg = sync) {
   const { sha, text } = await getFile(SYNC_FILE, cfg);
   if (text === null) return { sha, data: null };
   const data = JSON.parse(text);
-  if (!esDePanel(data)) throw new Error('El datos.json del repositorio no es de Nora. Revisa que el repositorio sea panel-data');
+  if (!esDePanel(data)) throw new Error('El datos.json del repositorio no es de Nora. Revisa que sea el repositorio de datos de Nora');
   return { sha, data };
 }
 
@@ -1997,7 +2040,7 @@ function syncStatus() {
   return 'Sincronizado ' + (m < 1 ? 'ahora mismo' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : longDate(new Date(sync.lastSync)));
 }
 function openSyncSetup() {
-  const f = { owner: sync?.owner || '', repo: sync?.repo || 'panel-data', token: sync?.token || '' };
+  const f = { owner: sync?.owner || '', repo: sync?.repo || 'nora-datos', token: sync?.token || '' };
   let busy = false;
   openSheet({
     cls: 'full',
@@ -2006,7 +2049,8 @@ function openSyncSetup() {
       <div class="field"><label>Usuario de GitHub</label><input data-input="owner" value="${esc(f.owner)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <div class="field"><label>Repositorio privado</label><input data-input="repo" value="${esc(f.repo)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <div class="field"><label>Token</label><input data-input="token" type="password" value="${esc(f.token)}" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-      <p class="small">El token se guarda solo en este dispositivo y no se incluye en las copias de seguridad. Usa uno distinto del de Savey, con acceso solo a este repositorio.</p>
+      ${sync?.token ? '' : '<p class="small">Antes, en GitHub: crea un repositorio <b>privado</b> vacío (por ejemplo, nora-datos) y un token <i>fine-grained</i> con acceso solo a ese repositorio y permiso <i>Contents: Read and write</i>.</p>'}
+      <p class="small">El token se guarda solo en este dispositivo y no se incluye en las copias de seguridad.</p>
       <div class="form-foot">${sync?.token ? '<button class="btn ghost" data-act="off">Desconectar</button>' : ''}<button class="btn navy" data-act="connect">${busy ? 'Conectando…' : sync?.token ? 'Guardar' : 'Conectar'}</button></div>`,
     actions: {
       owner: t => f.owner = t.value.trim(), repo: t => f.repo = t.value.trim(), token: t => f.token = t.value.trim(),
@@ -2017,7 +2061,7 @@ function openSyncSetup() {
       connect: async (t, s) => {
         if (busy) return;
         if (!f.owner || !f.repo || !f.token) return toast('Rellena los tres campos');
-        if (/^savey/i.test(f.repo)) return alert('Ese es el repositorio de Savey. Nora usa su propio repositorio (panel-data) y nunca escribe en el de Savey.');
+        if (/^savey/i.test(f.repo)) return alert('Ese es el repositorio de Savey. Nora usa su propio repositorio (por ejemplo, nora-datos) y nunca escribe en el de Savey.');
         const cfg = { owner: f.owner, repo: f.repo, token: f.token };
         busy = true; s.refresh();
         try {
@@ -2104,10 +2148,11 @@ function openPresentacion() {
       'Tus días libres, contados', 'Pide vacaciones, mira cuántos días te quedan y ten a la vista festivos, turnos y tareas de cada mes.'],
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
       'Y tus gastos', 'Apunta un gasto en segundos con el botón +. Cada mes ves cuánto llevas y en qué se va.'],
-    ...(esInstalada() ? [] : [[`<div class="in-pasos"><div><span>1</span>Toca Compartir en el navegador</div><div><span>2</span>«Añadir a pantalla de inicio»</div><div><span>3</span>Ábreme desde mi icono</div></div>`,
-      'Primero, instálame', 'Desde la pantalla de inicio funciono como una app y puedo mandarte notificaciones. Abierta en el navegador no puedo avisarte.']]),
-    [`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
-      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Notificaciones.'],
+    ...(esInstalada() ? [] : [[pasosInstalar(),
+      'Primero, instálame', esIOS() ? 'Desde la pantalla de inicio funciono como una app, tus datos se quedan guardados y puedo mandarte notificaciones. En el navegador, si pasas una semana sin entrar, Safari puede borrar lo que apuntes.' : 'Instalada, me abres desde mi icono como cualquier app y puedo mandarte notificaciones.']]),
+    ...(sync?.token ? [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
+      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Notificaciones.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
+      'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (Configuración → Datos) y guárdala donde quieras: yo te lo recuerdo. Si un día quieres usarme en varios dispositivos, mira Configuración → Avanzado.']]),
     [avatarNora('bien'), `Todo listo<span class="in-coma">${coma}</span>`, 'Empieza por una tarea o una lista. Si algo no queda claro, en Configuración → Ayuda tienes esta presentación y unos cuantos trucos.'],
   ];
   const el = document.createElement('div');
@@ -2198,6 +2243,7 @@ function openPerfil() {
 }
 
 /* ---------------- Arranque ---------------- */
+navigator.storage?.persist?.().catch(() => { }); // pide al navegador que no borre los datos cuando necesite espacio
 load();
 if (!mantenerUi) reiniciarUi();
 if (!visto('panel.presentacion')) setTimeout(openPresentacion, 300); // la primera vez en este dispositivo

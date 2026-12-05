@@ -396,3 +396,7 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .set-row .ic { display: inline-flex; align-items: center; justify-content: center; }
 .set-row .ic svg { width: 21px; height: 21px; }
 .picklist button svg { width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; color: var(--accent); }
+.in-pasos span.tx { width: auto; height: auto; background: none; color: inherit; display: block; font-weight: 400; border-radius: 0; flex: 1; }
+.sheet .in-pasos { margin-bottom: 6px; }
+.in-copia { width: 100%; pointer-events: none; }
+.in-copia .banner { margin: 0; text-align: left; }

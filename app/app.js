@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.1';
+const APP_VERSION = 'panel-2026-12-06.2';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2567,8 +2567,23 @@ function openTrucos() {
   openSheet({ cls: 'full', render: () => `${head('Trucos')}${TRUCOS.map(([g, l]) => `<div class="set-h">${g}</div>${l.map(([t, s]) => `<div class="truco"><b>${t}</b><div class="small">${s}</div></div>`).join('')}`).join('')}` });
 }
 // Configuración → Avanzado → Guía de configuración: lo necesario para sincronizar, desde cero (para quien no conoce GitHub)
+// Cargador de los widgets (lo que se pega una vez en Scriptable; el mismo que en el LEEME): descarga el widget de Pages
+const CARGADOR_WIDGET = `// Nora · widgets (cargador): descarga la última versión del widget y la ejecuta.
+// Desde Atajos usa la copia del iPhone (más rápido); los widgets la mantienen al día.
+const fm = FileManager.local(), ruta = fm.joinPath(fm.documentsDirectory(), 'nora-widget.js');
+if (!(args.shortcutParameter && fm.fileExists(ruta))) try {
+  const r = new Request('https://honoriux.github.io/panel/widgets/nora-widget.js?v=' + Date.now());
+  const code = await r.loadString();
+  if (r.response.statusCode === 200 && code.includes('NORA_WIDGET')) fm.writeString(ruta, code);
+} catch (e) {}
+await importModule(ruta).run();`;
+// Atajo de gastos para compartir (iCloud, con «Preguntas de importación» para usuario, repositorio y token). Vacío: la guía
+// explica cómo montarlo a mano.
+const ATAJO_GASTO_URL = '';
 function openGuia() {
   const paso = (n, x) => `<div><span>${n}</span><span class="tx">${x}</span></div>`;
+  const usuario = sync?.owner ? esc(sync.owner) : 'TU_USUARIO', repo = sync?.repo ? esc(sync.repo) : 'nora-datos';
+  const api = `https://api.github.com/repos/${usuario}/${repo}/contents`;
   // Enlaces a GitHub con el formulario ya rellenado (parámetros documentados por GitHub: /new y personal-access-tokens/new)
   const enlace = (url, texto) => `<a class="enlace" href="${url}" target="_blank" rel="noopener">${texto}</a>`;
   openSheet({
@@ -2609,8 +2624,42 @@ function openGuia() {
         'Crea otro, <b>CALLMEBOT_APIKEY</b>, con la apikey que te dio CallMeBot.',
         'Listo: el siguiente aviso llega también por WhatsApp. Puedes probarlo con <b>Enviar un aviso de prueba</b>.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
-      <p class="small">GitHub da 2.000 minutos gratis al mes para las Actions de un repositorio privado; los avisos gastan unos 1.100.</p>`,
-    actions: { conectar: () => openSyncSetup(), acciones: () => sync?.token ? openAcciones() : toast('Primero conecta Nora (paso 3)') },
+      <p class="small">GitHub da 2.000 minutos gratis al mes para las Actions de un repositorio privado; los avisos gastan unos 1.100.</p>
+      <div class="set-h">6. Widgets del iPhone</div>
+      <p class="small">Tus tareas y el calendario del mes en la pantalla de inicio (y las tareas en la de bloqueo), con lo que haya en tu repositorio. Funcionan con la app gratuita Scriptable.</p>
+      <div class="in-pasos">${[
+        `Instala ${enlace('https://apps.apple.com/app/scriptable/id1405459188', 'Scriptable')} desde la App Store.`,
+        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora-widget&description=Widgets+de+Nora&expires_in=none&contents=read', 'Crea un token de solo lectura')} (ya viene rellenado). En <b>Repository access</b>, <i>Only select repositories</i> → <b>${repo}</b>, y <b>Generate token</b>.`,
+        'En Scriptable, pulsa <b>+</b>, llama al script <b>Nora</b> y pega esto: <button class="enlace" data-act="copiarCargador">Copiar</button>',
+        'Ejecútalo (el botón de reproducir, abajo) → <b>Configurar</b>: tu usuario de GitHub, <b>' + repo + '</b> y el token de solo lectura.',
+        'En la pantalla de inicio, mantén pulsado → <b>+</b> → Scriptable → elige el tamaño → <b>Editar widget</b>: <i>Script</i> = <b>Nora</b> y <i>Parámetro</i> = <b>tareas</b> o <b>mes</b>. Añade <b>claro</b> para el tema claro (por ejemplo, <i>mes claro</i>).',
+      ].map((x, i) => paso(i + 1, x)).join('')}</div>
+      <pre class="codigo">${esc(CARGADOR_WIDGET)}</pre>
+      <p class="small">El cargador descarga siempre la última versión del widget: no hay que volver a pegarlo. Se actualizan cada 15 minutos, más o menos (lo decide el iPhone).</p>
+      <div class="set-h">7. Atajo para apuntar gastos</div>
+      <p class="small">Un gasto en dos toques desde la pantalla de bloqueo, el botón de acción o el Centro de control, sin abrir Nora: eliges la categoría, el importe y una nota. Se guarda en tu repositorio y aparece en Gastos (en la primera de tus cuentas) la próxima vez que Nora sincronice.</p>
+      ${ATAJO_GASTO_URL ? `<div class="in-pasos">${[
+        `${enlace(ATAJO_GASTO_URL, 'Añade el atajo')} en la app Atajos.`,
+        `Te pregunta tu usuario de GitHub, el repositorio (<b>${repo}</b>) y un token: sirve el mismo de Nora (<i>Contents: Read and write</i>).`,
+        'Ponlo donde quieras: pantalla de bloqueo, botón de acción o Centro de control.',
+      ].map((x, i) => paso(i + 1, x)).join('')}</div>` : `<div class="in-pasos">${[
+        'En la app <b>Atajos</b>, crea un atajo nuevo llamado <b>Gasto</b>. Donde pone <i>TOKEN</i>, pega el mismo token de Nora.',
+        `<b>Obtener contenido de URL</b>: <i>${api}/categorias.txt</i>, método GET, cabeceras <i>Authorization</i> = <i>Bearer TOKEN</i> y <i>Accept</i> = <i>application/vnd.github.raw+json</i>.`,
+        '<b>Dividir texto</b> por saltos de línea y <b>Elegir de la lista</b> (indicación: «¿En qué?»).',
+        '<b>Solicitar entrada</b> de tipo número con decimales («Importe») y otra de texto («Nota», se puede dejar vacía).',
+        '<b>Texto</b>, en tres líneas: el importe, el elemento elegido y la nota. Luego <b>Codificar</b> en Base64, sin saltos de línea.',
+        '<b>Fecha actual</b> y <b>Formatear fecha</b> con el formato personalizado <i>yyyyMMddHHmmssSSS</i>.',
+        `<b>Obtener contenido de URL</b>: <i>${api}/entradas/</i> + la fecha formateada + <i>.txt</i>, método <b>PUT</b>, las mismas cabeceras pero con <i>Accept</i> = <i>application/vnd.github+json</i>, y cuerpo JSON con <i>message</i> = <i>Gasto rápido</i> y <i>content</i> = el texto codificado.`,
+        '<b>Mostrar notificación</b>: «Apuntado ✓» con el importe y la categoría. Y ponlo donde quieras: pantalla de bloqueo, botón de acción o Centro de control.',
+      ].map((x, i) => paso(i + 1, x)).join('')}</div>`}
+      <p class="small">Las categorías salen en el orden de Gastos → ☰ → Categorías: Nora deja la lista en tu repositorio cada vez que sincroniza. El token queda dentro del atajo: no lo compartas con él dentro.</p>
+      <div class="set-h">Google Calendar (avanzado)</div>
+      <p class="small">Nora también puede llevar tus tareas y días libres a Google Calendar y traer de allí cumpleaños y eventos. Hace falta crear una cuenta de servicio en Google Cloud, así que es para quien se maneje con eso: ${enlace('https://github.com/honoriux/panel/blob/main/LEEME.md#6-google-calendar', 'los pasos están aquí')}.</p>`,
+    actions: {
+      conectar: () => openSyncSetup(),
+      acciones: () => sync?.token ? openAcciones() : toast('Primero conecta Nora (paso 3)'),
+      copiarCargador: async () => { try { await navigator.clipboard.writeText(CARGADOR_WIDGET); toast('Copiado: pégalo en Scriptable'); } catch (e) { alert('No se ha podido copiar: mantén pulsado el texto de abajo para copiarlo.'); } },
+    },
   });
 }
 function openPerfil() {

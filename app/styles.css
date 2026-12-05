@@ -403,7 +403,7 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .set-row .ic { display: inline-flex; align-items: center; justify-content: center; }
 .set-row .ic svg { width: 21px; height: 21px; }
 .picklist button svg { width: 20px; height: 20px; vertical-align: -4px; margin-right: 10px; color: var(--accent); }
-.in-pasos span.tx { width: auto; height: auto; background: none; color: inherit; display: block; font-weight: 400; border-radius: 0; flex: 1; }
+.in-pasos span.tx { overflow-wrap: anywhere; min-width: 0; width: auto; height: auto; background: none; color: inherit; display: block; font-weight: 400; border-radius: 0; flex: 1; }
 .sheet .in-pasos { margin-bottom: 6px; }
 .in-copia { width: 100%; pointer-events: none; }
 .in-copia .banner { margin: 0; text-align: left; }
@@ -447,3 +447,5 @@ html.con-nota #tabbar { z-index: 21; }
 #notaCuerpo[hidden], .nota-ver[hidden] { display: none; }
 .nota-ver.ph { color: var(--muted); }
 .nota-ver a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+/* Guía: código para copiar (el cargador de los widgets) */
+pre.codigo { font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 6px 0; overflow-x: auto; white-space: pre; -webkit-user-select: text; user-select: text; }

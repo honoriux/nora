@@ -108,9 +108,9 @@ function leerConfig() { try { return Keychain.contains(CLAVE) ? JSON.parse(Keych
 async function configurar(previa) {
   const a = new Alert();
   a.title = 'Widget de Nora';
-  a.message = 'Para leer tus tareas hace falta un token de GitHub de SOLO LECTURA de panel-data (Contents: Read-only). Se guarda solo en el llavero de este iPhone.';
-  a.addTextField('Usuario de GitHub', previa?.owner || 'honoriux');
-  a.addTextField('Repositorio', previa?.repo || 'panel-data');
+  a.message = 'Para leer tus tareas hace falta un token de GitHub de SOLO LECTURA de tu repositorio de datos de Nora (Contents: Read-only). Se guarda solo en el llavero de este iPhone.';
+  a.addTextField('Usuario de GitHub', previa?.owner || '');
+  a.addTextField('Repositorio', previa?.repo || 'nora-datos');
   a.addSecureTextField('Token (github_pat_…)', '');
   a.addAction('Guardar'); a.addCancelAction('Cancelar');
   if (await a.presentAlert() === -1) return previa;

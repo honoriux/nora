@@ -1166,6 +1166,23 @@ return {
   restablecer: () => { db = { ...defaultDB(), settings: db.settings }; normalize(); save(); render(); },
   onCambio: f => { alCambiar = f; },
   // Texto de categorias.txt para el atajo de gastos: las de gasto, sin ocultas, en el orden de Nora, una por línea
+  // Gasto del buzón del atajo (entradas/<nombre>.txt: importe, categoría y nota): la misma regla que
+  // entradas-logica.mjs de panel-data (mismo id «at…», así no se duplica cuando la Action lo procese después).
+  // Devuelve 'nuevo', 'repetido' o 'error' (los que no entiende se dejan a la Action, que los aparta).
+  desdeBuzon: (texto, nombre, fecha) => {
+    const [imp = '', cat = '', ...resto] = String(texto).replace(/^﻿/, '').split(/\r?\n/);
+    const n = imp.replace(/[\s€]/g, '');
+    const cents = Math.round(parseFloat(n.includes(',') ? n.replace(/\./g, '').replace(',', '.') : n) * 100);
+    const nc = cat.trim(), c = db.categories.find(x => x.type === 'expense' && (`${x.icon || '❔'} ${x.name}` === nc || x.name === nc));
+    const porOrden = l => l.map((x, i) => [x, i]).sort((a, b) => (a[0].orden ?? 1000 + a[1]) - (b[0].orden ?? 1000 + b[1])).map(([x]) => x);
+    const acc = porOrden(db.accounts.filter(a => a.personal !== false))[0];
+    if (!(cents > 0) || !c || !acc) return 'error';
+    const id = 'at' + nombre.replace(/[^0-9A-Za-z]/g, '').slice(-24);
+    if (db.transactions.some(t => t.id === id) || db.deleted?.[id]) return 'repetido';
+    db.transactions.push({ id, type: 'expense', amount: cents, cat: c.id, acc: acc.id, to: null, note: resto.join(' ').trim(), date: fecha, u: Date.now() });
+    save(); render();
+    return 'nuevo';
+  },
   categoriasTexto: () => catsDe('expense').filter(c => !c.hidden).map(c => `${c.icon || '❔'} ${c.name}`).join('\n'),
   // Última pasada con savey-data antes de retirar su sincronización (para no perder lo apuntado allí, p. ej. con el atajo)
   migrarFinal: async () => {

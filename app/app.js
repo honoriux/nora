@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.3';
+const APP_VERSION = 'panel-2026-12-05.4';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1907,6 +1907,7 @@ async function syncNow() {
   if (syncing) { syncAgain = true; return; }
   syncing = true; let changed = false; const bannerAntes = avisosBanner();
   try {
+    await leerBuzon();
     for (let attempt = 0; ; attempt++) {
       const { sha, data } = await pullRemote();
       conGastos();
@@ -1922,7 +1923,6 @@ async function syncNow() {
     }
     sync.lastSync = new Date().toISOString(); sync.lastError = null; sync.gastosUnidos = true;
     await leerEstadoAvisos();
-    revisarBuzon();
     publicarCategorias().catch(() => { }); // para el atajo de gastos; si falla, se reintenta en la próxima
     await monthlySnapshot();
   } catch (e) {
@@ -1933,19 +1933,27 @@ async function syncNow() {
     if (syncAgain) { syncAgain = false; scheduleSync(300); }
   }
 }
-/* Buzón del atajo de gastos: si al sincronizar aún queda algún gasto en entradas/ (la Action de panel-data tarda unos
-   segundos en pasarlo a datos.json), se vuelve a sincronizar poco después, hasta que el buzón quede vacío. Si no, al
-   abrir Nora justo después de apuntar con el atajo, el gasto no salía hasta la siguiente vez. */
-let buzonIntentos = 0, buzonTimer = null;
-async function revisarBuzon() {
+/* Buzón del atajo de gastos: al sincronizar, Nora lee ella misma lo que haya en entradas/ y lo apunta en el acto (la
+   Action de panel-data tarda unos 15 s en arrancar). Usa el mismo id que la Action (Savey.desdeBuzon), así que cuando
+   esta lo procese después no se duplica: solo borra el fichero. Lo que Nora no entiende se queda para la Action. */
+const buzonLeidos = new Set(); // ficheros ya mirados en esta sesión (para no pedirlos otra vez)
+async function leerBuzon() {
   try {
     const r = await gh('/contents/entradas');
-    const lista = r.ok ? await r.json() : [];
-    const hay = Array.isArray(lista) && lista.some(f => f.type === 'file' && f.name.endsWith('.txt'));
-    clearTimeout(buzonTimer); buzonTimer = null;
-    if (!hay) { buzonIntentos = 0; return; }
-    if (buzonIntentos < 15 && !document.hidden) { buzonIntentos++; buzonTimer = setTimeout(syncNow, 8000); } // unos 2 minutos como mucho
-  } catch (e) { }
+    if (!r.ok) return; // 404: buzón vacío
+    const lista = await r.json();
+    if (!Array.isArray(lista)) return;
+    for (const f of lista.filter(f => f.type === 'file' && f.name.endsWith('.txt')).sort((a, b) => a.name < b.name ? -1 : 1)) {
+      if (buzonLeidos.has(f.name)) continue;
+      const { text } = await getFile(`entradas/${f.name}`);
+      buzonLeidos.add(f.name);
+      if (text === null) continue;
+      const nombre = f.name.replace(/\.txt$/, ''), m = nombre.match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)(\d\d)(\d{3})?/);
+      // El nombre es la hora del iPhone al apuntarlo (yyyyMMddHHmmssSSS)
+      const fecha = (m ? new Date(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +m[6], +(m[7] || 0)) : new Date()).toISOString();
+      Savey.desdeBuzon(text, nombre, fecha);
+    }
+  } catch (e) { } // si falla, lo apuntará la Action
 }
 
 /* Resultado de los avisos por WhatsApp: la Action de panel-data lo guarda en avisos-estado.json en cada intento.
@@ -2199,7 +2207,7 @@ render();
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { ocultaDesde = Date.now(); if (syncTimer) syncNow(); Savey.alOcultar(); return; } // sube lo pendiente antes de que iOS congele la app
   if (ocultaDesde && Date.now() - ocultaDesde > REINICIO_MIN * 60e3 && !sheets.length) reiniciarUi(); // mucho rato fuera: como recién abierta
-  ocultaDesde = 0; buzonIntentos = 0;
+  ocultaDesde = 0;
   render(); // al volver a la app, recalcula los días restantes
   syncNow();
   Savey.alVolver(); // apunta los recurrentes que tocan y sincroniza con savey-data

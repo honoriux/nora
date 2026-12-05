@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.7';
+const APP_VERSION = 'panel-2026-12-05.8';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2241,32 +2241,33 @@ function openTrucos() {
 // Configuración → Avanzado → Guía de configuración: lo necesario para sincronizar, desde cero (para quien no conoce GitHub)
 function openGuia() {
   const paso = (n, x) => `<div><span>${n}</span><span class="tx">${x}</span></div>`;
+  // Enlaces a GitHub con el formulario ya rellenado (parámetros documentados por GitHub: /new y personal-access-tokens/new)
+  const enlace = (url, texto) => `<a class="enlace" href="${url}" target="_blank" rel="noopener">${texto}</a>`;
   openSheet({
     cls: 'full',
     render: () => `${head('Guía de configuración')}
       <p class="small">Nora guarda tus datos en este dispositivo. Para tenerlos también en la nube y en todos tus dispositivos, se guardan en un repositorio <b>privado</b> de GitHub (gratis): solo tú puedes verlo y cada cambio queda en su historial, así que además es una copia de seguridad.</p>
       <div class="set-h">1. Cuenta y repositorio</div>
       <div class="in-pasos">${[
-        'Crea una cuenta en <b>github.com</b> (si no tienes).',
-        'Pulsa <b>+ → New repository</b>. Nombre: <b>nora-datos</b>. Marca <b>Private</b> y pulsa <b>Create repository</b>.',
+        `Si no tienes cuenta en GitHub, ${enlace('https://github.com/signup', 'créala aquí')} (gratis).`,
+        `${enlace('https://github.com/new?name=nora-datos&visibility=private&description=Datos+de+Nora', 'Abre este enlace')}: ya viene con el nombre <b>nora-datos</b> y marcado como <b>Private</b>. Solo tienes que pulsar <b>Create repository</b>.`,
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <div class="set-h">2. La llave (token)</div>
       <div class="in-pasos">${[
-        'En GitHub: tu foto → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>.',
-        'Nombre: <b>nora</b>. Caducidad: la más larga que te deje.',
-        '<b>Repository access</b>: <i>Only select repositories</i> → <b>nora-datos</b>.',
-        '<b>Permissions</b> → <i>Contents</i>: <b>Read and write</b>.',
+        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=366&contents=write', 'Abre este enlace')}: ya viene con el nombre, un año de duración y el permiso <i>Contents: Read and write</i>.`,
+        'En <b>Repository access</b>, elige <i>Only select repositories</i> y busca <b>nora-datos</b>. Es lo único que hay que tocar.',
         'Pulsa <b>Generate token</b> y copia el código (<i>github_pat_…</i>). Solo se ve una vez.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <div class="set-h">3. Conectar Nora</div>
       <div class="in-pasos">${[
-        'Configuración → Avanzado → <b>Sincronizar entre dispositivos</b>.',
+        '<button class="enlace" data-act="conectar">Sincronizar entre dispositivos</button> (también en Configuración → Avanzado).',
         'Escribe tu usuario de GitHub, <b>nora-datos</b> y el token, y pulsa <b>Conectar</b>.',
         'En cada dispositivo, lo mismo. En el segundo te pregunta si usar los datos de la nube: <b>Aceptar</b> para quedarte con los del primero.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <p class="small">El token se guarda solo en el dispositivo, nunca en las copias. Si caduca, Nora te avisa: crea otro y pégalo en el mismo sitio.</p>
       <div class="set-h">Notificaciones y WhatsApp</div>
       <p class="small">Los avisos de cada mañana los envía GitHub desde tu repositorio, así que además de lo anterior hacen falta unos programas (GitHub Actions) en él. Si los quieres, pide ayuda a quien te pasó Nora.</p>`,
+    actions: { conectar: () => openSyncSetup() },
   });
 }
 function openPerfil() {

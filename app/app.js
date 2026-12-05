@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.1';
+const APP_VERSION = 'panel-2026-12-05.2';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -76,7 +76,7 @@ function normalize() {
 // Guarda un cambio hecho en este dispositivo: marca qué registros cambiaron (para sincronizar) y guarda.
 function save() { stamp(); saveRaw(); scheduleSync(); }
 function saveRaw() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  try { localStorage.setItem(KEY, JSON.stringify({ ...db, gastos: undefined })); } // los gastos los guarda Savey
   catch (e) { alert('No se pudieron guardar los datos: ' + e.message); }
   takeSnap();
 }
@@ -1340,7 +1340,7 @@ function openSettings() {
       <button class="set-row" data-act="notifSetup"><span class="ic">${IC.notif}</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
       <button class="set-row" data-act="avisosSetup"><span class="ic">${IC.whatsapp}</span><span class="t">Avisos por WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
       <div class="set-h">Savey (gastos)</div>
-      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Savey<div class="small">${(e => e.conectado ? esc(e.repo) + ' · ' + esc(e.texto) : 'Sin conectar con savey-data')(Savey.estado())}</div></span>›</button>
+      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, valor neto, CSV…</div></span>›</button>
       <div class="set-h">Datos</div>
       <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Exportar copia de seguridad<div class="small">Descarga un archivo con todo${st.lastBackup ? ' · última: ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
       <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar copia de seguridad</span>›</button>
@@ -1378,7 +1378,7 @@ function openSettings() {
       reset: (t, s) => {
         if (!confirm(sync?.token ? 'Se borrarán TODOS los datos, también en GitHub y en el resto de dispositivos sincronizados. ¿Seguro?' : 'Se borrarán TODOS los datos de este dispositivo. ¿Seguro?')) return;
         if (!confirm('Última confirmación: ¿has hecho una copia de seguridad? Esta acción no se puede deshacer.')) return;
-        db = { ...defaultDB(), settings: db.settings }; save(); s.close(); render(); toast('Datos restablecidos');
+        db = { ...defaultDB(), settings: db.settings }; save(); Savey.restablecer(); s.close(); render(); toast('Datos restablecidos');
       },
     },
   });
@@ -1546,7 +1546,7 @@ async function shareOrDownload(text, name, mime) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   return true;
 }
-const backupJson = () => JSON.stringify({ app: 'panel', exportedAt: new Date().toISOString(), ...db }, null, 1);
+const backupJson = () => JSON.stringify({ app: 'panel', exportedAt: new Date().toISOString(), ...conGastos() }, null, 1);
 async function exportBackup() {
   const ok = await shareOrDownload(backupJson(), `panel-${hoy()}.json`, 'application/json');
   if (ok) { db.settings.lastBackup = new Date().toISOString(); save(); render(); toast('Copia de seguridad creada'); }
@@ -1556,8 +1556,10 @@ function restoreBackup(text) {
   try { data = JSON.parse(text); } catch (e) { return alert('El archivo no es una copia válida.'); }
   if (data.app !== 'panel' || !Array.isArray(data.tareas)) return alert('El archivo no es una copia de Nora.');
   data.caducidades = data.caducidades || [];
-  if (!confirm(`La copia tiene ${data.tareas.length + data.caducidades.length} tareas. Se REEMPLAZARÁN los datos actuales. ¿Continuar?`)) return;
+  const g = data.gastos && Array.isArray(data.gastos.transactions) ? data.gastos : null;
+  if (!confirm(`La copia tiene ${data.tareas.length + data.caducidades.length} tareas${g ? ` y ${g.transactions.length} movimientos de gastos` : ''}. Se REEMPLAZARÁN los datos actuales${g ? '' : ' (los gastos se quedan como están: esta copia no los lleva)'}. ¿Continuar?`)) return;
   delete data.app; delete data.exportedAt;
+  if (g) Savey.aplicar(g);
   const settings = db.settings;
   db = data; normalize(); db.settings = { ...db.settings, theme: settings.theme }; save();
   sheets.slice().forEach(closeSheet); render(); toast('Copia restaurada');
@@ -1759,13 +1761,16 @@ const b64enc = s => {
 const b64dec = b => new TextDecoder().decode(Uint8Array.from(atob(b.replace(/\s/g, '')), c => c.charCodeAt(0)));
 
 // Lo que se sube a GitHub: los datos, sin los ajustes locales del dispositivo
-const syncPayload = d => ({ version: 1, caducidades: d.caducidades, tareas: d.tareas, listas: d.listas || [], elementos: d.elementos || [], areas: d.areas || [], turnos: d.turnos || [], trabajo: d.trabajo, avisos: d.avisos, perfil: d.perfil || { u: 0, nombre: '' }, deleted: d.deleted || {} });
+// Gastos dentro de datos.json (desde diciembre de 2026; antes iban en savey-data). db.gastos se rellena desde Savey
+// justo antes de sincronizar o copiar (conGastos) y no se guarda en el almacén de Nora (Savey guarda los suyos).
+const conGastos = () => { db.gastos = Savey.datos(); return db; };
+const syncPayload = d => ({ version: 1, gastos: d.gastos || null, caducidades: d.caducidades, tareas: d.tareas, listas: d.listas || [], elementos: d.elementos || [], areas: d.areas || [], turnos: d.turnos || [], trabajo: d.trabajo, avisos: d.avisos, perfil: d.perfil || { u: 0, nombre: '' }, deleted: d.deleted || {} });
 const esDePanel = d => d && Array.isArray(d.caducidades) && Array.isArray(d.tareas) && d.trabajo && Array.isArray(d.trabajo.ausencias);
 // Representación ordenada por id, para comparar contenidos sin que importe el orden
 function canon(d) {
   const p = syncPayload(d), byId = l => [...(l || [])].sort((a, b) => a.id < b.id ? -1 : 1);
   const { ausencias, ...cab } = p.trabajo || {};
-  return JSON.stringify({ c: byId(p.caducidades), t: byId(p.tareas), l: byId(p.listas), e: byId(p.elementos), ar: byId(p.areas), tu: byId(p.turnos), w: cab, a: byId(ausencias), v: p.avisos || null, pf: p.perfil || null, d: Object.keys(p.deleted).sort().map(k => [k, p.deleted[k]]) });
+  return JSON.stringify({ c: byId(p.caducidades), t: byId(p.tareas), l: byId(p.listas), e: byId(p.elementos), ar: byId(p.areas), tu: byId(p.turnos), w: cab, a: byId(ausencias), v: p.avisos || null, pf: p.perfil || null, g: p.gastos ? Savey.canonDe(p.gastos) : null, d: Object.keys(p.deleted).sort().map(k => [k, p.deleted[k]]) });
 }
 // Combina registro a registro: gana la versión modificada más recientemente; los borrados se respetan.
 // La cabecera de Trabajo (año, días totales) y la configuración de avisos ganan enteras según su "u".
@@ -1787,7 +1792,10 @@ function mergeData(L, R) {
   const { ausencias: _a, ...cab } = (Rt.u || 0) > (Lt.u || 0) ? Rt : Lt;
   const avisos = (R.avisos?.u || 0) > (L.avisos?.u || 0) ? R.avisos : L.avisos;
   const perfil = (R.perfil?.u || 0) > (L.perfil?.u || 0) ? R.perfil : L.perfil;
-  return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), areas: mergeList(L.areas, R.areas), turnos: mergeList(L.turnos, R.turnos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, perfil, deleted: del };
+  // Gastos: registro a registro como en Savey; un dispositivo sin movimientos toma los de la nube tal cual (así no se
+  // duplican la cuenta y las categorías por defecto)
+  const gastos = !R.gastos ? L.gastos || null : !L.gastos || (Savey.sinMovimientos() && !sync?.gastosUnidos) ? R.gastos : Savey.combinar(L.gastos, R.gastos);
+  return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), areas: mergeList(L.areas, R.areas), turnos: mergeList(L.turnos, R.turnos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, perfil, gastos, deleted: del };
 }
 
 async function gh(path, opts = {}, cfg = sync) {
@@ -1864,9 +1872,21 @@ function openMonthlyBackups() {
 }
 function applyRemote(newDb) {
   const changed = canon(newDb) !== canon(db);
-  db = { ...newDb, settings: db.settings }; normalize(); saveRaw();
+  if (newDb.gastos) Savey.aplicar(newDb.gastos);
+  db = { ...newDb, settings: db.settings }; normalize(); conGastos(); saveRaw();
   if (actualizarNoLab()) save();
   return changed;
+}
+/* Atajo de gastos (Atajos de iOS, sin Scriptable): lee categorias.txt del repositorio de datos (las categorías de gasto,
+   en el orden de Nora, una por línea) y deja cada gasto en entradas/, que una Action pasa a datos.json. Solo se sube si cambia. */
+async function publicarCategorias() {
+  const texto = Savey.categoriasTexto();
+  if (!sync?.token || sync.categoriasTxt === texto) return;
+  const r = await gh('/contents/categorias.txt');
+  if (!r.ok && r.status !== 404) return;
+  const sha = r.ok ? (await r.json()).sha : null;
+  const res = await gh('/contents/categorias.txt', { method: 'PUT', body: JSON.stringify({ message: 'Categorías para el atajo de gastos', content: b64enc(texto), ...(sha ? { sha } : {}) }) });
+  if (res.ok) { sync.categoriasTxt = texto; saveSyncCfg(); }
 }
 function scheduleSync(delay = 1500) {
   if (!sync?.token) return;
@@ -1889,6 +1909,7 @@ async function syncNow() {
   try {
     for (let attempt = 0; ; attempt++) {
       const { sha, data } = await pullRemote();
+      conGastos();
       if (data) changed = applyRemote(mergeData(db, data)) || changed;
       if (data && canon(data) === canon(db)) break; // la nube ya está al día
       const res = await gh(`/contents/${SYNC_FILE}`, {
@@ -1899,8 +1920,9 @@ async function syncNow() {
       if ((res.status === 409 || res.status === 422) && attempt < 3) continue; // otro dispositivo subió algo a la vez: reintentar
       throw new Error(ghError(res));
     }
-    sync.lastSync = new Date().toISOString(); sync.lastError = null;
+    sync.lastSync = new Date().toISOString(); sync.lastError = null; sync.gastosUnidos = true;
     await leerEstadoAvisos();
+    publicarCategorias().catch(() => { }); // para el atajo de gastos; si falla, se reintenta en la próxima
     await monthlySnapshot();
   } catch (e) {
     sync.lastError = e.message || String(e);
@@ -2167,9 +2189,9 @@ document.addEventListener('visibilitychange', () => {
   Savey.alVolver(); // apunta los recurrentes que tocan y sincroniza con savey-data
   buscarVersionNueva();
 });
-window.addEventListener('online', () => { syncNow(); Savey.sincronizar(); });
-syncNow();
-Savey.sincronizar();
+window.addEventListener('online', () => syncNow());
+Savey.onCambio(() => scheduleSync()); // un gasto nuevo se sube con lo demás
+Savey.migrarFinal().catch(() => { }).finally(() => syncNow());
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => { });
 /* Actualizaciones. En iPhone la app instalada casi nunca se «cierra» de verdad: al volver solo se reanuda, sin pedir nada a la red.

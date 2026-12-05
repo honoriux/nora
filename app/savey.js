@@ -86,7 +86,8 @@ function normalize() {
   delete db.settings.budgetMode;
 }
 // Guarda un cambio hecho en este dispositivo: marca qué registros cambiaron (para sincronizar) y guarda.
-function save() { stamp(); saveRaw(); scheduleSync(); }
+let alCambiar = null; // lo pone Nora: sincroniza los gastos dentro de su datos.json
+function save() { stamp(); saveRaw(); alCambiar?.(); }
 function saveRaw() {
   try { localStorage.setItem(KEY, JSON.stringify(db)); }
   catch (e) { alert('No se pudieron guardar los datos: ' + e.message); }
@@ -746,18 +747,12 @@ function openSaveySettings() {
       ${sw('netWorth', 'Valor neto de la cuenta', IC.neto)}
       ${sw('decimals', 'Mostrar decimales dobles', IC.decimales)}
       ${sw('counts', 'Número de transacciones', IC.contar)}
-      <div class="set-h">Sincronización</div>
-      <button class="set-row" data-act="syncSetup"><span class="ic">${IC.sync}</span><span class="t">${sync?.token ? 'GitHub: ' + esc(sync.owner + '/' + sync.repo) : 'Sincronizar entre dispositivos'}<div class="small">${esc(syncStatus())}</div></span>›</button>
-      ${sync?.token ? `<button class="set-row" data-act="syncNow"><span class="ic">${IC.ahora}</span><span class="t">Sincronizar ahora</span></button>
-        <button class="set-row" data-act="monthly"><span class="ic">${IC.copias}</span><span class="t">Copias mensuales en GitHub<div class="small">${sync.lastSnapshot ? 'Última: ' + esc(sync.lastSnapshot) : 'Se hará en la próxima sincronización'}</div></span>›</button>` : ''}
       <div class="set-h">Datos</div>
-      <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Copia de seguridad<div class="small">${st.lastBackup ? 'Última: ' + longDate(new Date(st.lastBackup)) : 'Nunca'}</div></span>›</button>
-      <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar copia de seguridad</span>›</button>
       <button class="set-row" data-act="exportCsv"><span class="ic">${IC.exportar}</span><span class="t">Exportar datos (CSV)</span>›</button>
       <button class="set-row" data-act="importCsv"><span class="ic">${IC.importar}</span><span class="t">Importar CSV de Savey</span>›</button>
-      <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Restablecer datos</span>›</button>
+      <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Borrar todos los gastos</span>›</button>
       <p class="small" style="margin-top:18px">${db.transactions.length} transacciones · ${db.accounts.length} cuentas · ${db.categories.length} categorías.<br>
-      Los datos de Savey van aparte de los de Panel: se sincronizan con savey-data y sus copias son las mismas que las de SaveyCustom.</p>`,
+      Los gastos van con el resto de tus datos de Nora: la misma copia de seguridad y, si la tienes, la misma sincronización.</p>`,
     actions: {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
       toggle: (t, s) => { st[t.dataset.k] = !st[t.dataset.k]; save(); s.refresh(); render(); },
@@ -1055,7 +1050,7 @@ async function publicarCategorias() {
 }
 async function syncNow() {
   clearTimeout(syncTimer); syncTimer = null;
-  if (!sync?.token || !navigator.onLine) return;
+  if (!sync?.token || sync.retirado || !navigator.onLine) return; // desde diciembre de 2026 los gastos van con Nora
   if (syncing) { syncAgain = true; return; }
   syncing = true; let changed = false;
   try {
@@ -1156,6 +1151,28 @@ return {
   alOcultar: () => { if (syncTimer) syncNow(); },
   sincronizar: () => syncNow(),
   ajustes: () => openSaveySettings(),
+  // Gastos dentro de los datos de Nora: lo que se sincroniza y se guarda en la copia, combinar y comparar
+  datos: () => JSON.parse(JSON.stringify(syncPayload(db))),
+  canonDe: g => canon(g),
+  combinar: (L, R) => syncPayload(mergeData({ ...db, ...L }, R)),
+  sinMovimientos: () => !db.transactions.length,
+  // Pone los gastos que llegan (de la sincronización de Nora o de una copia) y dice si ha cambiado algo
+  aplicar: g => {
+    if (!g || !Array.isArray(g.transactions)) return false;
+    const changed = applyRemote({ ...db, accounts: g.accounts || [], categories: g.categories || [], transactions: g.transactions, recurring: g.recurring || [], budgets: g.budgets || db.budgets, budgetsU: g.budgetsU || 0, deleted: g.deleted || {} });
+    if (changed) render();
+    return changed;
+  },
+  restablecer: () => { db = { ...defaultDB(), settings: db.settings }; normalize(); save(); render(); },
+  onCambio: f => { alCambiar = f; },
+  // Texto de categorias.txt para el atajo de gastos: las de gasto, sin ocultas, en el orden de Nora, una por línea
+  categoriasTexto: () => catsDe('expense').filter(c => !c.hidden).map(c => `${c.icon || '❔'} ${c.name}`).join('\n'),
+  // Última pasada con savey-data antes de retirar su sincronización (para no perder lo apuntado allí, p. ej. con el atajo)
+  migrarFinal: async () => {
+    if (!sync?.token || sync.retirado) return;
+    await syncNow();
+    if (!sync.lastError) { sync.retirado = true; saveSyncCfg(); }
+  },
   estado: () => ({ conectado: !!sync?.token, repo: sync?.token ? sync.owner + '/' + sync.repo : '', texto: syncStatus(), error: sync?.lastError || null }),
 };
 })();

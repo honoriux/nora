@@ -604,6 +604,9 @@ async function verCalendario(cfg) {
   if (!datos) { const e = new Alert(); e.title = 'No se ha podido leer'; e.message = error; e.addAction('Vale'); await e.presentAlert(); return; }
   const wv = new WebView(); await wv.loadHTML(htmlCalendario(datos)); await wv.present(true);
 }
+// Desde diciembre de 2026 los gastos van dentro de datos.json de Nora (panel-data) y savey-data ya no se usa: el gasto rápido
+// de Scriptable (que escribía en savey-data) se retira; lo sustituye el atajo de Atajos que deja el gasto en el buzón de panel-data.
+const GASTO_RETIRADO = 'El gasto rápido de Scriptable ya no se usa: ahora los gastos van con el resto de Nora. Usa el atajo «Añadir gasto» actualizado (lo explica el LEEME).';
 async function run() {
   // Gasto rápido con las ventanas de Atajos: el atajo pide los datos y aquí solo se guardan (no se abre Scriptable)
   // (Atajos puede mandar el texto como lista de un elemento: «Text Input» con un ítem)
@@ -611,10 +614,10 @@ async function run() {
   if (Array.isArray(sp) && sp.length === 1) sp = sp[0];
   if (typeof sp === 'string') sp = sp.trim();
   if (sp === 'categorias' || sp === 'todas' || sp === 'frecuentes' || (sp && typeof sp === 'object') || (typeof sp === 'string' && sp.trim().startsWith('{'))) {
-    Script.setShortcutOutput(await gastoAtajo(sp)); return Script.complete();
+    Script.setShortcutOutput(GASTO_RETIRADO); return Script.complete(); // los gastos ya no van en savey-data
   }
   // Gasto rápido con ventanas de Scriptable: scriptable:///run/Nora?accion=gasto, o el parámetro «gasto»
-  if (args.queryParameters?.accion === 'gasto' || sp === 'gasto') { await gastoRapido(); return Script.complete(); }
+  if (args.queryParameters?.accion === 'gasto' || sp === 'gasto') { await aviso('Gasto rápido', GASTO_RETIRADO); return Script.complete(); }
   let cfg = leerConfig();
   // Al tocar el widget del mes: calendario a pantalla completa, con flechas para cambiar de mes
   if (config.runsInApp && cfg && args.queryParameters?.vista === 'mes') { await verCalendario(cfg); return Script.complete(); }
@@ -622,10 +625,8 @@ async function run() {
   if (config.runsInApp) {
     const a = new Alert(); a.title = 'Nora';
     a.addAction('Ver widget de tareas'); a.addAction('Ver widget del mes'); a.addAction(cfg ? 'Cambiar el token' : 'Configurar'); a.addAction('Calendario');
-    a.addAction('Apuntar un gasto'); a.addAction(leerSavey() ? 'Cambiar el token de gastos' : 'Configurar el gasto rápido'); a.addCancelAction('Cerrar');
+    a.addCancelAction('Cerrar');
     const op = await a.presentSheet();
-    if (op === 4) { await gastoRapido(); return Script.complete(); }
-    if (op === 5) { await configurarSavey(leerSavey()); return Script.complete(); }
     if (op === 2 || (!cfg && op >= 0)) cfg = await configurar(cfg);
     if (op === -1 || !cfg) return Script.complete();
     if (op === 3) { await verCalendario(cfg); return Script.complete(); }

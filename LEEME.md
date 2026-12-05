@@ -112,11 +112,11 @@ Dos widgets para la pantalla de inicio, con los colores de Nora (claro y oscuro)
 
 ### Atajo de gastos sin Scriptable (recomendado)
 
-Solo con la app **Atajos**: no hace falta Scriptable ni los widgets. El atajo lee tus categorías de `savey-data` y deja el gasto en un «buzón» (`entradas/`); una Action de `savey-data` lo pasa a tus gastos en menos de un minuto. La cuenta es la primera tuya de **Gastos → ☰ → Editar cuentas** (arrastra arriba la que quieras). Las categorías salen en el orden de Nora: Nora deja la lista en `savey-data` (`categorias.txt`) cada vez que sincroniza.
+Solo con la app **Atajos**: no hace falta Scriptable ni los widgets. El atajo lee tus categorías de `panel-data` y deja el gasto en un «buzón» (`entradas/`); una Action de `panel-data` lo pasa a tus gastos (dentro de `datos.json`, con el resto de Nora) en menos de un minuto. La cuenta es la primera tuya de **Gastos → ☰ → Editar cuentas** (arrastra arriba la que quieras). Las categorías salen en el orden de Nora: Nora deja la lista en `panel-data` (`categorias.txt`) cada vez que sincroniza.
 
-1. Token: [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), nombre `nora-atajo`, solo `savey-data`, *Contents*: **Read and write**.
+1. Token: [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), nombre `nora-atajo`, solo `panel-data`, *Contents*: **Read and write**.
 2. En **Atajos**, crea un atajo «Gasto» con estas acciones (donde pone `TOKEN`, pega el token; `honoriux` es tu usuario de GitHub):
-   1. **Obtener contenido de URL** → `https://api.github.com/repos/honoriux/savey-data/contents/categorias.txt`; *Método* GET; *Cabeceras*: `Authorization` = `Bearer TOKEN` y `Accept` = `application/vnd.github.raw+json`.
+   1. **Obtener contenido de URL** → `https://api.github.com/repos/honoriux/panel-data/contents/categorias.txt`; *Método* GET; *Cabeceras*: `Authorization` = `Bearer TOKEN` y `Accept` = `application/vnd.github.raw+json`.
    2. **Dividir texto** → «Contenido de URL» por **Saltos de línea**.
    3. **Elegir de la lista** → «Texto dividido»; *Indicación*: «¿En qué?».
    4. **Solicitar entrada** → *Tipo*: **Número** (con decimales); *Indicación*: «Importe».
@@ -124,33 +124,15 @@ Solo con la app **Atajos**: no hace falta Scriptable ni los widgets. El atajo le
    6. **Texto** → en tres líneas: «Entrada proporcionada» del paso 4, «Elemento elegido» y «Entrada proporcionada» del paso 5.
    7. **Codificar** → «Texto» en **Base64**, con *Saltos de línea*: **Ninguno**.
    8. **Fecha actual** y **Formatear fecha** → *Formato*: Personalizado, `yyyyMMddHHmmssSSS`.
-   9. **Obtener contenido de URL** → `https://api.github.com/repos/honoriux/savey-data/contents/entradas/` + «Fecha formateada» + `.txt`; *Método* **PUT**; las mismas dos cabeceras pero con `Accept` = `application/vnd.github+json`; *Cuerpo de la solicitud*: **JSON** con `message` (texto) = `Gasto rápido` y `content` (texto) = «Texto codificado».
+   9. **Obtener contenido de URL** → `https://api.github.com/repos/honoriux/panel-data/contents/entradas/` + «Fecha formateada» + `.txt`; *Método* **PUT**; las mismas dos cabeceras pero con `Accept` = `application/vnd.github+json`; *Cuerpo de la solicitud*: **JSON** con `message` (texto) = `Gasto rápido` y `content` (texto) = «Texto codificado».
    10. **Mostrar notificación** → `Apuntado ✓ ` «Entrada proporcionada» (importe) ` € · ` «Elemento elegido».
 3. Ponlo en la pantalla de bloqueo, el botón de acción o el Centro de control, como el de abajo.
 
-El token queda guardado dentro del atajo: si se lo pasas a alguien, compártelo con **«Configurar al importar»** (*Preguntas de importación*) para que cada uno ponga su usuario y su token, nunca con el tuyo dentro. Si un gasto no se entiende (por ejemplo, una categoría que ya no existe), no se pierde: queda en `entradas/errores/` de `savey-data`.
+El token queda guardado dentro del atajo: si se lo pasas a alguien, compártelo con **«Configurar al importar»** (*Preguntas de importación*) para que cada uno ponga su usuario y su token, nunca con el tuyo dentro. Si un gasto no se entiende (por ejemplo, una categoría que ya no existe), no se pierde: queda en `entradas/errores/` de `panel-data`.
 
-### Gasto rápido con Scriptable (pantalla de bloqueo)
+### Gasto rápido con Scriptable (retirado)
 
-Apunta un gasto sin abrir Nora: importe y nota, categoría y cuenta (si tienes varias tuyas; la última usada sale primero). Va directo a `savey-data` y Nora lo recibe al sincronizar.
-1. Crea otro token: [Fine-grained tokens](https://github.com/settings/personal-access-tokens/new), nombre `nora-gastos`, solo `savey-data`, *Contents*: **Read and write**.
-2. En Scriptable, ejecuta **Nora** → **Configurar el gasto rápido** y ponlo (usuario, `savey-data` y el token; se guarda solo en el llavero).
-3. En **Atajos**, añade el atajo ya hecho: **[Añadir gasto a Nora](https://www.icloud.com/shortcuts/d6720f7b94a04ece9472d5873f2103cf)** (no lleva ningún token: el de gastos está en el llavero de Scriptable). Si prefieres montarlo a mano, hay dos formas:
-   - **Rápida (recomendada)**: las ventanas son las de Atajos y Scriptable no llega a abrirse. Acciones, en orden:
-     1. **Ejecutar script** (de Scriptable) → *Script*: **Nora**, *Parámetro*: `categorias`, y **desactiva «Ejecutar en la app»**.
-     2. **Dividir texto** → «Resultado del script» por **Saltos de línea** (así la lista muestra el nombre de cada categoría, sin números delante).
-     3. **Elegir de la lista** → *Lista*: «Texto dividido»; *Indicación*: «¿En qué?».
-     4. **Solicitar entrada** → *Tipo*: **Número** (con decimales); *Indicación*: «Importe».
-     5. (Opcional) **Solicitar entrada** → *Tipo*: Texto; *Indicación*: «Nota». Si la dejas vacía, no pasa nada.
-     6. **Diccionario** con tres claves de texto: `importe` = «Entrada proporcionada» del paso 4, `categoria` = «Elemento elegido», `nota` = la entrada del paso 5 (o déjala vacía).
-     7. **Ejecutar script** → *Script*: **Nora**, *Parámetro* (JSON Input): el «Diccionario», **sin** «Ejecutar en la app».
-     8. **Mostrar notificación** → «Resultado del script» (sale «Apuntado ✓ 12,50 € · 🛒 Supermercado (Cuenta)»).
-
-     La cuenta es la última que usaste (o la tuya, si solo hay una). La lista trae **todas tus categorías de gasto en el orden de Nora**: para tener arriba las que usas fuera de casa, ordénalas en **Gastos → ☰ → Categorías** (flechas ↑↓). Si prefieres solo las 8 más usadas en los últimos 6 meses, pon `frecuentes` en vez de `categorias` en el paso 1. Para que salga al momento, la lista sale de la copia guardada en el iPhone, que se refresca cada vez que apuntas un gasto: si reordenas las categorías en Nora, el nuevo orden sale a partir del gasto siguiente.
-   - **Sencilla**: una sola acción **Abrir URL** → `scriptable:///run/Nora?accion=gasto` (abre Scriptable y pregunta allí, también la cuenta si tienes varias).
-4. En la pantalla de bloqueo: mantén pulsado → **Personalizar** → pantalla de bloqueo → toca uno de los botones de abajo (linterna/cámara) → **Atajo** → «Gasto». También vale para el botón de acción o el Centro de control.
-
-El código del widget vive en este repositorio (`app/widgets/nora-widget.js`): cuando lo cambiemos, el iPhone lo coge solo. Tocar el widget **del mes** abre Scriptable con el calendario a pantalla completa, donde se cambia de mes con ‹ › o deslizando (los widgets no admiten botones). Tocar el de **tareas** (también en la pantalla de bloqueo) abre Scriptable con la lista completa de tareas pendientes (Todas, Personal y Trabajo), solo para consultar. iOS siempre abre alguna app al tocar un widget, y la app instalada de Nora no se puede abrir desde el widget de otra app.
+Desde diciembre de 2026 los gastos van dentro de los datos de Nora (`panel-data`) y `savey-data` ya no se usa. El gasto rápido de Scriptable escribía en `savey-data`, así que se ha retirado: si lo abres, solo avisa de que uses el atajo de arriba.
 
 ## 6. Google Calendar
 

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.15';
+const APP_VERSION = 'panel-2026-12-05.16';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -384,12 +384,16 @@ function viewHome() {
   return `${saludoInicio(lista)}${instalarBanner()}${backupBanner()}${avisosBanner()}${pend}${listas}${gasto}`;
 }
 
+// Aviso con que empieza una tarea nueva al ponerle fecha (mientras no se elija otro): según lo que falte, para no
+// proponer «7 días antes» en una tarea de mañana. Hoy o ya pasada: solo la semana que toca; 1–2 días: 1; 3–6: 3; más: 7.
+const avisoPorDefecto = fecha => { const n = diasHasta(fecha); return n <= 0 ? null : n <= 2 ? 1 : n <= 6 ? 3 : 7; };
 function openTareaForm(existing, preset = {}) {
   const isEdit = !!existing;
   const f = existing ? { ...existing, repite: existing.repite ? { ...existing.repite } : null }
     : { titulo: '', ambito: 'personal', fecha: null, prioridad: 'media', notas: '', repite: null, avisoDias: null, tipo: null, ...preset };
   f.icono = iconoTarea(f) || null; // las antiguas con «tipo» pasan a llevar su emoji
-  let avisoElegido = isEdit; // en una tarea nueva, al ponerle fecha el aviso empieza en 7 días antes
+  let avisoElegido = isEdit; // en una tarea nueva, el aviso se ajusta a la fecha (avisoPorDefecto) hasta que se elige uno
+  if (!isEdit && f.fecha && f.avisoDias == null && !f.tipo) f.avisoDias = avisoPorDefecto(f.fecha); // p. ej. desde un día del calendario
   let verIconos = false, antesCumple = null; // lo que había antes de marcar «Es un cumpleaños»
   let cadaTxt = String(f.repite?.cada || 1);
   // «X días antes»: un número que no está en la lista (también el de una tarea que ya lo tenía)
@@ -427,7 +431,13 @@ function openTareaForm(existing, preset = {}) {
       fecha: (t, s) => {
         f.fecha = t.value || null;
         if (!f.fecha) { f.repite = null; f.avisoDias = null; } // sin fecha no hay repetición ni aviso
-        else if (!avisoElegido && f.avisoDias == null) f.avisoDias = 7;
+        else if (!avisoElegido && f.tipo !== 'cumple') {
+          f.avisoDias = avisoPorDefecto(f.fecha);
+          // Sin redibujar (en el iPhone el selector de fecha tiene el foco): solo el texto y el valor de «Avisar»
+          const v = s.el.querySelector('[data-aviso-v]'), sel = s.el.querySelector('select[data-on="aviso"]');
+          if (v) v.textContent = (f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)) + ' ›';
+          if (sel) sel.value = f.avisoDias == null ? '' : String(f.avisoDias);
+        }
         fechaEnSitio(t, s, t.value, 'Sin fecha ›');
       },
       sinFecha: (t, s) => { f.fecha = null; f.repite = null; f.avisoDias = null; s.refresh(); },
@@ -445,7 +455,7 @@ function openTareaForm(existing, preset = {}) {
         if (f.tipo === 'cumple') {
           f.tipo = null;
           ({ repite: f.repite, cadaTxt, avisoDias: f.avisoDias, avisoX, avisoTxt, icono: f.icono, ambito: f.ambito } = antesCumple
-            || { repite: null, cadaTxt: '1', avisoDias: f.fecha ? 7 : null, avisoX: false, avisoTxt: '', icono: f.icono === '🎂' ? null : f.icono, ambito: f.ambito });
+            || { repite: null, cadaTxt: '1', avisoDias: f.fecha ? avisoPorDefecto(f.fecha) : null, avisoX: false, avisoTxt: '', icono: f.icono === '🎂' ? null : f.icono, ambito: f.ambito });
           antesCumple = null;
         } else {
           antesCumple = { repite: f.repite ? { ...f.repite } : null, cadaTxt, avisoDias: f.avisoDias, avisoX, avisoTxt, icono: f.icono, ambito: f.ambito };

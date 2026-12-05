@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.11';
+const APP_VERSION = 'panel-2026-12-05.12';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -639,6 +639,16 @@ function viewNotas() {
 // la posición donde se toca es la misma en el campo al pasar a escribir.
 const RE_ENLACE = /\b(?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,;:!?)»”']/gi;
 const conEnlaces = txt => { let h = '', k = 0; for (const m of (txt || '').matchAll(RE_ENLACE)) { h += esc(txt.slice(k, m.index)) + `<a href="${esc(/^www\./i.test(m[0]) ? 'https://' + m[0] : m[0])}" target="_blank" rel="noopener">${esc(m[0])}</a>`; k = m.index + m[0].length; } return h + esc((txt || '').slice(k)); };
+// Altura (en px, desde arriba del contenido) del carácter «pos» de un textarea: un clon invisible con el mismo estilo
+function caretY(c, pos) {
+  let m = document.getElementById('caretMedida');
+  if (!m) { m = document.createElement('div'); m.id = 'caretMedida'; document.body.appendChild(m); }
+  const cs = getComputedStyle(c);
+  Object.assign(m.style, { position: 'absolute', visibility: 'hidden', top: '0', left: '-9999px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', boxSizing: cs.boxSizing,
+    width: c.clientWidth + 'px', font: cs.font, lineHeight: cs.lineHeight, padding: cs.padding, letterSpacing: cs.letterSpacing });
+  m.textContent = c.value.slice(0, pos); const sp = document.createElement('span'); sp.textContent = '\u200b'; m.appendChild(sp);
+  return sp.offsetTop;
+}
 const crecer = el => { if (!el) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
 
 /* Editor. Título (la primera línea, en grande) y texto en campos aparte; se guarda como un solo texto. El texto se ve con
@@ -650,7 +660,9 @@ function openNota(id) {
   let nid = id, timer = null;
   const n = () => nid && nota(nid);
   const asegura = () => { let x = n(); if (!x) { x = { id: uid(), texto: '', icono: null, fijada: false, creada: Date.now() }; db.notas.push(x); nid = x.id; } return x; };
-  const guardar = () => { clearTimeout(timer); timer = null; save(); render(); };
+  // Mientras se escribe solo se guarda: redibujar la vista de detrás cambia la altura de la página y, en el iPhone,
+  // Safari recoloca el cursor (saltaba al título o se quedaba bajo el teclado). La vista se redibuja al cerrar.
+  const guardar = (vista = false) => { clearTimeout(timer); timer = null; save(); if (vista) render(); };
   const partes = () => { const tx = n()?.texto || '', k = tx.indexOf('\n'); return k < 0 ? [tx, ''] : [tx.slice(0, k), tx.slice(k + 1)]; };
   const s = openSheet({
     cls: 'full nota-ed',
@@ -665,8 +677,8 @@ function openNota(id) {
         if (t.value.includes('\n')) { const k = t.value.indexOf('\n'); c.value = t.value.slice(k + 1) + (c.value ? '\n' + c.value : ''); t.value = t.value.slice(0, k); verTexto(s); } // pegado con varias líneas
         cambia(s); crecer(t);
       },
-      cuerpo: (t, s) => { cambia(s); crecer(t); },
-      icono: (t, s) => openIconoNota(asegura(), () => { guardar(); s.refresh(); }),
+      cuerpo: (t, s) => cambia(s),
+      icono: (t, s) => openIconoNota(asegura(), () => { guardar(true); s.refresh(); }),
       menu: (t, s) => menuNota(s),
     },
     onRender: s => {
@@ -678,9 +690,28 @@ function openNota(id) {
       const x = n();
       if (x && !x.texto.trim()) db.notas = db.notas.filter(y => y.id !== x.id); // vacía: no se queda
       save(); render();
+      visualViewport?.removeEventListener('resize', ajustar); visualViewport?.removeEventListener('scroll', ajustar);
     },
   });
   s.live = false;
+  /* Teclado del iPhone: no encoge la pantalla, se pone encima. La hoja se ajusta al trozo visible (visualViewport) y,
+     escribiendo el texto, el campo ocupa justo ese espacio y hace scroll por dentro (el iPhone mantiene el cursor a la
+     vista); el título queda arriba. */
+  function ajustar() {
+    const vv = window.visualViewport, w = s.wrap; if (!vv) return;
+    const teclado = innerHeight - vv.height > 80;
+    w.style.top = teclado ? vv.offsetTop + 'px' : ''; w.style.height = teclado ? vv.height + 'px' : ''; w.style.bottom = teclado ? 'auto' : '';
+    if (teclado) window.scrollTo(0, window.scrollY); // que la página de detrás no se desplace
+    alaVista();
+  }
+  visualViewport?.addEventListener('resize', ajustar); visualViewport?.addEventListener('scroll', ajustar);
+  // Si el cursor del texto queda fuera de lo visible del campo (por ejemplo, al abrirse el teclado), se lleva a la vista
+  function alaVista() {
+    const c = s.el.querySelector('#notaCuerpo'); if (!c || c.hidden || document.activeElement !== c) return;
+    const y = caretY(c, c.selectionStart), h = parseFloat(getComputedStyle(c).lineHeight) || 24;
+    if (y - c.scrollTop > c.clientHeight - h * 1.5) c.scrollTop = y - c.clientHeight + h * 2;
+    else if (y - c.scrollTop < 0) c.scrollTop = Math.max(0, y - h);
+  }
   function cambia(s) {
     const tit = s.el.querySelector('#notaTit').value, cuerpo = s.el.querySelector('#notaCuerpo').value, tx = cuerpo ? tit + '\n' + cuerpo : tit;
     if (!n() && !tx.trim()) return;
@@ -688,10 +719,15 @@ function openNota(id) {
     clearTimeout(timer); timer = setTimeout(guardar, 600);
   }
   // Pasar del texto para leer al campo para escribir, con el cursor en la posición tocada
-  function escribir(s, pos) {
+  function escribir(s, pos, yToque = null) {
     const v = s.el.querySelector('#notaVer'), c = s.el.querySelector('#notaCuerpo');
-    v.hidden = true; c.hidden = false; crecer(c); c.focus({ preventScroll: true });
+    const dentro = yToque != null ? yToque - v.getBoundingClientRect().top : null; // altura de la línea tocada dentro del texto
+    s.el.classList.add('escribiendo'); s.el.scrollTop = 0;
+    v.hidden = true; c.hidden = false; c.style.height = ''; c.focus({ preventScroll: true });
     const p = Math.min(pos ?? c.value.length, c.value.length); c.setSelectionRange(p, p);
+    // La línea tocada se queda a la misma altura de la pantalla (si se puede); luego, que el cursor quede a la vista
+    if (dentro != null) c.scrollTop = Math.max(0, dentro - (yToque - c.getBoundingClientRect().top));
+    alaVista(); setTimeout(ajustar, 350);
   }
   function verTexto(s) {
     const v = s.el.querySelector('#notaVer'), c = s.el.querySelector('#notaCuerpo');
@@ -705,12 +741,17 @@ function openNota(id) {
       const nodo = rg ? rg.startContainer : cp?.offsetNode, off = rg ? rg.startOffset : cp?.offset;
       if (nodo && v.contains(nodo)) { pos = 0; const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT); while (w.nextNode() && w.currentNode !== nodo) pos += w.currentNode.length; pos += off || 0; }
     }
-    escribir(s, pos ?? (v.classList.contains('ph') ? 0 : null));
+    escribir(s, pos ?? (v.classList.contains('ph') ? 0 : null), ev.clientY);
   });
   s.el.addEventListener('keydown', ev => { // Intro en el título: a escribir el texto, al principio
     if (ev.target.id === 'notaTit' && ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); escribir(s, 0); }
   });
-  s.el.addEventListener('focusout', ev => { if (ev.target.id === 'notaCuerpo') setTimeout(() => { const c = s.el.querySelector('#notaCuerpo'); if (c && document.activeElement !== c) { verTexto(s); c.hidden = true; s.el.querySelector('#notaVer').hidden = false; } }, 0); });
+  s.el.addEventListener('focusout', ev => { if (ev.target.id === 'notaCuerpo') setTimeout(() => {
+    const c = s.el.querySelector('#notaCuerpo'); if (!c || document.activeElement === c) return;
+    // Vuelve a la vista para leer, más o menos en el mismo sitio del texto
+    const arriba = c.scrollTop; verTexto(s); c.hidden = true; s.el.querySelector('#notaVer').hidden = false; s.el.classList.remove('escribiendo');
+    s.el.scrollTop = arriba; setTimeout(ajustar, 350);
+  }, 0); });
 
   // Menú de los tres puntos
   function menuNota(s) {
@@ -718,7 +759,7 @@ function openNota(id) {
     if (!x || !x.texto.trim()) return toast('Escribe algo primero');
     pickList('Nota', [['fijar', `${IC.fijar}${x.fijada ? 'Dejar de fijar' : 'Fijar arriba'}`], ['duplicar', `${IC.duplicar}Duplicar`], ['lista', `${I.list}Convertir en lista`], ['borrar', `${IC.borrar}Eliminar`]], null, v => {
       const y = n(); if (!y) return;
-      if (v === 'fijar') { y.fijada = !y.fijada; y.orden = null; guardar(); s.refresh(); toast(y.fijada ? 'Fijada arriba' : 'Ya no está fijada'); }
+      if (v === 'fijar') { y.fijada = !y.fijada; y.orden = null; guardar(true); s.refresh(); toast(y.fijada ? 'Fijada arriba' : 'Ya no está fijada'); }
       if (v === 'duplicar') {
         const [tit, ...resto] = y.texto.split('\n'), copia = { id: uid(), texto: [`${tit} (copia)`, ...resto].join('\n'), icono: y.icono || null, fijada: false, creada: Date.now() };
         db.notas.push(copia); s.close(); openNota(copia.id); toast('Nota duplicada');

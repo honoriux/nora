@@ -418,7 +418,11 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .row .nota-ic { background: var(--line); color: var(--muted); }
 .row .nota-ic svg { width: 20px; height: 20px; }
 .field.busca { margin: 10px 0 4px; }
-.sheet.nota-ed { padding-bottom: 45vh; } /* margen para que el final de la nota quede por encima del teclado */
+.sheet.nota-ed { padding-bottom: 40px; }
+/* Escribiendo el texto: la hoja no hace scroll; el campo ocupa el resto (sobre el teclado) y hace scroll por dentro */
+.sheet.nota-ed.escribiendo { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 6px; }
+.sheet.nota-ed.escribiendo #notaCuerpo { flex: 1; min-height: 0; overflow-y: auto; }
+.sheet-wrap .sheet.full.nota-ed { transition: transform .28s cubic-bezier(.2,.8,.2,1), top 0s; }
 .sheet.nota-ed .shead h3:empty { display: none; }
 .sheet.nota-ed .shead .iconbtn svg { width: 22px; height: 22px; }
 .nota-tit { display: flex; align-items: flex-start; gap: 10px; margin: 6px 0 4px; }
@@ -426,7 +430,7 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .nota-ico.vacio { color: var(--muted); background: var(--line); }
 .nota-ico.vacio svg { width: 22px; height: 22px; }
 #notaTit { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font-family: var(--serif); font-size: 26px; line-height: 1.25; resize: none; outline: none; padding: 4px 0; overflow: hidden; }
-#notaCuerpo, .nota-ver { display: block; width: 100%; min-height: 40vh; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; line-height: 1.5; resize: none; outline: none; padding: 4px 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+#notaCuerpo, .nota-ver { display: block; width: 100%; min-height: 30vh; box-sizing: border-box; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; line-height: 1.5; resize: none; outline: none; padding: 4px 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 #notaCuerpo[hidden], .nota-ver[hidden] { display: none; }
 .nota-ver.ph { color: var(--muted); }
 .nota-ver a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }

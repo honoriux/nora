@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.13';
+const APP_VERSION = 'panel-2026-12-05.14';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -225,7 +225,7 @@ const IC = {
 /* ---------------- Pestañas ----------------
    "fab" es lo que hace el botón + en esa pestaña. Gastos es Savey (savey.js): pone su propia barra de arriba ("top"). */
 const TABS = [
-  { k: 'tareas', label: 'Tareas', icon: I.check, title: 'Tareas', view: viewTareas, fab: () => openTareaForm(null, { ambito: ui.filtroTareas === 'trabajo' ? 'trabajo' : 'personal' }) },
+  { k: 'tareas', label: 'Tareas', icon: I.check, title: 'Tareas', view: viewTareas, fab: () => openTareaForm(null) },
   // «Notas» (por dentro sigue siendo 'listas'): dos apartados, Notas y Listas (ui.seccion)
   { k: 'listas', label: 'Notas', icon: I.nota, get title() { const l = ui.lista && lista(ui.lista); return l ? esc(l.nombre) : 'Notas'; }, view: viewListas, fab: () => ui.seccion === 'notas' && !ui.lista ? openNota(null) : fabListas() },
   { k: 'home', label: 'Inicio', icon: I.home, title: 'Inicio', view: viewHome, fab: () => openTareaForm(null) },
@@ -281,8 +281,8 @@ const AVISOS = [1, 3, 7, 15, 30]; // y «X días antes», con el número que se 
 const diasAntes = n => n === 1 ? '1 día antes' : `${n} días antes`;
 const PRIORIDADES = { alta: { n: 'Alta', color: 'var(--red)' }, media: { n: 'Media', color: 'var(--warn)' }, baja: { n: 'Baja', color: 'var(--muted)' } };
 const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
-const AMBITOS = { personal: 'Personal', trabajo: 'Trabajo' };
-const FILTROS = [['todas', 'Todas'], ['personal', 'Personal'], ['trabajo', 'Trabajo'], ['repite', 'Periódicas']];
+// Sin filtro Personal/Trabajo desde el 05/12/2026: el campo «ambito» se conserva en los datos, pero ya no se elige ni se ve
+const FILTROS = [['todas', 'Todas'], ['repite', 'Periódicas']];
 const tarea = id => db.tareas.find(t => t.id === id);
 // Domingo de esta semana (la semana empieza en lunes)
 const finSemana = () => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return dayKey(d); };
@@ -331,37 +331,37 @@ function migrarCaducidades(d) {
 }
 
 // ord: si se puede reordenar, el grupo dentro del que se mueve (la fecha, o 'sin' sin fecha)
-function tareaRow(t, conAmbito = false, ord = null) {
+function tareaRow(t, ord = null) {
   const hecha = t.estado === 'hecha', n = t.fecha ? diasHasta(t.fecha) : null, conAviso = !hecha && t.fecha && t.avisoDias != null;
   const dia = t.fecha ? fmtDia(t.fecha) + (t.hora ? ` · ${t.hora}` : '') : ''; // hora: solo los eventos que vienen de Google
   const fechaTxt = t.fecha ? (conAviso ? dia : `<span class="${!hecha && n < 0 ? 'red' : ''}">${dia} · ${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>`) : '';
-  const sub = [fechaTxt, t.repite ? '🔁 ' + textoRepite(t.repite) : '', conAmbito ? AMBITOS[t.ambito] : '', t.notas ? esc(t.notas) : ''].filter(Boolean).join(' · ');
+  const sub = [fechaTxt, t.repite ? '🔁 ' + textoRepite(t.repite) : '', t.notas ? esc(t.notas) : ''].filter(Boolean).join(' · ');
   const tag = conAviso ? `<span class="tag ${enAviso(t) ? 'red' : ''}">${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>` : '';
   const ic = iconoTarea(t) ? `<span class="tico">${esc(iconoTarea(t))}</span>` : '';
   return `<div class="row ${hecha ? 'done' : ''}" ${ord ? `data-oid="${t.id}" data-ogrp="${ord}"` : ''}><button class="check ${hecha ? 'on' : ''}" data-act="toggleTarea" data-id="${t.id}" aria-label="${hecha ? 'Marcar como pendiente' : 'Marcar como hecha'}"></button>
     <button class="rowmain" data-act="editTarea" data-id="${t.id}"><div class="main"><div class="name"><span class="dot" style="background:${PRIORIDADES[t.prioridad]?.color}"></span>${ic}${esc(t.titulo)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${tag}</button></div>`;
 }
-function gruposTareas(list, conAmbito, sinFechaArriba = false, ordenable = false) {
+function gruposTareas(list, sinFechaArriba = false, ordenable = false) {
   const h = hoy(), fs = finSemana();
   // Se pueden reordenar las sin fecha y las que comparten día (si hay más de una)
   const n = {}; for (const t of list) n[t.fecha || 'sin'] = (n[t.fecha || 'sin'] || 0) + 1;
   const ord = t => ordenable && n[t.fecha || 'sin'] > 1 ? t.fecha || 'sin' : null;
   const g = [...(sinFechaArriba ? [['Sin fecha', t => !t.fecha]] : []), ['Vencidas', t => t.fecha && t.fecha < h], ['Hoy', t => t.fecha === h], ['Esta semana', t => t.fecha && t.fecha > h && t.fecha <= fs],
     ['Se acerca', t => t.fecha && t.fecha > fs && enAviso(t)], ['Más adelante', t => t.fecha && t.fecha > fs && !enAviso(t)], ...(sinFechaArriba ? [] : [['Sin fecha', t => !t.fecha]])];
-  return g.map(([titulo, f]) => { const l = list.filter(f); return l.length ? `<div class="grp">${titulo}</div>${l.map(t => tareaRow(t, conAmbito, ord(t))).join('')}` : ''; }).join('');
+  return g.map(([titulo, f]) => { const l = list.filter(f); return l.length ? `<div class="grp">${titulo}</div>${l.map(t => tareaRow(t, ord(t))).join('')}` : ''; }).join('');
 }
 function viewTareas() {
   const filtro = FILTROS.some(([k]) => k === ui.filtroTareas) ? ui.filtroTareas : 'todas';
   const seg = `<div class="seg" style="margin:6px 0 4px">${FILTROS.map(([k, l]) => `<button class="${filtro === k ? 'on' : ''}" data-act="filtroTareas" data-f="${k}">${l}</button>`).join('')}</div>`;
   const pend = pendientes(filtro);
   const hechas = db.tareas.filter(t => t.estado === 'hecha' && cumpleFiltro(t, filtro)).sort((a, b) => (b.u || 0) - (a.u || 0));
-  const vacio = filtro === 'repite' ? 'No tienes tareas periódicas.<br>ITV, DNI, seguros, garantías, recibos… ponles fecha y repetición.' : `No tienes tareas pendientes${filtro !== 'todas' ? ' de ' + AMBITOS[filtro].toLowerCase() : ''}.`;
+  const vacio = filtro === 'repite' ? 'No tienes tareas periódicas.<br>ITV, DNI, seguros, garantías, recibos… ponles fecha y repetición.' : 'No tienes tareas pendientes.';
   // En Periódicas, los cumpleaños lejanos van plegados al final (por fecha); los que ya están dentro de su aviso salen con las demás
   const lejos = t => esCumple(t) && !enAviso(t);
   const cumples = filtro === 'repite' ? pend.filter(lejos) : [], resto = filtro === 'repite' ? pend.filter(t => !lejos(t)) : pend;
   const secCumples = cumples.length ? `<button class="fold" data-act="toggleCumples">${ui.verCumples ? '▾' : '▸'} 🎂 Cumpleaños (${cumples.length})</button>${ui.verCumples ? cumples.map(t => tareaRow(t)).join('') : ''}` : '';
-  return `${seg}${pend.length ? gruposTareas(resto, filtro === 'todas' || filtro === 'repite', true, true) + secCumples : `<div class="empty-state">${vacio}<br>Pulsa <b>+</b> para añadir.</div>`}
-    ${hechas.length ? `<button class="fold" data-act="toggleCompletadas">${ui.verCompletadas ? '▾' : '▸'} Completadas (${hechas.length})</button>${ui.verCompletadas ? hechas.map(t => tareaRow(t, filtro === 'todas')).join('') : ''}` : ''}`;
+  return `${seg}${pend.length ? gruposTareas(resto, true, true) + secCumples : `<div class="empty-state">${vacio}<br>Pulsa <b>+</b> para añadir.</div>`}
+    ${hechas.length ? `<button class="fold" data-act="toggleCompletadas">${ui.verCompletadas ? '▾' : '▸'} Completadas (${hechas.length})</button>${ui.verCompletadas ? hechas.map(t => tareaRow(t)).join('') : ''}` : ''}`;
 }
 
 function viewHome() {
@@ -370,7 +370,7 @@ function viewHome() {
   const fs = finSemana(), lista = pendientes().filter(t => !t.fecha || t.fecha <= fs || enAviso(t));
   const avisos = lista.filter(enAviso).length;
   const pend = `<h2 class="sec">Tareas${avisos ? ` <span class="tag red" style="vertical-align:middle">${plural(avisos, 'con aviso', 'con aviso')}</span>` : ''}</h2>
-    ${lista.length ? gruposTareas(lista, true) : `<div class="empty-state" style="padding:18px 10px">Pulsa <b>+</b> para añadir algo.</div>`}`;
+    ${lista.length ? gruposTareas(lista) : `<div class="empty-state" style="padding:18px 10px">Pulsa <b>+</b> para añadir algo.</div>`}`;
   // Al final, lo gastado este mes con su balance y el botón para apuntar un gasto sin ir a Gastos (los días libres, solo en Trabajo)
   const g = Savey.resumenMes(), pctG = g.inc ? Math.min(100, g.exp / g.inc * 100) : g.exp ? 100 : 0;
   const gasto = `<h2 class="sec">Gastos</h2><div class="bcard gcard" data-act="irGastos" role="button">
@@ -403,7 +403,6 @@ function openTareaForm(existing, preset = {}) {
     render: () => {
       return `${head(isEdit ? 'Editar tarea' : 'Crear tarea')}
       <div class="field"><label>Tarea</label><input data-input="titulo" value="${esc(f.titulo)}" placeholder="Ej. Llamar al banco o renovar la ITV"></div>
-      <div class="field"><label>Ámbito</label>${seg('ambito', AMBITOS)}</div>
       <div class="frow"><span>Fecha</span><span class="v ${f.fecha ? '' : 'ph'}">${f.fecha ? `${fmtDia(f.fecha)} <span class="muted">· ${textoDias(diasHasta(f.fecha))}</span>` : 'Sin fecha ›'}</span><input type="date" data-valor="${f.fecha || ''}" data-on="fecha"></div>
       ${f.fecha ? `<button class="link" data-act="sinFecha">Quitar fecha</button>
         <div class="frow"><span>Se repite</span><span class="v">${f.repite ? textoRepite(f.repite) : 'No'} ›</span><select class="overlay" data-on="unidad">${opt('', 'No se repite', f.repite?.unidad)}${Object.entries(UNIDADES).map(([k, [, pl]]) => opt(k, 'Cada X ' + pl, f.repite?.unidad)).join('')}</select></div>
@@ -998,7 +997,7 @@ function viewTrabajo() {
   const sinCumples = delAño.filter(t => !esCumple(t)), cumplesAño = delAño.filter(esCumple);
   const porMes = sinCumples.reduce((g, t) => { const m = +t.fecha.slice(5, 7) - 1; (g[m] ||= []).push(t); return g; }, {});
   const tareasAño = `<h2 class="sec">Tareas de ${y}</h2>
-    ${sinCumples.length ? Object.entries(porMes).map(([m, l]) => `<div class="grp">${mesNombre(+m)}</div>${l.map(t => tareaRow(t, true)).join('')}`).join('')
+    ${sinCumples.length ? Object.entries(porMes).map(([m, l]) => `<div class="grp">${mesNombre(+m)}</div>${l.map(t => tareaRow(t)).join('')}`).join('')
       : `<div class="small" style="padding:4px 2px 8px">No tienes tareas con fecha en ${y}.</div>`}
     ${cumplesAño.length ? `<button class="fold" data-act="toggleCumplesAño">${ui.verCumplesAño ? '▾' : '▸'} 🎂 Cumpleaños de ${y} (${cumplesAño.length})</button>${ui.verCumplesAño ? cumplesAño.map(t => tareaRow(t)).join('') : ''}` : ''}`;
   let turnosAño = '';
@@ -1407,7 +1406,7 @@ function openDia(f) {
       const tu = cal().turnos ? turnoDe(f) : null;
       return `${head(longDate(info.d), fmtDia(f))}${tu ? `<div class="row"><i class="d sw" style="background:${tu.color}"></i><div class="main"><div class="name">${esc(tu.nombre)}</div><div class="sub">${horasTurno(tu)}</div></div><button class="tag" data-act="cambiarTurno">Cambiar</button><button class="tag" data-act="quitarTurno">Quitar</button></div>`
         : cal().turnos ? '<button class="set-row" data-act="ponerTurno"><span class="t">🕒 Poner turno</span>›</button>' : ''}${lineas.join('')}
-      ${tareas.length ? `<h2 class="sec" style="margin-top:14px">Tareas</h2>${tareas.map(t => tareaRow(t, true)).join('')}` : ''}
+      ${tareas.length ? `<h2 class="sec" style="margin-top:14px">Tareas</h2>${tareas.map(t => tareaRow(t)).join('')}` : ''}
       <div class="form-foot">${puedePedir ? '<button class="btn ghost" style="flex:1 1 0;padding:15px 8px" data-act="pedir">Pedir este día</button>' : ''}<button class="btn navy" style="flex:1 1 0;padding:15px 8px" data-act="nuevaTarea">Añadir tarea</button></div>`;
     },
     actions: {

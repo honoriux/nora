@@ -560,12 +560,12 @@ function saveyApi(cfg) {
   return { leer, guardar };
 }
 
-// Lista completa de tareas pendientes a pantalla completa: Todas / Personal / Trabajo, por fecha como en Nora
+// Lista completa de tareas pendientes a pantalla completa, por fecha como en Nora
 // (sin fecha arriba; cumpleaños lejanos plegados al final). Solo lectura: para cambiar algo, en Nora.
 function htmlTareas(datos) {
   const h = hoy(), fs = finSemana(), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const pend = (datos.tareas || []).filter(t => t.estado !== 'hecha').sort(porTarea);
-  const fila = t => ({ a: t.ambito === 'trabajo' ? 'trabajo' : 'personal', c: t.tipo === 'cumple' && !enAviso(t), p: t.prioridad || 'media',
+  const fila = t => ({ c: t.tipo === 'cumple' && !enAviso(t), p: t.prioridad || 'media',
     h: `<span class="tit">${esc(`${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`)}</span>${t.fecha ? `<span class="f ${t.fecha < h ? 'v' : t.fecha === h ? 'h' : ''}">${t.fecha < h ? cuando(t.fecha) : t.fecha === h ? 'hoy' : cuando(t.fecha) + (diasHasta(t.fecha) >= 7 && t.fecha.slice(0, 4) !== h.slice(0, 4) ? '/' + t.fecha.slice(2, 4) : '')}</span>` : ''}` });
   const grupos = [['Sin fecha', l => l.filter(t => !t.fecha)], ['Vencidas', l => l.filter(t => t.fecha && t.fecha < h)], ['Hoy', l => l.filter(t => t.fecha === h)],
     ['Esta semana', l => l.filter(t => t.fecha && t.fecha > h && t.fecha <= fs)], ['Más adelante', l => l.filter(t => t.fecha && t.fecha > fs)]]
@@ -582,15 +582,13 @@ h1{font:600 24px Georgia,serif;margin:0 0 12px}.seg{display:flex;background:var(
 .b{width:4px;align-self:stretch;border-radius:2px;flex:none}.tit{flex:1;min-width:0}.f{color:var(--muted);font-size:13px;flex:none}.f.v{color:var(--red);font-weight:600}.f.h{color:var(--accent);font-weight:600}
 .pl{background:none;border:0;color:var(--muted);font-size:14px;padding:14px 0 4px}.vacio{color:var(--muted);padding:20px 0}
 </style></head><body><h1>Tareas</h1>
-<div class="seg"><button data-f="todas" class="on">Todas</button><button data-f="personal">Personal</button><button data-f="trabajo">Trabajo</button></div>
 <div id="l"></div>
 <script>
-const G=${json},P={alta:'var(--red)',media:'var(--warn)',baja:'var(--muted)'};let f='todas',cumples=false;
-function pinta(){let h='';for(const [n,l] of G){const x=l.filter(t=>f==='todas'?(!t.c||n.startsWith('🎂')):t.a===f&&!n.startsWith('🎂'));if(!x.length)continue;
+const G=${json},P={alta:'var(--red)',media:'var(--warn)',baja:'var(--muted)'};let cumples=false;
+function pinta(){let h='';for(const [n,l] of G){const x=l.filter(t=>!t.c||n.startsWith('🎂'));if(!x.length)continue;
  if(n.startsWith('🎂')){h+='<button class="pl" id="cu">'+(cumples?'▾':'▸')+' '+n+' ('+x.length+')</button>';if(!cumples)continue;}else h+='<div class="g">'+n+'</div>';
  h+=x.map(t=>'<div class="r"><span class="b" style="background:'+(t.h.includes('f v')?'var(--red)':t.h.includes('f h')?'var(--accent)':P[t.p])+'"></span>'+t.h+'</div>').join('');}
  document.getElementById('l').innerHTML=h||'<div class="vacio">Nada pendiente 🎉</div>';const cu=document.getElementById('cu');if(cu)cu.onclick=()=>{cumples=!cumples;pinta();};}
-document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{f=b.dataset.f;document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));pinta();});
 pinta();
 </script></body></html>`;
 }

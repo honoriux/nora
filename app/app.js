@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-05.10';
+const APP_VERSION = 'panel-2026-12-05.11';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -210,6 +210,9 @@ const IC = {
   trucos: svg('<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.8.6 1.3 1.5 1.3 2.6h4c0-1.1.5-2 1.3-2.6A5.5 5.5 0 0 0 12 3.5z"/>'),
   pistas: svg('<path d="M10 11V5.5a1.5 1.5 0 0 1 3 0v5l3.5.6A2 2 0 0 1 18 13.2l-.7 4.3A3 3 0 0 1 14.3 20H11a3 3 0 0 1-2.4-1.2L6 15.4a1.4 1.4 0 0 1 2.1-1.8L10 15"/>'),
   info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
+  mas: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>'),
+  emojiMas: svg('<circle cx="10.5" cy="13" r="7.5"/><path d="M8 11.3h.01M13 11.3h.01M7.8 15.2c1.5 1.5 3.9 1.5 5.4 0"/><path d="M19.5 2.5v5M17 5h5"/>'),
+  duplicar: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'),
   fijar: svg('<path d="M9 4h6l-1 5 3 3.5H7L10 9z"/><path d="M12 12.5V20"/>'),
   guia: svg('<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.5 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.5zM12 6.5v13"/>'),
   neto: svg('<path d="M12 4v16M6 20h12M4 8h16"/><path d="M6.5 8l-2.5 6a3 3 0 0 0 5 0zM17.5 8l-2.5 6a3 3 0 0 0 5 0z"/>'),
@@ -609,21 +612,22 @@ const nota = id => db.notas.find(n => n.id === id);
 const lineasNota = txt => (txt || '').split('\n').map(x => x.trim()).filter(Boolean);
 const tituloNota = n => lineasNota(n.texto)[0] || 'Nota sin título';
 const sinTildes = s => (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
-const notasOrden = () => [...db.notas].sort((a, b) => (b.fijada ? 1 : 0) - (a.fijada ? 1 : 0) || (b.u || b.creada || 0) - (a.u || a.creada || 0));
+// Orden: las que no se han movido nunca, arriba y de la más nueva a la más antigua; luego las ordenadas a mano («orden»)
+const porOrdenNota = (a, b) => a.orden == null && b.orden == null ? (b.creada || 0) - (a.creada || 0) : a.orden == null ? -1 : b.orden == null ? 1 : a.orden - b.orden;
+const notasOrden = () => [...db.notas].sort((a, b) => (b.fijada ? 1 : 0) - (a.fijada ? 1 : 0) || porOrdenNota(a, b));
 function fechaNota(ms) {
   if (!ms) return '';
   const d = new Date(ms), k = dayKey(d), hoy = new Date(), ayer = new Date(); ayer.setDate(ayer.getDate() - 1);
-  if (k === dayKey(hoy)) return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  if (k === dayKey(ayer)) return 'Ayer';
+  if (k === dayKey(hoy)) return `hoy, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  if (k === dayKey(ayer)) return 'ayer';
   return fmtDia(k);
 }
-const notaRow = n => `<button class="row" data-act="abrirNota" data-id="${n.id}"><span class="ico nota-ic">${n.icono || I.nota}</span><div class="main"><div class="name">${esc(tituloNota(n))}</div><div class="sub">${fechaNota(n.u || n.creada)}${lineasNota(n.texto)[1] ? ' · ' + esc(lineasNota(n.texto)[1]) : ''}</div></div><span class="chev">›</span></button>`;
+const notaRow = (n, grp) => `<button class="row" data-act="abrirNota" data-id="${n.id}" ${grp ? `data-oid="${n.id}" data-ogrp="${grp}"` : ''}><span class="ico nota-ic">${n.icono || I.nota}</span><div class="main"><div class="name">${esc(tituloNota(n))}</div>${lineasNota(n.texto)[1] ? `<div class="sub">${esc(lineasNota(n.texto)[1])}</div>` : ''}</div><span class="chev">›</span></button>`;
 function notasRes() {
   const q = sinTildes(ui.buscaNota || '').trim(), todas = notasOrden();
-  const ns = q ? todas.filter(n => sinTildes(n.texto).includes(q)) : todas;
-  if (q) return ns.length ? ns.map(notaRow).join('') : '<div class="empty-state" style="padding:22px 10px">Ninguna nota tiene ese texto.</div>';
-  const fij = ns.filter(n => n.fijada), resto = ns.filter(n => !n.fijada);
-  return fij.length ? `<h2 class="sec">Fijadas</h2>${fij.map(notaRow).join('')}${resto.length ? `<h2 class="sec">Notas</h2>${resto.map(notaRow).join('')}` : ''}` : resto.map(notaRow).join('');
+  if (q) { const ns = todas.filter(n => sinTildes(n.texto).includes(q)); return ns.length ? ns.map(n => notaRow(n)).join('') : '<div class="empty-state" style="padding:22px 10px">Ninguna nota tiene ese texto.</div>'; }
+  const fij = todas.filter(n => n.fijada), resto = todas.filter(n => !n.fijada);
+  return fij.length ? `<h2 class="sec">Fijadas</h2>${fij.map(n => notaRow(n, 'fij')).join('')}${resto.length ? `<h2 class="sec">Notas</h2>${resto.map(n => notaRow(n, 'res')).join('')}` : ''}` : resto.map(n => notaRow(n, 'res')).join('');
 }
 function viewNotas() {
   if (!db.notas.length) { ui.buscaNota = ''; return `<div class="empty-state">Para todo lo demás: una receta, lo que te dijeron en una llamada, ideas sueltas…<br>Pulsa <b>+</b> para escribir tu primera nota.</div>`; }
@@ -631,39 +635,44 @@ function viewNotas() {
     <div id="notasRes">${notasRes()}</div>
     ${sync?.token ? '<p class="small" style="margin-top:18px">Tus notas se guardan también en tu repositorio privado de GitHub, sin cifrar: no apuntes contraseñas ni números de tarjeta.</p>' : ''}`;
 }
-// Enlaces del texto, para poder tocarlos (en el campo de texto no se puede)
-function enlacesNota(txt) {
-  const urls = [...new Set(((txt || '').match(/\b(?:https?:\/\/|www\.)[^\s<>"]+/gi) || []).map(u => u.replace(/[.,;:!?)»”]+$/, '')))];
-  return urls.map(u => { const h = /^www\./i.test(u) ? 'https://' + u : u; let nom = u; try { nom = new URL(h).hostname.replace(/^www\./, ''); } catch (e) { } return `<a class="nota-link" href="${esc(h)}" target="_blank" rel="noopener">${esc(nom)}</a>`; }).join('');
-}
-// Editor: la nota se crea al escribir la primera letra y se guarda sola (save() 0,6 s después de dejar de escribir).
-// Se busca siempre por id: una sincronización puede sustituir los objetos de db mientras está abierta.
+// Texto de la nota para leer: los enlaces en azul y se pueden tocar. El texto que se ve es exactamente el escrito, así
+// la posición donde se toca es la misma en el campo al pasar a escribir.
+const RE_ENLACE = /\b(?:https?:\/\/|www\.)[^\s<>"]+[^\s<>".,;:!?)»”']/gi;
+const conEnlaces = txt => { let h = '', k = 0; for (const m of (txt || '').matchAll(RE_ENLACE)) { h += esc(txt.slice(k, m.index)) + `<a href="${esc(/^www\./i.test(m[0]) ? 'https://' + m[0] : m[0])}" target="_blank" rel="noopener">${esc(m[0])}</a>`; k = m.index + m[0].length; } return h + esc((txt || '').slice(k)); };
+const crecer = el => { if (!el) return; el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; };
+
+/* Editor. Título (la primera línea, en grande) y texto en campos aparte; se guarda como un solo texto. El texto se ve con
+   los enlaces tocables y, al tocar fuera de un enlace, se pasa a escribir justo ahí. Los campos crecen con lo escrito y
+   es la hoja la que hace scroll (con margen abajo): así, con el teclado abierto, se llega al principio y al final.
+   Se guarda sola (save() 0,6 s después de dejar de escribir) y se busca siempre por id (una sincronización puede
+   sustituir los objetos de db mientras está abierta). La hoja no es «live»: nunca se redibuja mientras se escribe. */
 function openNota(id) {
   let nid = id, timer = null;
   const n = () => nid && nota(nid);
   const asegura = () => { let x = n(); if (!x) { x = { id: uid(), texto: '', icono: null, fijada: false, creada: Date.now() }; db.notas.push(x); nid = x.id; } return x; };
   const guardar = () => { clearTimeout(timer); timer = null; save(); render(); };
-  openSheet({
-    cls: 'form nota-ed',
-    render: () => { const x = n(); return `${head('', x?.u ? 'Editada: ' + fechaNota(x.u).toLowerCase() : 'Nota nueva', `<button class="iconbtn fijar ${x?.fijada ? 'on' : ''}" data-act="fijar" aria-label="${x?.fijada ? 'Dejar de fijar' : 'Fijar arriba'}">${IC.fijar}</button>`)}
-      <div class="nota-bar"><button class="nota-ico" data-act="icono">${x?.icono ? `<span>${x.icono}</span>Cambiar icono` : 'Añadir icono'}</button>${x ? `<button class="iconbtn" data-act="borrar" aria-label="Eliminar nota">${IC.borrar}</button>` : ''}</div>
-      <textarea id="notaTxt" data-input="texto" placeholder="Escribe aquí. La primera línea es el título." autocapitalize="sentences">${esc(x?.texto || '')}</textarea>
-      <div class="nota-enlaces">${enlacesNota(x?.texto)}</div>`; },
+  const partes = () => { const tx = n()?.texto || '', k = tx.indexOf('\n'); return k < 0 ? [tx, ''] : [tx.slice(0, k), tx.slice(k + 1)]; };
+  const s = openSheet({
+    cls: 'full nota-ed',
+    render: () => { const x = n(), [tit, cuerpo] = partes(); return `${head('', x?.u ? 'Editada ' + fechaNota(x.u) : 'Nota nueva', `<button class="iconbtn" data-act="menu" aria-label="Más opciones">${IC.mas}</button>`)}
+      <div class="nota-tit"><button class="nota-ico ${x?.icono ? '' : 'vacio'}" data-act="icono" aria-label="Icono de la nota">${x?.icono || IC.emojiMas}</button>
+        <textarea id="notaTit" rows="1" data-input="titulo" placeholder="Título" autocapitalize="sentences" enterkeyhint="next">${esc(tit)}</textarea></div>
+      <div id="notaVer" class="nota-ver ${cuerpo ? '' : 'ph'}">${cuerpo ? conEnlaces(cuerpo) : 'Escribe aquí…'}</div>
+      <textarea id="notaCuerpo" data-input="cuerpo" placeholder="Escribe aquí…" autocapitalize="sentences" hidden>${esc(cuerpo)}</textarea>`; },
     actions: {
-      texto: t => {
-        if (!n() && !t.value.trim()) return;
-        asegura().texto = t.value;
-        t.closest('.sheet').querySelector('.nota-enlaces').innerHTML = enlacesNota(t.value);
-        clearTimeout(timer); timer = setTimeout(guardar, 600);
+      titulo: (t, s) => {
+        const c = s.el.querySelector('#notaCuerpo');
+        if (t.value.includes('\n')) { const k = t.value.indexOf('\n'); c.value = t.value.slice(k + 1) + (c.value ? '\n' + c.value : ''); t.value = t.value.slice(0, k); verTexto(s); } // pegado con varias líneas
+        cambia(s); crecer(t);
       },
-      fijar: (t, s) => { const x = asegura(); x.fijada = !x.fijada; guardar(); s.refresh(); toast(x.fijada ? 'Fijada arriba' : 'Ya no está fijada'); },
+      cuerpo: (t, s) => { cambia(s); crecer(t); },
       icono: (t, s) => openIconoNota(asegura(), () => { guardar(); s.refresh(); }),
-      borrar: (t, s) => {
-        if (!confirm('¿Eliminar esta nota?')) return;
-        db.notas = db.notas.filter(x => x.id !== nid); nid = null; s.close(); toast('Nota eliminada');
-      },
+      menu: (t, s) => menuNota(s),
     },
-    onRender: s => { if (!id && !s.enfocado) { s.enfocado = true; setTimeout(() => s.el.querySelector('#notaTxt')?.focus(), 300); } },
+    onRender: s => {
+      crecer(s.el.querySelector('#notaTit'));
+      if (!id && !s.enfocado) { s.enfocado = true; setTimeout(() => s.el.querySelector('#notaTit')?.focus(), 300); }
+    },
     onClose: () => {
       clearTimeout(timer);
       const x = n();
@@ -671,6 +680,64 @@ function openNota(id) {
       save(); render();
     },
   });
+  s.live = false;
+  function cambia(s) {
+    const tit = s.el.querySelector('#notaTit').value, cuerpo = s.el.querySelector('#notaCuerpo').value, tx = cuerpo ? tit + '\n' + cuerpo : tit;
+    if (!n() && !tx.trim()) return;
+    asegura().texto = tx;
+    clearTimeout(timer); timer = setTimeout(guardar, 600);
+  }
+  // Pasar del texto para leer al campo para escribir, con el cursor en la posición tocada
+  function escribir(s, pos) {
+    const v = s.el.querySelector('#notaVer'), c = s.el.querySelector('#notaCuerpo');
+    v.hidden = true; c.hidden = false; crecer(c); c.focus({ preventScroll: true });
+    const p = Math.min(pos ?? c.value.length, c.value.length); c.setSelectionRange(p, p);
+  }
+  function verTexto(s) {
+    const v = s.el.querySelector('#notaVer'), c = s.el.querySelector('#notaCuerpo');
+    v.innerHTML = c.value ? conEnlaces(c.value) : 'Escribe aquí…'; v.classList.toggle('ph', !c.value);
+  }
+  s.el.addEventListener('click', ev => {
+    const v = ev.target.closest('#notaVer'); if (!v || ev.target.closest('a')) return;
+    let pos = null;
+    if (!v.classList.contains('ph')) {
+      const rg = document.caretRangeFromPoint?.(ev.clientX, ev.clientY), cp = !rg && document.caretPositionFromPoint?.(ev.clientX, ev.clientY);
+      const nodo = rg ? rg.startContainer : cp?.offsetNode, off = rg ? rg.startOffset : cp?.offset;
+      if (nodo && v.contains(nodo)) { pos = 0; const w = document.createTreeWalker(v, NodeFilter.SHOW_TEXT); while (w.nextNode() && w.currentNode !== nodo) pos += w.currentNode.length; pos += off || 0; }
+    }
+    escribir(s, pos ?? (v.classList.contains('ph') ? 0 : null));
+  });
+  s.el.addEventListener('keydown', ev => { // Intro en el título: a escribir el texto, al principio
+    if (ev.target.id === 'notaTit' && ev.key === 'Enter' && !ev.isComposing) { ev.preventDefault(); escribir(s, 0); }
+  });
+  s.el.addEventListener('focusout', ev => { if (ev.target.id === 'notaCuerpo') setTimeout(() => { const c = s.el.querySelector('#notaCuerpo'); if (c && document.activeElement !== c) { verTexto(s); c.hidden = true; s.el.querySelector('#notaVer').hidden = false; } }, 0); });
+
+  // Menú de los tres puntos
+  function menuNota(s) {
+    const x = n();
+    if (!x || !x.texto.trim()) return toast('Escribe algo primero');
+    pickList('Nota', [['fijar', `${IC.fijar}${x.fijada ? 'Dejar de fijar' : 'Fijar arriba'}`], ['duplicar', `${IC.duplicar}Duplicar`], ['lista', `${I.list}Convertir en lista`], ['borrar', `${IC.borrar}Eliminar`]], null, v => {
+      const y = n(); if (!y) return;
+      if (v === 'fijar') { y.fijada = !y.fijada; y.orden = null; guardar(); s.refresh(); toast(y.fijada ? 'Fijada arriba' : 'Ya no está fijada'); }
+      if (v === 'duplicar') {
+        const [tit, ...resto] = y.texto.split('\n'), copia = { id: uid(), texto: [`${tit} (copia)`, ...resto].join('\n'), icono: y.icono || null, fijada: false, creada: Date.now() };
+        db.notas.push(copia); s.close(); openNota(copia.id); toast('Nota duplicada');
+      }
+      if (v === 'lista') {
+        const [nombre, ...lineas] = lineasNota(y.texto), cosas = lineas.map(l => l.replace(/^([-*•·–]|\[[ xX]?\]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+        if (!cosas.length) return toast('Escribe debajo del título lo que irá en la lista, una cosa por línea');
+        if (!confirm(`Se creará la lista «${nombre}» con ${plural(cosas.length, 'cosa', 'cosas')} y se borrará esta nota. ¿Seguir?`)) return;
+        const lid = uid(), ahora = Date.now();
+        db.listas.push({ id: lid, nombre: nombre.slice(0, 60), icono: y.icono || '📝', inicio: false, creada: ahora });
+        cosas.forEach((c, i) => db.elementos.push({ id: uid(), lista: lid, texto: c, nota: '', hecho: false, creado: ahora + i }));
+        db.notas = db.notas.filter(z => z.id !== y.id); nid = null; s.close(); abrirLista(lid); toast('Lista creada');
+      }
+      if (v === 'borrar') {
+        if (!confirm('¿Eliminar esta nota?')) return;
+        db.notas = db.notas.filter(z => z.id !== y.id); nid = null; s.close(); toast('Nota eliminada');
+      }
+    });
+  }
 }
 function openIconoNota(x, alCambiar) {
   const poner = (e, s) => { x.icono = e; alCambiar(); s.close(); };
@@ -1870,7 +1937,7 @@ function empezarArrastre(row, y0) {
     if (row.dataset.ocol === 'cats') Savey.reordenarCats(ids);
     else if (row.dataset.ocol === 'accs') Savey.reordenarAccs(ids);
     else {
-      const coleccion = ui.tab === 'tareas' ? db.tareas : ui.lista ? db.elementos : db.listas;
+      const coleccion = ui.tab === 'tareas' ? db.tareas : ui.lista ? db.elementos : ui.seccion === 'notas' ? db.notas : db.listas;
       ids.forEach((id, i) => { const x = coleccion.find(c => c.id === id); if (x) x.orden = i; });
       save(); render();
     }
@@ -2299,7 +2366,7 @@ function openPresentacion() {
    Una sola a la vez, nunca con hojas abiertas ni con la presentación. Las vistas, en panel.pistas (este dispositivo). */
 const PISTAS = {
   tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Todas, Personal, Trabajo y Periódicas. Y mantén pulsada una tarea para ordenarla.'],
-  notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Las notas se guardan solas mientras escribes.'],
+  notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Las notas se guardan solas mientras escribes. Mantén pulsada una para ordenarla.'],
   listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
   lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Con Intro o ✓ apuntas seguido; mantén pulsado para ordenar.'],
   calendario: ['toca', 'Toca un día para ver sus tareas', 'Desde ahí puedes pedirlo libre o añadir una tarea. Desliza para cambiar de mes.'],
@@ -2334,7 +2401,7 @@ const TRUCOS = [
   ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su inicio: Tareas a «Todas», Notas de vuelta a todas tus notas o listas, y Calendario y Gastos al mes actual.'],
     ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del iPhone.']]],
   ['Tareas', [['Desliza a los lados', 'Cambias entre Todas, Personal, Trabajo y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.']]],
-  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas. Al volver, sigues en el apartado de la última vez.'], ['La primera línea es el título', 'Y se guarda sola mientras escribes. Una nota que dejas vacía desaparece.'], ['Fija las importantes', 'Con la chincheta de la nota, sale siempre arriba.']]],
+  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas. Al volver, sigues en el apartado de la última vez.'], ['Se guarda sola mientras escribes', 'Una nota que dejas vacía desaparece al cerrarla.'], ['Los tres puntos de una nota', 'Fijarla arriba, duplicarla (para usarla de plantilla) o convertirla en lista: cada línea, una cosa.'], ['Mantén pulsada una nota y arrástrala', 'Así las ordenas a tu gusto.']]],
   ['Listas', [['Intro o ✓ para apuntar seguido', 'El teclado no se cierra: escribe, Intro, y la siguiente.'], ['Desliza a la derecha dentro de una lista', 'Vuelves a todas tus listas.'], ['Mantén pulsado y arrastra', 'Ordena las listas, y lo apuntado dentro de cada una.']]],
   ['Calendario', [['Toca un día', 'Ves sus tareas y puedes pedirlo libre o añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.']]],
   ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Ordena categorías y cuentas arrastrándolas', 'Ese orden es el que ves al apuntar un gasto.']]],

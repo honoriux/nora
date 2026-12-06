@@ -1,6 +1,6 @@
 # Nora
 
-App para tener a mano las tareas (también lo que caduca o se renueva: ITV, DNI, seguros, garantías…), las notas y listas, el calendario laboral y los gastos. Es una *web app instalable* (PWA), funciona sin conexión y la puede usar cualquiera desde `https://honoriux.github.io/panel/`. Por dentro sigue llamándose `panel` (antes se llamaba así): la dirección y el repositorio de la app no cambian.
+App para tener a mano las tareas (también lo que caduca o se renueva: ITV, DNI, seguros, garantías…), las notas y listas, el calendario laboral y los gastos. Es una *web app instalable* (PWA), funciona sin conexión y la puede usar cualquiera desde `https://honoriux.github.io/nora/`. Por dentro sigue llamándose `panel` (antes se llamaba así): la dirección y el repositorio de la app no cambian.
 
 **Tus datos son tuyos.** Lo que se publica en internet es solo la app. Tus datos se guardan en tu dispositivo y, si conectas la sincronización, en un repositorio **privado** de tu GitHub. En esta guía lo llamamos *tu repositorio de datos*: la guía de Nora propone el nombre `nora-datos` (el de quien hizo Nora se llama `panel-data`; donde ponga `nora-datos`, usa el tuyo).
 
@@ -101,7 +101,7 @@ Dos widgets para la pantalla de inicio, con los colores de Nora: **Tareas** (ven
    // Desde Atajos usa la copia del iPhone (más rápido); los widgets la mantienen al día.
    const fm = FileManager.local(), ruta = fm.joinPath(fm.documentsDirectory(), 'nora-widget.js');
    if (!(args.shortcutParameter && fm.fileExists(ruta))) try {
-     const r = new Request('https://honoriux.github.io/panel/widgets/nora-widget.js?v=' + Date.now());
+     const r = new Request('https://honoriux.github.io/nora/widgets/nora-widget.js?v=' + Date.now());
      const code = await r.loadString();
      if (r.response.statusCode === 200 && code.includes('NORA_WIDGET')) fm.writeString(ruta, code);
    } catch (e) {}

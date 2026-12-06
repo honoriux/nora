@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.8';
+const APP_VERSION = 'panel-2026-12-06.9';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2586,7 +2586,7 @@ const CARGADOR_WIDGET = `// Nora · widgets (cargador): descarga la última vers
 // Desde Atajos usa la copia del iPhone (más rápido); los widgets la mantienen al día.
 const fm = FileManager.local(), ruta = fm.joinPath(fm.documentsDirectory(), 'nora-widget.js');
 if (!(args.shortcutParameter && fm.fileExists(ruta))) try {
-  const r = new Request('https://honoriux.github.io/panel/widgets/nora-widget.js?v=' + Date.now());
+  const r = new Request('https://honoriux.github.io/nora/widgets/nora-widget.js?v=' + Date.now());
   const code = await r.loadString();
   if (r.response.statusCode === 200 && code.includes('NORA_WIDGET')) fm.writeString(ruta, code);
 } catch (e) {}
@@ -2668,7 +2668,7 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       ].map((x, i) => paso(i + 1, x)).join('')}</div>`}
       <p class="small">Las categorías salen en el orden de Gastos → ☰ → Categorías: Nora deja la lista en tu repositorio cada vez que sincroniza. El token queda dentro del atajo: no lo compartas con él dentro.</p>
       <div class="set-h">Google Calendar (avanzado)</div>
-      <p class="small">Nora también puede llevar tus tareas y días libres a Google Calendar y traer de allí cumpleaños y eventos. Hace falta crear una cuenta de servicio en Google Cloud, así que es para quien se maneje con eso: ${enlace('https://github.com/honoriux/panel/blob/main/LEEME.md#7-google-calendar-avanzado', 'los pasos están aquí')}.</p>`,
+      <p class="small">Nora también puede llevar tus tareas y días libres a Google Calendar y traer de allí cumpleaños y eventos. Hace falta crear una cuenta de servicio en Google Cloud, así que es para quien se maneje con eso: ${enlace('https://github.com/honoriux/nora/blob/main/LEEME.md#7-google-calendar-avanzado', 'los pasos están aquí')}.</p>`,
     actions: {
       conectar: () => openSyncSetup(),
       acciones: () => sync?.token ? openAcciones() : toast('Primero conecta Nora (paso 3)'),

@@ -1,6 +1,6 @@
 # Nora (antes Panel) — proyecto
 
-La app se llama **Nora** en todo lo visible (icono, título, manifest y textos; el WhatsApp va sin cabecera, solo las secciones). Por dentro sigue siendo «panel»: repo `honoriux/panel`, dirección `honoriux.github.io/panel/`, repo de datos `panel-data`, claves `panel.*` del dispositivo, `APP_VERSION`/`CACHE` `panel-…` y copias `panel-AAAA-MM-DD.json`. No renombrarlos: cambiaría la dirección y en el iPhone se perderían los datos del dispositivo y los tokens.
+La app se llama **Nora** en todo lo visible (icono, título, manifest y textos; el WhatsApp va sin cabecera, solo las secciones). El repositorio se renombró a `honoriux/nora` (dirección `honoriux.github.io/nora/`) el 06/12/2026; por dentro sigue siendo «panel»: repo de datos `panel-data`, claves `panel.*` del dispositivo, `APP_VERSION`/`CACHE` `panel-…` y copias `panel-AAAA-MM-DD.json`. No renombrarlos: en el iPhone se perderían los datos del dispositivo y los tokens. La dirección vieja (`/panel/`) ya no existe y no se mantiene ninguna redirección.
 
 PWA personal de Álvaro para tener centralizadas las tareas (también las periódicas: renovaciones y lo que caduca), el trabajo (pendientes, vacaciones y festivos) y los gastos (Savey). No es un panel para mirar a diario, salvo los gastos: se consulta cuando hace falta y avisa cuando algo se acerca.
 
@@ -9,7 +9,7 @@ Hermana de **SaveyCustom** (`honoriux/savey`, en `D:\Documentos\Scripts\Savey io
 ## Arquitectura (no cambiar sin preguntar)
 - HTML + CSS + JS vanilla, sin frameworks ni build. La app está en `app/` (`index.html`, `styles.css`, `app.js`, `savey.js`, `sw.js`, `manifest.webmanifest`, `icons/`). `savey.js` se carga antes que `app.js`.
 - Actualizaciones: al abrir la app y cada vez que vuelve al primer plano, `buscarVersionNueva()` pide `reg.update()` (registro con `updateViaCache: 'none'`); el service worker nuevo precarga todo con `cache: 'reload'`, toma el control y la app se recarga sola en `controllerchange` (si no hay hojas abiertas; si las hay, al cerrarlas). La primera instalación no recarga.
-- Repo público `honoriux/panel`. Una GitHub Action (`.github/workflows/pages.yml`) publica solo `app/` en GitHub Pages (`honoriux.github.io/panel/`) en cada push a `main`. Se instala como PWA en iPhone y Windows.
+- Repo público `honoriux/nora`. Una GitHub Action (`.github/workflows/pages.yml`) publica solo `app/` en GitHub Pages (`honoriux.github.io/nora/`) en cada push a `main`. Se instala como PWA en iPhone y Windows.
 - `LEEME.md` está escrito para cualquiera (repositorio de datos de ejemplo `nora-datos`; el de Álvaro, `panel-data`) y sigue el orden de la guía de Nora: al cambiar la guía, cambiarlo también.
 - Git está instalado y autenticado en este equipo: los cambios se publican con commit + push (autor `honoriux <honoriux@users.noreply.github.com>`, configurado solo en este repo).
 - Datos en `localStorage` y sincronizados con un **repo privado** de GitHub (`panel-data`, fichero `datos.json`) mediante la API de contents y un token fine-grained que se guarda solo en el dispositivo (clave aparte, nunca en copias).
@@ -144,4 +144,4 @@ Paso más del workflow de avisos de `panel-data` (cada hora, `if: always()`), y 
 6. ✅ Avisos diarios por WhatsApp (CallMeBot) desde `panel-data`.
 7. ✅ Integrar Savey dentro de Panel (desde el 05/12/2026 los gastos van en `datos.json` de Nora; SaveyCustom retirada; su código se conserva).
 8. ✅ Nora para cualquiera: uso sin GitHub, guía de configuración (sincronización, avisos que instala Nora, WhatsApp, widgets, atajo de gastos) y LEEME para cualquiera, con `nora-datos` como repositorio de ejemplo.
-9. Pendiente: renombrar el repositorio a `nora` (`honoriux.github.io/nora/`), con pasos para reinstalar en cada dispositivo (tokens, notificaciones, dirección del cargador de los widgets).
+9. ✅ Repositorio renombrado a `nora` (`honoriux.github.io/nora/`), sin redirección desde `/panel/`: en cada dispositivo se reinstala la app (token, notificaciones) y se cambia la dirección en el cargador de Scriptable.

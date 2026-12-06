@@ -12,7 +12,7 @@ const hkdf = (salt, ikm, info, n) => Buffer.from(hkdfSync('sha256', ikm, salt, i
 function vapid(endpoint, v) {
   const aud = new URL(endpoint).origin;
   const cab = b64u(JSON.stringify({ typ: 'JWT', alg: 'ES256' }));
-  const cuerpo = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://honoriux.github.io/panel/' }));
+  const cuerpo = b64u(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: 'https://honoriux.github.io/nora/' }));
   const firma = createSign('SHA256').update(`${cab}.${cuerpo}`).sign({ key: createPrivateKey({ key: v.privateJwk, format: 'jwk' }), dsaEncoding: 'ieee-p1363' });
   return `vapid t=${cab}.${cuerpo}.${b64u(firma)}, k=${v.publicKey}`;
 }

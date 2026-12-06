@@ -7,7 +7,7 @@
 // Además, «Gasto rápido» (scriptable:///run/Nora?accion=gasto, desde Atajos): apunta un gasto en savey-data sin abrir Nora.
 // Solo habla con la API de GitHub: lee panel-data y, en el gasto rápido, lee y escribe savey-data.
 
-const URL_NORA = 'https://honoriux.github.io/panel/';
+const URL_NORA = 'https://honoriux.github.io/nora/';
 // Al tocar el widget de tareas (o el de la pantalla de bloqueo): la lista completa en Scriptable, solo para consultar
 const URL_TAREAS = 'scriptable:///run/Nora?vista=tareas';
 const CLAVE = 'nora.widget.config'; // { owner, repo, token } en el llavero

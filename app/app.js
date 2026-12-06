@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.4';
+const APP_VERSION = 'panel-2026-12-06.5';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -394,7 +394,7 @@ function openTareaForm(existing, preset = {}) {
   f.icono = iconoTarea(f) || null; // las antiguas con «tipo» pasan a llevar su emoji
   let avisoElegido = isEdit; // en una tarea nueva, el aviso se ajusta a la fecha (avisoPorDefecto) hasta que se elige uno
   if (!isEdit && f.fecha && f.avisoDias == null && !f.tipo) f.avisoDias = avisoPorDefecto(f.fecha); // p. ej. desde un día del calendario
-  let verIconos = false, antesCumple = null; // lo que había antes de marcar «Es un cumpleaños»
+  let antesCumple = null; // lo que había antes de marcar «Es un cumpleaños»
   let cadaTxt = String(f.repite?.cada || 1);
   // «X días antes»: un número que no está en la lista (también el de una tarea que ya lo tenía)
   let avisoX = f.avisoDias != null && !AVISOS.includes(f.avisoDias), avisoTxt = avisoX ? String(f.avisoDias) : '';
@@ -406,7 +406,7 @@ function openTareaForm(existing, preset = {}) {
     cls: 'full',
     render: () => {
       return `${head(isEdit ? 'Editar tarea' : 'Crear tarea')}
-      <div class="field"><label>Tarea</label><input data-input="titulo" value="${esc(f.titulo)}" placeholder="Ej. Llamar al banco o renovar la ITV"></div>
+      <div class="field"><label>Tarea</label><div class="tarea-tit"><button class="nota-ico ${f.icono ? '' : 'vacio'}" data-act="elegirIcono" aria-label="Icono de la tarea">${f.icono ? esc(f.icono) : IC.emojiMas}</button><input data-input="titulo" value="${esc(f.titulo)}" placeholder="Ej. Llamar al banco o renovar la ITV"></div></div>
       <div class="frow"><span>Fecha</span><span class="v ${f.fecha ? '' : 'ph'}">${f.fecha ? `${fmtDia(f.fecha)} <span class="muted">· ${textoDias(diasHasta(f.fecha))}</span>` : 'Sin fecha ›'}</span><input type="date" data-valor="${f.fecha || ''}" data-on="fecha"></div>
       ${f.fecha ? `<button class="link" data-act="sinFecha">Quitar fecha</button>
         <div class="frow"><span>Se repite</span><span class="v">${f.repite ? textoRepite(f.repite) : 'No'} ›</span><select class="overlay" data-on="unidad">${opt('', 'No se repite', f.repite?.unidad)}${Object.entries(UNIDADES).map(([k, [, pl]]) => opt(k, 'Cada X ' + pl, f.repite?.unidad)).join('')}</select></div>
@@ -416,10 +416,6 @@ function openTareaForm(existing, preset = {}) {
         ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}" placeholder="Ej. 60"></div>` : ''}`
         : `<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o ${sync?.token ? 'que te avise' : 'verla en Inicio'} con antelación.</div>`}
       <div class="field"><label>Prioridad</label>${seg('prioridad', Object.fromEntries(Object.entries(PRIORIDADES).map(([k, v]) => [k, v.n])))}</div>
-      <button class="frow" data-act="verIconos"><span>Icono</span><span class="v ${f.icono ? '' : 'ph'}">${f.icono ? `<span style="font-size:20px">${esc(f.icono)}</span>` : 'Ninguno'} ${verIconos ? '▾' : '›'}</span></button>
-      ${verIconos ? `<div class="iconos" style="margin-top:8px">${conPropio(ICONOS_TAREA, f.icono).map(ic => `<button class="${f.icono === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}</div>
-        ${campoEmoji('iconoLibre')}
-        ${f.icono ? '<button class="link" data-act="sinIcono">Quitar icono</button>' : ''}` : ''}
       <textarea class="note" rows="2" placeholder="Notas..." data-input="notas">${esc(f.notas)}</textarea>
       ${isEdit ? (existing.estado === 'hecha' ? '<button class="btn ghost" style="width:100%" data-act="toggle">Volver a marcar como pendiente</button>'
         : `<button class="btn green" style="width:100%" data-act="toggle">✓ Marcar como hecha</button>${existing.repite ? '<div class="small" style="text-align:center;margin-top:6px">Se creará la siguiente con la nueva fecha.</div>' : ''}`) : ''}
@@ -448,7 +444,6 @@ function openTareaForm(existing, preset = {}) {
         else if (!avisoTxt && f.avisoDias != null) avisoTxt = String(f.avisoDias);
         s.refresh();
       },
-      verIconos: (t, s) => { verIconos = !verIconos; s.refresh(); },
       // Cumpleaños: cada año, aviso 3 días antes, personal y con 🎂; el workflow de panel-data lo pasa a Google (calendario de cumpleaños)
       // Al desmarcarlo vuelve lo que había antes de marcarlo (por si fue sin querer); si ya era cumpleaños al abrir, los valores por defecto
       cumple: (t, s) => {
@@ -463,9 +458,7 @@ function openTareaForm(existing, preset = {}) {
         }
         s.refresh();
       },
-      icono: (t, s) => { f.icono = f.icono === t.dataset.v ? null : t.dataset.v; s.refresh(); },
-      sinIcono: (t, s) => { f.icono = null; s.refresh(); },
-      iconoLibre: accionEmoji(e => f.icono = e),
+      elegirIcono: (t, s) => openIcono(f.icono, ICONOS_TAREA, e => { f.icono = e; s.refresh(); }),
       save: (t, s) => {
         if (!f.titulo.trim()) return toast('Escribe la tarea');
         let repite = null;
@@ -687,10 +680,11 @@ function openNota(id) {
         cambia(s); crecer(t);
       },
       cuerpo: (t, s) => cambia(s),
-      icono: (t, s) => openIconoNota(asegura(), () => { guardar(true); s.refresh(); }),
+      icono: (t, s) => openIcono(n()?.icono || null, ICONOS_NOTA, e => { asegura().icono = e; guardar(true); s.refresh(); }),
       menu: (t, s) => menuNota(s),
     },
     onRender: s => {
+      if (id && !s.pistaVista) { s.pistaVista = true; setTimeout(() => sheets.includes(s) && pistaEnHoja('nota'), 700); }
       crecer(s.el.querySelector('#notaTit'));
       if (!id && !s.enfocado) { s.enfocado = true; setTimeout(() => s.el.querySelector('#notaTit')?.focus(), 300); }
     },
@@ -701,6 +695,7 @@ function openNota(id) {
       save(); render();
       visualViewport?.removeEventListener('resize', ajustar); visualViewport?.removeEventListener('scroll', ajustar);
       soltarPagina();
+      if ($('#pista.en-hoja')) $('#pista').remove();
     },
   });
   s.live = false;
@@ -810,13 +805,14 @@ function openNota(id) {
     });
   }
 }
-function openIconoNota(x, alCambiar) {
-  const poner = (e, s) => { x.icono = e; alCambiar(); s.close(); };
+// Hoja para elegir el icono (emoji) de una nota o una tarea: su catálogo, «Icono personalizado» y «Sin icono»
+function openIcono(actual, catalogo, alElegir) {
+  const poner = (e, s) => { alElegir(e); s.close(); };
   openSheet({
     render: () => `${head('Icono')}
-      <div class="iconos">${conPropio(ICONOS_NOTA, x.icono).map(ic => `<button class="${x.icono === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}</div>
+      <div class="iconos">${conPropio(catalogo, actual).map(ic => `<button class="${actual === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}</div>
       ${campoEmoji('iconoLibre')}
-      ${x.icono ? '<div class="form-foot"><button class="btn ghost" data-act="quitar">Sin icono</button></div>' : ''}`,
+      ${actual ? '<div class="form-foot"><button class="btn ghost" data-act="quitar">Sin icono</button></div>' : ''}`,
     actions: {
       icono: (t, s) => poner(t.dataset.v, s),
       iconoLibre: (t, s) => { const e = primerEmoji(t.value); if (e) poner(e, s); },
@@ -1586,8 +1582,9 @@ function openSettings() {
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
       <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
-      <div class="set-h">Savey (gastos)</div>
+      <div class="set-h">Gastos</div>
       <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, valor neto, CSV…</div></span>›</button>
+      <button class="set-row" data-act="atajoGasto"><span class="ic">${IC.guia}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques sin abrir Nora (iPhone)</div></span>›</button>
       <div class="set-h">Datos</div>
       <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Exportar copia de seguridad<div class="small">Descarga un archivo con todo${st.lastBackup ? ' · última: ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
       <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar copia de seguridad</span>›</button>
@@ -1609,6 +1606,7 @@ function openSettings() {
       verAvanzado: (t, s) => { verAvanzado = !verAvanzado; s.refresh(); },
       guia: () => openGuia(),
       accionesSetup: () => openAcciones(),
+      atajoGasto: () => openGuia('7.'),
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
@@ -2522,15 +2520,18 @@ function openPresentacion() {
 /* Pistas: la primera vez que se entra en una pantalla con un gesto oculto, un globo abajo con el gesto animado.
    Una sola a la vez, nunca con hojas abiertas ni con la presentación. Las vistas, en panel.pistas (este dispositivo). */
 const PISTAS = {
-  tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Todas, Personal, Trabajo y Periódicas. Y mantén pulsada una tarea para ordenarla.'],
+  inicio: ['toca', 'Toca el círculo para marcar una tarea como hecha', 'Y toca la tarea para abrirla y cambiarla. El + de abajo crea una nueva.'],
+  tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Entre Todas y Periódicas. Y mantén pulsada una tarea para ordenarla entre las de su mismo día.'],
+  nota: ['toca', 'Toca los tres puntos para más opciones', 'Fijarla arriba, duplicarla, convertirla en lista o eliminarla. El cuadrado de la izquierda del título le pone un icono.'],
   notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Las notas se guardan solas mientras escribes. Mantén pulsada una para ordenarla.'],
   listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
   lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Con Intro o ✓ apuntas seguido; mantén pulsado para ordenar.'],
   calendario: ['toca', 'Toca un día para ver sus tareas', 'Desde ahí puedes pedirlo libre o añadir una tarea. Desliza para cambiar de mes.'],
-  gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'Toca el nombre del mes para volver al actual.'],
+  gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'Toca el nombre del mes para volver al actual. En el menú de arriba a la izquierda tienes el resumen, las ideas, las cuentas y las categorías.'],
 };
 const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel.pistas')) || []; } catch (e) { return []; } };
 function pistaDe() {
+  if (ui.tab === 'home') return db.tareas.some(t => t.estado !== 'hecha') ? 'inicio' : null;
   if (ui.tab === 'tareas') return 'tareas';
   if (ui.tab === 'listas') return ui.lista ? 'lista' : ui.seccion !== 'listas' ? 'notas' : (db.listas.length > 1 ? 'listas' : null);
   if (ui.tab === 'trabajo') return (ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : null;
@@ -2539,11 +2540,19 @@ function pistaDe() {
 }
 function mostrarPista() {
   const k = pistaDe(), vieja = $('#pista');
-  if (vieja && vieja.dataset.k !== k) vieja.remove();
+  if (vieja && vieja.dataset.k !== k && !vieja.classList.contains('en-hoja')) vieja.remove();
   if (!k || $('#pista') || $('#intro') || sheets.length || !visto('panel.presentacion') || pistasVistas().includes(k)) return;
+  pintarPista(k);
+}
+// Pista dentro de una hoja (por ahora, la del menú de una nota): encima de la hoja, con la mano arriba a la derecha
+function pistaEnHoja(k) {
+  if ($('#pista') || $('#intro') || !visto('panel.presentacion') || pistasVistas().includes(k)) return;
+  pintarPista(k, true);
+}
+function pintarPista(k, enHoja = false) {
   const [gesto, t, s] = PISTAS[k];
   const el = document.createElement('div');
-  el.id = 'pista'; el.className = 'pista'; el.dataset.k = k;
+  el.id = 'pista'; el.className = 'pista' + (enHoja ? ' en-hoja' : ''); el.dataset.k = k;
   el.innerHTML = `<div class="mano ${gesto}" aria-hidden="true"><svg viewBox="0 0 40 48"><circle class="toque" cx="15" cy="9" r="9"/><path d="M12 9a3 3 0 0 1 6 0v12l2-.6a3 3 0 0 1 3 1l.4.5 1.8-.5a3 3 0 0 1 3.3 1.6l1.6-.3A3 3 0 0 1 34 26v9c0 6-4 11-10 11h-3c-3.5 0-6.5-2-8-5L8 32a3 3 0 0 1 4-4z" fill="var(--card)" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/></svg></div>
     <div class="globo" role="status"><div><b>${t}</b><div class="small">${s}</div></div><button class="btn navy" data-pista="ok">Entendido</button></div>`;
   el.querySelector('[data-pista]').addEventListener('click', () => {
@@ -2557,7 +2566,7 @@ function mostrarPista() {
 const TRUCOS = [
   ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su inicio: Tareas a «Todas», Notas de vuelta a todas tus notas o listas, y Calendario y Gastos al mes actual.'],
     ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del iPhone.']]],
-  ['Tareas', [['Desliza a los lados', 'Cambias entre Todas, Personal, Trabajo y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.']]],
+  ['Tareas', [['Desliza a los lados', 'Cambias entre Todas y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.']]],
   ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas. Al volver, sigues en el apartado de la última vez.'], ['Se guarda sola mientras escribes', 'Una nota que dejas vacía desaparece al cerrarla.'], ['Los tres puntos de una nota', 'Fijarla arriba, duplicarla (para usarla de plantilla) o convertirla en lista: cada línea, una cosa.'], ['Mantén pulsada una nota y arrástrala', 'Así las ordenas a tu gusto.']]],
   ['Listas', [['Intro o ✓ para apuntar seguido', 'El teclado no se cierra: escribe, Intro, y la siguiente.'], ['Desliza a la derecha dentro de una lista', 'Vuelves a todas tus listas.'], ['Mantén pulsado y arrastra', 'Ordena las listas, y lo apuntado dentro de cada una.']]],
   ['Calendario', [['Toca un día', 'Ves sus tareas y puedes pedirlo libre o añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.']]],
@@ -2580,13 +2589,13 @@ await importModule(ruta).run();`;
 // Atajo de gastos para compartir (iCloud, con «Preguntas de importación» para usuario, repositorio y token). Vacío: la guía
 // explica cómo montarlo a mano.
 const ATAJO_GASTO_URL = 'https://www.icloud.com/shortcuts/47e07544ec36477b8c508a74eda20a07';
-function openGuia() {
+function openGuia(apartado = null) { // apartado: el principio del título al que ir (p. ej. '7.')
   const paso = (n, x) => `<div><span>${n}</span><span class="tx">${x}</span></div>`;
   const usuario = sync?.owner ? esc(sync.owner) : 'TU_USUARIO', repo = sync?.repo ? esc(sync.repo) : 'nora-datos';
   const api = `https://api.github.com/repos/${usuario}/${repo}/contents`;
   // Enlaces a GitHub con el formulario ya rellenado (parámetros documentados por GitHub: /new y personal-access-tokens/new)
   const enlace = (url, texto) => `<a class="enlace" href="${url}" target="_blank" rel="noopener">${texto}</a>`;
-  openSheet({
+  const s = openSheet({
     cls: 'full',
     render: () => `${head('Guía de configuración')}
       <p class="small">Nora guarda tus datos en este dispositivo. Para tenerlos también en la nube y en todos tus dispositivos, se guardan en un repositorio <b>privado</b> de GitHub (gratis): solo tú puedes verlo y cada cambio queda en su historial, así que además es una copia de seguridad.</p>
@@ -2661,6 +2670,7 @@ function openGuia() {
       copiarCargador: async () => { try { await navigator.clipboard.writeText(CARGADOR_WIDGET); toast('Copiado: pégalo en Scriptable'); } catch (e) { alert('No se ha podido copiar: mantén pulsado el texto de abajo para copiarlo.'); } },
     },
   });
+  if (apartado) setTimeout(() => { const h = [...s.el.querySelectorAll('.set-h')].find(x => x.textContent.startsWith(apartado)); if (h) s.el.scrollTop = h.offsetTop - 60; }, 50);
 }
 function openPerfil() {
   let nombre = db.perfil.nombre || '';

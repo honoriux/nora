@@ -371,6 +371,13 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .pista .globo b { font-weight: 600; }
 .pista .mano { position: absolute; left: 50%; bottom: 150px; width: 50px; filter: drop-shadow(0 4px 6px rgba(0, 0, 0, .25)); }
 .pista .mano .toque { fill: var(--accent); opacity: 0; }
+/* Pista sobre una hoja (el menú de una nota): por encima de la hoja y con la mano señalando arriba a la derecha */
+.pista.en-hoja { z-index: 25; }
+.pista.en-hoja .mano { position: fixed; left: auto; bottom: auto; top: calc(var(--safe-t) + 44px); right: max(10px, calc(50vw - 276px)); }
+/* Icono de la tarea, a la izquierda del título (como en las notas) */
+.tarea-tit { display: flex; align-items: center; gap: 10px; }
+.tarea-tit input { flex: 1; min-width: 0; }
+.tarea-tit .nota-ico { width: 38px; height: 38px; font-size: 22px; }
 .pista .mano.desliza { animation: manoDesliza 2.6s ease-in-out infinite; }
 .pista .mano.derecha { animation: manoDerecha 2.6s ease-in-out infinite; }
 .pista .mano.mantener { animation: manoMantener 2.8s ease-in-out infinite; }

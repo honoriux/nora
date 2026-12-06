@@ -741,7 +741,7 @@ function openSaveySettings() {
   const sw = (key, label, ic) => `<button class="set-row" data-act="toggle" data-k="${key}"><span class="ic">${ic}</span><span class="t">${label}</span><span class="switch ${st[key] ? 'on' : ''}"></span></button>`;
   openSheet({
     cls: 'full',
-    render: () => `${head('Savey', 'Gastos')}
+    render: () => `${head('Opciones de Gastos')}
       <div class="set-h">Personalización</div>
       <div class="set-row"><span class="ic">${IC.euro}</span><span class="t">Moneda</span><span class="v">${st.currency}</span>${sel('currency', Object.fromEntries(Object.keys(CURRENCIES).map(k => [k, k])))}</div>
       ${sw('netWorth', 'Valor neto de la cuenta', IC.neto)}
@@ -749,13 +749,15 @@ function openSaveySettings() {
       ${sw('counts', 'Número de transacciones', IC.contar)}
       <div class="set-h">Datos</div>
       <button class="set-row" data-act="exportCsv"><span class="ic">${IC.exportar}</span><span class="t">Exportar datos (CSV)</span>›</button>
-      <button class="set-row" data-act="importCsv"><span class="ic">${IC.importar}</span><span class="t">Importar CSV de Savey</span>›</button>
+      <button class="set-row" data-act="importCsv"><span class="ic">${IC.importar}</span><span class="t">Importar datos (CSV)<div class="small">Un CSV exportado desde aquí (o desde Savey)</div></span>›</button>
+      <button class="set-row" data-act="atajo"><span class="ic">${IC.guia}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques sin abrir Nora (iPhone)</div></span>›</button>
       <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Borrar todos los gastos</span>›</button>
       <p class="small" style="margin-top:18px">${db.transactions.length} transacciones · ${db.accounts.length} cuentas · ${db.categories.length} categorías.<br>
       Los gastos van con el resto de tus datos de Nora: la misma copia de seguridad y, si la tienes, la misma sincronización.</p>`,
     actions: {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
       toggle: (t, s) => { st[t.dataset.k] = !st[t.dataset.k]; save(); s.refresh(); render(); },
+      atajo: () => openGuia('7.'),
       syncSetup: () => openSyncSetup(),
       syncNow: (t, s) => { const p = syncNow(); s.refresh(); p.then(() => toast(sync?.lastError ? 'Error al sincronizar' : 'Sincronizado')); },
       monthly: () => openMonthlyBackups(),
@@ -819,7 +821,7 @@ function parseCsv(text) {
 }
 function importSaveyCsv(text) {
   const rows = parseCsv(text);
-  if (rows.length < 2 || rows[0].length < 6) return alert('No parece un CSV exportado de Savey.');
+  if (rows.length < 2 || rows[0].length < 6) return alert('No parece un CSV de gastos (el que se exporta en Opciones de Gastos).');
   const body = rows.slice(1);
   if (!confirm(`El CSV tiene ${body.length} movimientos. Se REEMPLAZARÁN los datos actuales (${db.transactions.length} transacciones). Después podrás ajustar el saldo de cada cuenta en Cuentas (menú ☰). ¿Continuar?`)) return;
   const nd = defaultDB(); nd.accounts = []; nd.settings = db.settings;
@@ -854,7 +856,7 @@ function importSaveyCsv(text) {
   }
   if (!nd.accounts.length) nd.accounts = defaultDB().accounts;
   db = nd; save(); ui.acc = 'all'; sheets.slice().forEach(closeSheet); render();
-  alert(`Importados ${nd.transactions.length} movimientos${bad ? ` (${bad} filas ignoradas)` : ''}.\n\nRevisa en Cuentas (menú ☰) que los saldos coinciden con Savey y corrígelos tocando cada cuenta si hace falta.`);
+  alert(`Importados ${nd.transactions.length} movimientos${bad ? ` (${bad} filas ignoradas)` : ''}.\n\nRevisa en Cuentas (menú ☰) que los saldos coinciden con los de antes y corrígelos tocando cada cuenta si hace falta.`);
 }
 function exportCsv() {
   const q = s => /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;

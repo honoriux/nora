@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.20';
+const APP_VERSION = 'panel-2026-12-06.21';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2715,16 +2715,17 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       copiarCargador: async () => { try { await navigator.clipboard.writeText(CARGADOR_WIDGET); toast('Copiado: pégalo en Scriptable'); } catch (e) { alert('No se ha podido copiar: mantén pulsado el texto de abajo para copiarlo.'); } },
     },
   });
-  // Ir al apartado cuando la hoja ya ha terminado de subir (0,28 s). Si el apartado está tan abajo que no llegaría arriba,
-  // se añade espacio al final: en iPhone, dejar el scroll justo en el tope (o moverlo mientras la hoja se anima) la
-  // dejaba bloqueada, sin poder hacer scroll (pasaba con el 7.)
-  if (apartado) setTimeout(() => {
+  // Ir al apartado ya, antes de que la hoja suba (así se abre directamente ahí, sin ver antes el 1.). Si el apartado está
+  // tan abajo que no llegaría arriba, se añade espacio al final: en iPhone, dejar el scroll justo en el tope la dejaba
+  // bloqueada, sin poder hacer scroll (pasaba con el 7.)
+  if (apartado) {
     const h = [...s.el.querySelectorAll('.set-h')].find(x => x.textContent.startsWith(apartado));
-    if (!h || !sheets.includes(s)) return;
-    const destino = h.offsetTop - 60, falta = destino - (s.el.scrollHeight - s.el.clientHeight) + 40;
-    if (falta > 0) s.el.insertAdjacentHTML('beforeend', `<div style="height:${Math.ceil(falta)}px"></div>`);
-    s.el.scrollTo({ top: Math.max(0, destino) });
-  }, 380);
+    if (h) {
+      const destino = h.offsetTop - 60, falta = destino - (s.el.scrollHeight - s.el.clientHeight) + 40;
+      if (falta > 0) s.el.insertAdjacentHTML('beforeend', `<div style="height:${Math.ceil(falta)}px"></div>`);
+      s.el.scrollTop = Math.max(0, destino);
+    }
+  }
 }
 function openPerfil() {
   let nombre = db.perfil.nombre || '';

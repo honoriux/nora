@@ -1,6 +1,6 @@
 # Nora (antes Panel) — proyecto
 
-La app se llama **Nora** en todo lo visible (icono, título, manifest y textos; el WhatsApp va sin cabecera, solo las secciones). El repositorio se renombró a `honoriux/nora` (dirección `honoriux.github.io/nora/`) el 06/12/2026; por dentro sigue siendo «panel»: repo de datos `panel-data`, claves `panel.*` del dispositivo, `APP_VERSION`/`CACHE` `panel-…` y copias `panel-AAAA-MM-DD.json`. No renombrarlos: en el iPhone se perderían los datos del dispositivo y los tokens. La dirección vieja (`/panel/`) ya no existe y no se mantiene ninguna redirección.
+La app se llama **Nora** en todo lo visible (icono, título, manifest y textos; el WhatsApp va sin cabecera, solo las secciones). El repositorio se renombró a `honoriux/nora` (dirección `honoriux.github.io/nora/`) el 06/12/2026; por dentro sigue siendo «panel»: repo de datos `panel-data`, claves `panel.*` del dispositivo, `APP_VERSION`/`CACHE` `panel-…` y copias `panel-AAAA-MM-DD.json`. No renombrarlos: en el iPhone se perderían los datos del dispositivo y los tokens. La dirección vieja (`/panel/`) ya no existe y no se mantiene ninguna redirección; al abrir Nora se da de baja el service worker de `/panel/` que quedara en el navegador (seguía sirviendo la app vieja desde su caché).
 
 PWA personal de Álvaro para tener centralizadas las tareas (también las periódicas: renovaciones y lo que caduca), el trabajo (pendientes, vacaciones y festivos) y los gastos (Savey). No es un panel para mirar a diario, salvo los gastos: se consulta cuando hace falta y avisa cuando algo se acerca.
 

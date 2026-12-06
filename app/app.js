@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.10';
+const APP_VERSION = 'panel-2026-12-06.11';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2729,4 +2729,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   const habiaControl = !!navigator.serviceWorker.controller; // la primera instalación no necesita recargar
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (habiaControl) { recargarPendiente = true; recargarSiSePuede(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => { });
+  // La dirección vieja (/panel/, antes de renombrar el repositorio a «nora») ya no existe, pero su service worker seguía
+  // sirviendo la app guardada en el navegador: se da de baja desde aquí (mismo dominio). Sus datos no se tocan: son los mismos.
+  navigator.serviceWorker.getRegistrations().then(rs => rs.filter(r => new URL(r.scope).pathname === '/panel/').forEach(r => r.unregister())).catch(() => { });
 }

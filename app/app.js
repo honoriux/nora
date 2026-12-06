@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.26';
+const APP_VERSION = 'panel-2026-12-06.27';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1588,6 +1588,8 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <div class="set-h">iPhone</div>
       <button class="set-row" data-act="atajoGasto"><span class="ic">${IC.euro}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques, sin abrir Nora</div></span>›</button>
       <button class="set-row" data-act="widgets"><span class="ic">${IC.tarea}</span><span class="t">Widgets<div class="small">Tus tareas y el calendario en la pantalla de inicio</div></span>›</button>
+      ${sync?.token ? `<div class="set-h">Avanzado</div>
+      <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Nube, avisos, WhatsApp, widgets y atajo, paso a paso</div></span>›</button>` : ''}
 `;
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const s = openSheet({
@@ -1704,7 +1706,6 @@ function openAvisos() {
     cls: 'full',
     render: () => `${head('Aviso diario')}
       <p class="small">Cada día, a la hora que elijas, te llega un aviso con lo que toca: como notificación y, si lo configuras, también por WhatsApp.</p>
-      <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Notificaciones y WhatsApp, paso a paso</div></span>›</button>
       ${estado()}
       <div class="frow"><span>Hora</span><span class="v">${horaTxt(f.hora)} ›</span><select class="overlay" data-on="hora">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === f.hora ? 'selected' : ''}>${horaTxt(h)}</option>`).join('')}</select></div>
       <p class="small">GitHub suele lanzarlo con unos minutos de retraso. Si un intento falla, lo repite cada hora ese mismo día.</p>
@@ -1718,7 +1719,6 @@ function openAvisos() {
       <p class="small">${f.sinFecha === 'nunca' ? 'Las tareas sin fecha no salen en el mensaje.' : `Al final del mensaje, ${f.sinFecha === 'lunes' ? 'los lunes' : 'cada día'}, para que no se te olviden. Si las hay, ese día llega el mensaje aunque no haya nada más.`}</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
-      guia: () => openGuia(),
       modo: (t, s) => { f.modo = t.dataset.m; s.refresh(); },
       sinFecha: (t, s) => { f.sinFecha = t.value; s.refresh(); },
       hitos: t => f.hitosTxt = t.value,
@@ -2756,10 +2756,10 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
         'Ve a Configuración → <button class="enlace" data-act="notif">Notificaciones</button> → <b>Activar</b>. En cada dispositivo donde las quieras.',
         'Elige la hora en <button class="enlace" data-act="avisos">Aviso diario</button>. Para comprobarlo: <button class="enlace" data-act="acciones">Enviar un aviso de prueba</button>.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
-      <div class="set-h">5. WhatsApp (opcional)</div>
+      <div class="set-h">5. WhatsApp</div>
       <p class="small">El mismo aviso, también por WhatsApp, con el servicio gratuito CallMeBot. Sus títulos y fechas pasan por los servidores de CallMeBot (nunca las notas).</p>
       <div class="in-pasos">${[
-        `Sigue ${enlace('https://www.callmebot.com/blog/free-api-whatsapp-messages/', 'las instrucciones de CallMeBot')}: guardar su número en tus contactos y mandarle por WhatsApp el mensaje que indican. Te responde con tu <i>apikey</i>.`,
+        `Sigue ${enlace('https://www.callmebot.com/blog/free-api-whatsapp-messages/', 'las instrucciones')} de CallMeBot: guardar su número en tus contactos y mandarle por WhatsApp el mensaje que indican. Te responde con tu <i>apikey</i>.`,
         `${sync?.token ? 'Ve a ' + enlace(`https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}/settings/secrets/actions/new`, 'este enlace') : 'En GitHub, abre tu repositorio <b>nora-datos</b> → <i>Settings</i> → <i>Secrets and variables</i> → <i>Actions</i> → <i>New repository secret</i>'} y crea el secreto <b>CALLMEBOT_PHONE</b> con tu número con prefijo y sin «+» (por ejemplo, 34600111222).`,
         'Crea otro, <b>CALLMEBOT_APIKEY</b>, con la apikey que te dio CallMeBot.',
         'Listo: el siguiente aviso llega también por WhatsApp. Puedes probarlo con <button class="enlace" data-act="acciones">Enviar un aviso de prueba</button>.',

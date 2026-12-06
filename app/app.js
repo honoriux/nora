@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.25';
+const APP_VERSION = 'panel-2026-12-06.26';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2733,12 +2733,12 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       <p class="small">Nora guarda tus datos en este dispositivo. Para tenerlos también en la nube y en todos tus dispositivos, se guardan en un repositorio <b>privado</b> de GitHub (gratis): solo tú puedes verlo y cada cambio queda en su historial, así que además es una copia de seguridad.</p>
       <div class="set-h">1. Cuenta y repositorio</div>
       <div class="in-pasos">${[
-        `Si no tienes cuenta en GitHub, ${enlace('https://github.com/signup', 'créala aquí')} (gratis).`,
-        `${enlace('https://github.com/new?name=nora-datos&visibility=private&description=Datos+de+Nora', 'Crea un repositorio para guardar tus datos desde este enlace')}. Ya viene con el nombre <b>nora-datos</b>: solo tienes que darle a <b>Create repository</b>.`,
+        `Si no tienes cuenta en GitHub, créala ${enlace('https://github.com/signup', 'aquí')} (gratis).`,
+        `Crea un repositorio para guardar tus datos desde ${enlace('https://github.com/new?name=nora-datos&visibility=private&description=Datos+de+Nora', 'este enlace')}. Ya viene con el nombre <b>nora-datos</b>: solo tienes que darle a <b>Create repository</b>.`,
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <div class="set-h">2. La llave (token)</div>
       <div class="in-pasos">${[
-        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write', 'Crea un token desde este enlace')}. Solo tienes que cambiar una cosa: mira el paso 2.`,
+        `Crea un token desde ${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write', 'este enlace')}. Solo tienes que cambiar una cosa: mira el paso 2.`,
         'En <b>Repository access</b>, elige <i>Only select repositories</i> y busca <b>nora-datos</b>.',
         'Pulsa <b>Generate token</b> y copia el código (<i>github_pat_…</i>). Cuidado: solo puedes verlo una vez.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
@@ -2753,23 +2753,23 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       <p class="small">El aviso lo envía GitHub desde tu repositorio con unos pequeños programas que instala Nora.</p>
       <div class="in-pasos">${[
         'Ve a <button class="enlace" data-act="acciones">Avisos en tu repositorio</button> → <b>Instalar</b>.',
-        'Ve a <button class="enlace" data-act="notif">Configuración → Notificaciones</button> → <b>Activar</b>. En cada dispositivo donde las quieras.',
-        'Elige la hora en <button class="enlace" data-act="avisos">Aviso diario</button>. Para comprobarlo: <button class="enlace" data-act="probar">Enviar un aviso de prueba</button>.',
+        'Ve a Configuración → <button class="enlace" data-act="notif">Notificaciones</button> → <b>Activar</b>. En cada dispositivo donde las quieras.',
+        'Elige la hora en <button class="enlace" data-act="avisos">Aviso diario</button>. Para comprobarlo: <button class="enlace" data-act="acciones">Enviar un aviso de prueba</button>.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <div class="set-h">5. WhatsApp (opcional)</div>
       <p class="small">El mismo aviso, también por WhatsApp, con el servicio gratuito CallMeBot. Sus títulos y fechas pasan por los servidores de CallMeBot (nunca las notas).</p>
       <div class="in-pasos">${[
         `Sigue ${enlace('https://www.callmebot.com/blog/free-api-whatsapp-messages/', 'las instrucciones de CallMeBot')}: guardar su número en tus contactos y mandarle por WhatsApp el mensaje que indican. Te responde con tu <i>apikey</i>.`,
-        `${sync?.token ? enlace(`https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}/settings/secrets/actions/new`, 'Ve a este enlace') : 'En GitHub, abre tu repositorio <b>nora-datos</b> → <i>Settings</i> → <i>Secrets and variables</i> → <i>Actions</i> → <i>New repository secret</i>'} y crea el secreto <b>CALLMEBOT_PHONE</b> con tu número con prefijo y sin «+» (por ejemplo, 34600111222).`,
+        `${sync?.token ? 'Ve a ' + enlace(`https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}/settings/secrets/actions/new`, 'este enlace') : 'En GitHub, abre tu repositorio <b>nora-datos</b> → <i>Settings</i> → <i>Secrets and variables</i> → <i>Actions</i> → <i>New repository secret</i>'} y crea el secreto <b>CALLMEBOT_PHONE</b> con tu número con prefijo y sin «+» (por ejemplo, 34600111222).`,
         'Crea otro, <b>CALLMEBOT_APIKEY</b>, con la apikey que te dio CallMeBot.',
-        'Listo: el siguiente aviso llega también por WhatsApp. Puedes probarlo con <button class="enlace" data-act="probar">Enviar un aviso de prueba</button>.',
+        'Listo: el siguiente aviso llega también por WhatsApp. Puedes probarlo con <button class="enlace" data-act="acciones">Enviar un aviso de prueba</button>.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <p class="small">Todo esto es gratis: lo que GitHub regala cada mes da de sobra para los avisos.</p>
       <div class="set-h">6. Widgets del iPhone</div>
       <p class="small">Tus tareas y el calendario del mes en la pantalla de inicio (y las tareas en la de bloqueo), con lo que haya en tu repositorio. Funcionan con la app gratuita Scriptable.</p>
       <div class="in-pasos">${[
         `Instala ${enlace('https://apps.apple.com/app/scriptable/id1405459188', 'Scriptable')} desde la App Store.`,
-        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora-widget&description=Widgets+de+Nora&expires_in=none&contents=read', 'Crea un token nuevo desde este enlace')}. En <b>Repository access</b>, <i>Only select repositories</i> → <b>${repo}</b>, y <b>Generate token</b>.`,
+        `Crea un token nuevo desde ${enlace('https://github.com/settings/personal-access-tokens/new?name=nora-widget&description=Widgets+de+Nora&expires_in=none&contents=read', 'este enlace')}. En <b>Repository access</b>, <i>Only select repositories</i> → <b>${repo}</b>, y <b>Generate token</b>.`,
         'En Scriptable, pulsa <b>+</b>, llama al script <b>Nora</b> y pega esto: <button class="enlace" data-act="copiarCargador">Copiar</button>',
         'Ejecútalo con el botón <svg width="13" height="13" viewBox="0 0 24 24" style="vertical-align:-2px" aria-label="reproducir"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>. Selecciona <b>Configurar</b>. Pon tu usuario de GitHub, <b>' + repo + '</b> y el token que acabas de crear.',
         'Al añadir el widget a la pantalla de inicio de tu móvil, busca <b>Scriptable</b> y luego selecciona el script <b>Nora</b>. En <i>Parámetro</i>, escribe <b>tareas</b> o <b>mes</b>, según lo que quieras ver. Añade <b>claro</b> para verlo con el tema claro (por ejemplo, <i>mes claro</i>).',
@@ -2778,7 +2778,7 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       <div class="set-h">7. Atajo para apuntar gastos</div>
       <p class="small">Apunta un gasto en dos toques sin abrir Nora: eliges la categoría, el importe y una nota. Aparece en Gastos (en tu primera cuenta) la próxima vez que Nora sincronice.</p>
       ${ATAJO_GASTO_URL ? `<div class="in-pasos">${[
-        `${enlace(ATAJO_GASTO_URL, 'Añade el atajo desde este enlace')}.`,
+        `Añade el atajo desde ${enlace(ATAJO_GASTO_URL, 'este enlace')}.`,
         `Te pregunta tu usuario de GitHub, el repositorio (<b>${repo}</b>) y un token: sirve el mismo de Nora.`,
         'Ponlo donde quieras: pantalla de bloqueo, botón de acción o Centro de control.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>` : `<div class="in-pasos">${[
@@ -2799,7 +2799,6 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       acciones: () => sync?.token ? openAcciones() : toast('Primero conecta Nora (paso 3)'),
       notif: () => openNotificaciones(),
       avisos: () => openAvisos(),
-      probar: () => probarAvisos(),
       copiarCargador: async () => { try { await navigator.clipboard.writeText(CARGADOR_WIDGET); toast('Copiado: pégalo en Scriptable'); } catch (e) { prompt('No se ha podido copiar solo. Cópialo de aquí:', CARGADOR_WIDGET); } },
     },
   });

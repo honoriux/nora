@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.24';
+const APP_VERSION = 'panel-2026-12-06.25';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1599,15 +1599,15 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <div class="set-h">General</div>
       <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Tu nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
       <div class="set-row"><span class="ic">${IC.tema}</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
-      ${sync?.token ? avanzado() : ''}
       <div class="set-h">Tareas</div>
       <button class="set-row" data-act="ambitos"><span class="ic">${IC.tarea}</span><span class="t">Separar tareas<div class="small">Distinguir qué tareas son personales y cuáles son de trabajo</div></span><span class="switch ${ambitosOn() ? 'on' : ''}"></span></button>
+      <div class="set-h">Gastos</div>
+      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, saldo, exportar…</div></span>›</button>
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
       <button class="set-row" data-act="vacSetup"><span class="ic">${IC.vacaciones}</span><span class="t">Gestión de vacaciones<div class="small">Pedir días y ver cuántos te quedan</div></span><span class="switch ${vacOn() ? 'on' : ''}"></span></button>
       <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
-      <div class="set-h">Gastos</div>
-      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, saldo, exportar…</div></span>›</button>
+      ${sync?.token ? avanzado() : ''}
       <div class="set-h">Tus datos</div>
       <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Hacer una copia de seguridad<div class="small">Un archivo con todo${st.lastBackup ? ' · la última, ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
       <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar una copia</span>›</button>

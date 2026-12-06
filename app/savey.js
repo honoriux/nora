@@ -741,7 +741,7 @@ function openSaveySettings() {
       <button class="set-row" data-act="exportCsv"><span class="ic">${IC.exportar}</span><span class="t">Exportar los gastos (CSV)</span>›</button>
       ${noraSincronizada() ? `<button class="set-row" data-act="atajo"><span class="ic">${IC.euro}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques, sin abrir Nora (iPhone)</div></span>›</button>` : ''}
       <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Borrar todos los gastos</span>›</button>
-      <button class="set-h set-fold ${verImportar ? 'open' : ''}" data-act="verImportar">Importar desde Savey${I.down}</button>
+      <button class="mini-fold" data-act="verImportar">Importar desde Savey ${verImportar ? '▾' : '›'}</button>
       ${verImportar ? `<button class="set-row" data-act="importCsv"><span class="ic">${IC.importar}</span><span class="t">Importar un CSV de Savey<div class="small">Sustituye los gastos que tengas aquí</div></span>›</button>` : ''}`,
     actions: {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },

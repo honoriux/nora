@@ -306,7 +306,7 @@ function viewHome() {
   const s = monthStats(ui.y, ui.m);
   const tot = s.inc + s.exp;
   const groups = groupByCat(monthTx(ui.y, ui.m));
-  const counts = db.settings.counts;
+  const counts = true; // el número de movimientos de cada categoría, siempre (la opción se quitó el 06/12/2026)
   return `${backupBanner()}${accRow(false)}
     <div class="ratio ${tot ? '' : 'empty'}"><div style="width:${tot ? (s.inc / tot * 100) : 0}%"></div></div>
     <div class="stats">
@@ -737,7 +737,6 @@ function openSaveySettings() {
       <div class="set-row"><span class="ic">${IC.euro}</span><span class="t">Moneda</span><span class="v">${st.currency}</span>${sel('currency', Object.fromEntries(Object.keys(CURRENCIES).map(k => [k, k])))}</div>
       ${sw('netWorth', 'Mostrar el saldo de la cuenta', IC.neto)}
       ${sw('decimals', 'Mostrar siempre los céntimos', IC.decimales)}
-      ${sw('counts', 'Movimientos por categoría en el resumen', IC.contar)}
       <div class="set-h">Datos</div>
       <button class="set-row" data-act="exportCsv"><span class="ic">${IC.exportar}</span><span class="t">Exportar los gastos (CSV)</span>›</button>
       ${noraSincronizada() ? `<button class="set-row" data-act="atajo"><span class="ic">${IC.euro}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques, sin abrir Nora (iPhone)</div></span>›</button>` : ''}
@@ -863,7 +862,7 @@ function exportCsv() {
 
 /* ---------------- Menú ☰: pantallas de Savey (siempre dentro de la pestaña Gastos) ---------------- */
 // Gastos se abre en Línea temporal; «Resumen» es el antiguo Inicio de Savey. Las cuentas se ven y editan en «Editar cuentas».
-const PANTALLAS = { timeline: ['Movimientos', 'list'], home: ['Resumen', 'ideas'], ideas: ['Por categoría', 'budget'] };
+const PANTALLAS = { timeline: ['Movimientos', 'list'], home: ['Resumen', 'ideas'], ideas: ['Gráfico', 'budget'] };
 function openMenu() {
   openSheet({
     render: () => `${head('Gastos')}<div class="menu-list">

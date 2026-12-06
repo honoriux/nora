@@ -50,7 +50,7 @@ Tus notas también se guardan en el repositorio, sin cifrar: no apuntes contrase
 
 ## 3. Gastos
 
-La pestaña **Gastos** abre en **Movimientos**, donde apuntas con el botón **+**. En el menú **☰** de arriba a la izquierda está el resto: Resumen, Por categoría, Recurrentes, Editar cuentas y Categorías.
+La pestaña **Gastos** abre en **Movimientos**, donde apuntas con el botón **+**. En el menú **☰** de arriba a la izquierda está el resto: Resumen, Gráfico, Recurrentes, Editar cuentas y Categorías.
 
 Los gastos van con el resto de tus datos de Nora: se guardan en el dispositivo, se sincronizan en tu repositorio de datos (si tienes la sincronización conectada) y entran en la misma copia de seguridad. En **Configuración → Opciones de Gastos**: moneda, saldo, exportar a CSV y borrar todos los gastos.
 

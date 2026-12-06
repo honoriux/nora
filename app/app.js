@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.27';
+const APP_VERSION = 'panel-2026-12-07.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -33,7 +33,7 @@ function defaultDB() {
     avisos: { u: 0, modo: 'diario', hitos: [7, 1], entrar: true, vencidas: 'lunes', hora: 7, sinFecha: 'lunes' },
     deleted: {},
     // Ajustes locales del dispositivo: no se sincronizan
-    settings: { theme: 'auto', lastBackup: null },
+    settings: { theme: 'auto', paleta: 'indigo', lastBackup: null },
   };
 }
 const SETTINGS_DEFAULT = defaultDB().settings;
@@ -211,6 +211,7 @@ const IC = {
   pistas: svg('<path d="M10 11V5.5a1.5 1.5 0 0 1 3 0v5l3.5.6A2 2 0 0 1 18 13.2l-.7 4.3A3 3 0 0 1 14.3 20H11a3 3 0 0 1-2.4-1.2L6 15.4a1.4 1.4 0 0 1 2.1-1.8L10 15"/>'),
   correo: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/>'),
   info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
+  color: svg('<path d="M12 3.5a8.5 8.5 0 0 0 0 17c1.3 0 2-.8 2-1.8 0-1.3-1.2-1.6-1.2-2.7 0-.9.7-1.5 1.7-1.5h2.3a3.7 3.7 0 0 0 3.7-3.7C20.5 7 16.7 3.5 12 3.5z"/><circle cx="8" cy="10" r="1.1"/><circle cx="11.5" cy="7.3" r="1.1"/><circle cx="15.5" cy="8.6" r="1.1"/>'),
   compartir: svg('<path d="M12 14.5V4M8 7.5L12 3.5l4 4"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5a2 2 0 0 0-2-2h-1.5"/>'),
   mas: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>'),
   emojiMas: svg('<circle cx="10.5" cy="13" r="7.5"/><path d="M8 11.3h.01M13 11.3h.01M7.8 15.2c1.5 1.5 3.9 1.5 5.4 0"/><path d="M19.5 2.5v5M17 5h5"/>'),
@@ -1601,6 +1602,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <div class="set-h">General</div>
       <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Tu nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
       <div class="set-row"><span class="ic">${IC.tema}</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
+      <div class="set-row"><span class="ic">${IC.color}</span><span class="t">Color<div class="small">${PALETAS[st.paleta]?.[0] || 'Índigo'}</div></span><span class="paletas">${Object.entries(PALETAS).map(([k, [n, c]]) => `<button class="${(PALETAS[st.paleta] ? st.paleta : 'indigo') === k ? 'on' : ''}" style="background:${c}" data-act="paleta" data-v="${k}" aria-label="${n}"></button>`).join('')}</span></div>
       <div class="set-h">Tareas</div>
       <button class="set-row" data-act="ambitos"><span class="ic">${IC.tarea}</span><span class="t">Separar tareas<div class="small">Distinguir qué tareas son personales y cuáles son de trabajo</div></span><span class="switch ${ambitosOn() ? 'on' : ''}"></span></button>
       <div class="set-h">Gastos</div>
@@ -1632,6 +1634,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
 `,
     actions: {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
+      paleta: (t, s) => { st.paleta = t.dataset.v; save(); s.refresh(); render(); },
       verAvanzado: (t, s) => { verAvanzado = !verAvanzado; s.refresh(); },
       guia: () => openGuia(),
       accionesSetup: () => openAcciones(),
@@ -1892,7 +1895,7 @@ function restoreBackup(text) {
   delete data.app; delete data.exportedAt;
   if (g) Savey.aplicar(g);
   const settings = db.settings;
-  db = data; normalize(); db.settings = { ...db.settings, theme: settings.theme }; save();
+  db = data; normalize(); db.settings = { ...db.settings, theme: settings.theme, paleta: settings.paleta }; save();
   sheets.slice().forEach(closeSheet); render(); toast('Copia restaurada');
 }
 function backupBanner() {
@@ -2072,11 +2075,15 @@ document.addEventListener('touchmove', e => { if (reordenando) e.preventDefault(
 document.addEventListener('click', e => { if (reordenando) { e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-oid]')) e.preventDefault(); });
 
+// Paletas de color (Configuración → General → Color), en este dispositivo como el tema. Los colores, en styles.css
+// (data-paleta en <html>); aquí solo el nombre y el color de la muestra
+const PALETAS = { indigo: ['Índigo', '#6c63d9'], violeta: ['Violeta', '#8b4fd8'], ciruela: ['Ciruela', '#7d3f77'], medianoche: ['Medianoche', '#2c3f94'], grafito: ['Grafito', '#3d4451'] };
 function applyTheme() {
-  const th = db.settings.theme;
-  if (th === 'auto') delete document.documentElement.dataset.theme; else document.documentElement.dataset.theme = th;
-  const dark = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-  document.querySelector('meta[name=theme-color]').content = dark ? '#15141f' : '#f2f1f7';
+  const th = db.settings.theme, pal = PALETAS[db.settings.paleta] ? db.settings.paleta : 'indigo', html = document.documentElement;
+  if (th === 'auto') delete html.dataset.theme; else html.dataset.theme = th;
+  if (pal === 'indigo') delete html.dataset.paleta; else html.dataset.paleta = pal;
+  // La barra del navegador / del iPhone, del color de fondo de la paleta
+  document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--bg').trim() || '#f2f1f7';
 }
 
 /* ---------------- Sincronización con un repositorio privado de GitHub (copiado y adaptado de Savey) ----------------

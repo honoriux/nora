@@ -36,6 +36,27 @@
   --accent: #7c74e6; --accent-soft: #2f2a5c; --red: #ef7d7d; --red-soft: #4a2a32; --income-soft: #1f3d34; --navy: #3b3570;
   --keypad: #24222f; --key: #3d3a4f; --shadow: none; color-scheme: dark;
 }
+/* Paletas (Configuración → General → Color; data-paleta en <html>, sin él = Índigo, la de arriba). Cambian el color
+   principal, los botones oscuros (navy) y tiñen los neutros; rojo, menta, ámbar y los colores del calendario no cambian.
+   El oscuro de cada una lleva un selector más (:not / [data-theme]) para ganar al claro de la paleta. */
+:root[data-paleta="medianoche"] { --bg: #f0f2f8; --card: #fbfcff; --text: #1a1f38; --muted: #7d8299; --line: #dfe2ee; --accent: #2c3f94; --accent-soft: #dbe0f3; --navy: #151c42; }
+:root[data-paleta="violeta"] { --bg: #f5f1fa; --card: #fdfbff; --text: #2a1e3d; --muted: #8f86a0; --line: #e6dff0; --accent: #8b4fd8; --accent-soft: #e8dcf8; --navy: #2c1650; }
+:root[data-paleta="ciruela"] { --bg: #f6f1f5; --card: #fffbfe; --text: #2e1a2c; --muted: #94838f; --line: #e9dde6; --accent: #7d3f77; --accent-soft: #efdcec; --navy: #2e1530; }
+:root[data-paleta="grafito"] { --bg: #f2f2f4; --card: #fcfcfd; --text: #1f2228; --muted: #868a93; --line: #e1e2e6; --accent: #3d4451; --accent-soft: #dfe1e6; --navy: #1f232b; }
+@media (prefers-color-scheme: dark) {
+  :root[data-paleta="medianoche"]:not([data-theme="light"]) { --bg: #0f1220; --card: #181c2e; --text: #e9ebf5; --muted: #8b90a8; --line: #262b42; --accent: #6f84e0; --accent-soft: #26305c; --navy: #2c3a78; }
+  :root[data-paleta="violeta"]:not([data-theme="light"]) { --bg: #17131f; --card: #211b2d; --text: #efe9f6; --muted: #978ea8; --line: #312840; --accent: #a77ef0; --accent-soft: #35275a; --navy: #46297a; }
+  :root[data-paleta="ciruela"]:not([data-theme="light"]) { --bg: #181217; --card: #231a21; --text: #f2e9f0; --muted: #a0909b; --line: #352833; --accent: #b56bae; --accent-soft: #46283f; --navy: #4a2a4d; }
+  :root[data-paleta="grafito"]:not([data-theme="light"]) { --bg: #141518; --card: #1d1f23; --text: #ececee; --muted: #8f939b; --line: #2b2e34; --accent: #7d8696; --accent-soft: #2e323a; --navy: #3a404c; }
+}
+:root[data-paleta="medianoche"][data-theme="dark"] { --bg: #0f1220; --card: #181c2e; --text: #e9ebf5; --muted: #8b90a8; --line: #262b42; --accent: #6f84e0; --accent-soft: #26305c; --navy: #2c3a78; }
+:root[data-paleta="violeta"][data-theme="dark"] { --bg: #17131f; --card: #211b2d; --text: #efe9f6; --muted: #978ea8; --line: #312840; --accent: #a77ef0; --accent-soft: #35275a; --navy: #46297a; }
+:root[data-paleta="ciruela"][data-theme="dark"] { --bg: #181217; --card: #231a21; --text: #f2e9f0; --muted: #a0909b; --line: #352833; --accent: #b56bae; --accent-soft: #46283f; --navy: #4a2a4d; }
+:root[data-paleta="grafito"][data-theme="dark"] { --bg: #141518; --card: #1d1f23; --text: #ececee; --muted: #8f939b; --line: #2b2e34; --accent: #7d8696; --accent-soft: #2e323a; --navy: #3a404c; }
+/* Selector de color en Configuración */
+.paletas { display: flex; gap: 8px; }
+.paletas button { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--card); box-shadow: 0 0 0 1.5px var(--line); }
+.paletas button.on { box-shadow: 0 0 0 2px var(--text); }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 15px; }

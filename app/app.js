@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.21';
+const APP_VERSION = 'panel-2026-12-06.22';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -211,6 +211,7 @@ const IC = {
   pistas: svg('<path d="M10 11V5.5a1.5 1.5 0 0 1 3 0v5l3.5.6A2 2 0 0 1 18 13.2l-.7 4.3A3 3 0 0 1 14.3 20H11a3 3 0 0 1-2.4-1.2L6 15.4a1.4 1.4 0 0 1 2.1-1.8L10 15"/>'),
   correo: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/>'),
   info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
+  compartir: svg('<path d="M12 14.5V4M8 7.5L12 3.5l4 4"/><path d="M8.5 10.5H7a2 2 0 0 0-2 2V18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5.5a2 2 0 0 0-2-2h-1.5"/>'),
   mas: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>'),
   emojiMas: svg('<circle cx="10.5" cy="13" r="7.5"/><path d="M8 11.3h.01M13 11.3h.01M7.8 15.2c1.5 1.5 3.9 1.5 5.4 0"/><path d="M19.5 2.5v5M17 5h5"/>'),
   duplicar: svg('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8"/>'),
@@ -226,7 +227,7 @@ const IC = {
 /* ---------------- Pestañas ----------------
    "fab" es lo que hace el botón + en esa pestaña. Gastos es Savey (savey.js): pone su propia barra de arriba ("top"). */
 const TABS = [
-  { k: 'tareas', label: 'Tareas', icon: I.check, title: 'Tareas', view: viewTareas, fab: () => openTareaForm(null) },
+  { k: 'tareas', label: 'Tareas', icon: I.check, title: 'Tareas', view: viewTareas, fab: () => openTareaForm(null, ambitosOn() && ui.filtroTareas === 'trabajo' ? { ambito: 'trabajo' } : {}) },
   // «Notas» (por dentro sigue siendo 'listas'): dos apartados, Notas y Listas (ui.seccion)
   { k: 'listas', label: 'Notas', icon: I.nota, get title() { const l = ui.lista && lista(ui.lista); return l ? esc(l.nombre) : 'Notas'; }, view: viewListas, fab: () => ui.seccion === 'notas' && !ui.lista ? openNota(null) : fabListas() },
   { k: 'home', label: 'Inicio', icon: I.home, title: 'Inicio', view: viewHome, fab: () => openTareaForm(null) },
@@ -281,8 +282,11 @@ const CADA_UNO = { dias: 'Cada día', semanas: 'Cada semana', meses: 'Cada mes',
 const AVISOS = [1, 3, 7, 15, 30]; // y «X días antes», con el número que se quiera
 const diasAntes = n => n === 1 ? '1 día antes' : `${n} días antes`;
 // La prioridad se quitó el 06/12/2026: «prioridad» sigue en los datos (las nuevas, «media») pero ni se elige, ni se ve, ni ordena
-// Sin filtro Personal/Trabajo desde el 05/12/2026: el campo «ambito» se conserva en los datos, pero ya no se elige ni se ve
-const FILTROS = [['todas', 'Todas'], ['repite', 'Periódicas']];
+// Personal/Trabajo, solo con Configuración → General → «Separar personal y trabajo» (db.perfil.ambitos; por defecto, no):
+// entonces hay filtro en Tareas, campo «Ámbito» en el formulario y «Trabajo» en las de trabajo. Sin él, «ambito» se conserva pero no se ve
+const AMBITOS = { personal: 'Personal', trabajo: 'Trabajo' };
+const ambitosOn = () => !!db.perfil?.ambitos;
+const filtros = () => ambitosOn() ? [['todas', 'Todas'], ['personal', 'Personal'], ['trabajo', 'Trabajo'], ['repite', 'Periódicas']] : [['todas', 'Todas'], ['repite', 'Periódicas']];
 const tarea = id => db.tareas.find(t => t.id === id);
 // Domingo de esta semana (la semana empieza en lunes)
 const finSemana = () => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return dayKey(d); };
@@ -335,7 +339,7 @@ function tareaRow(t, ord = null) {
   const hecha = t.estado === 'hecha', n = t.fecha ? diasHasta(t.fecha) : null, conAviso = !hecha && t.fecha && t.avisoDias != null;
   const dia = t.fecha ? fmtDia(t.fecha) + (t.hora ? ` · ${t.hora}` : '') : ''; // hora: solo los eventos que vienen de Google
   const fechaTxt = t.fecha ? (conAviso ? dia : `<span class="${!hecha && n < 0 ? 'red' : ''}">${dia} · ${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>`) : '';
-  const sub = [fechaTxt, t.repite ? '🔁 ' + textoRepite(t.repite) : '', t.notas ? esc(t.notas) : ''].filter(Boolean).join(' · ');
+  const sub = [fechaTxt, t.repite ? '🔁 ' + textoRepite(t.repite) : '', ambitosOn() && t.ambito === 'trabajo' ? 'Trabajo' : '', t.notas ? esc(t.notas) : ''].filter(Boolean).join(' · ');
   const tag = conAviso ? `<span class="tag ${enAviso(t) ? 'red' : ''}">${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>` : '';
   const ic = iconoTarea(t) ? `<span class="tico">${esc(iconoTarea(t))}</span>` : '';
   return `<div class="row ${hecha ? 'done' : ''}" ${ord ? `data-oid="${t.id}" data-ogrp="${ord}"` : ''}><button class="check ${hecha ? 'on' : ''}" data-act="toggleTarea" data-id="${t.id}" aria-label="${hecha ? 'Marcar como pendiente' : 'Marcar como hecha'}"></button>
@@ -351,11 +355,11 @@ function gruposTareas(list, sinFechaArriba = false, ordenable = false) {
   return g.map(([titulo, f]) => { const l = list.filter(f); return l.length ? `<div class="grp">${titulo}</div>${l.map(t => tareaRow(t, ord(t))).join('')}` : ''; }).join('');
 }
 function viewTareas() {
-  const filtro = FILTROS.some(([k]) => k === ui.filtroTareas) ? ui.filtroTareas : 'todas';
-  const seg = `<div class="seg" style="margin:6px 0 4px">${FILTROS.map(([k, l]) => `<button class="${filtro === k ? 'on' : ''}" data-act="filtroTareas" data-f="${k}">${l}</button>`).join('')}</div>`;
+  const filtro = filtros().some(([k]) => k === ui.filtroTareas) ? ui.filtroTareas : 'todas';
+  const seg = `<div class="seg" style="margin:6px 0 4px">${filtros().map(([k, l]) => `<button class="${filtro === k ? 'on' : ''}" data-act="filtroTareas" data-f="${k}">${l}</button>`).join('')}</div>`;
   const pend = pendientes(filtro);
   const hechas = db.tareas.filter(t => t.estado === 'hecha' && cumpleFiltro(t, filtro)).sort((a, b) => (b.u || 0) - (a.u || 0));
-  const vacio = filtro === 'repite' ? 'No tienes tareas periódicas.<br>ITV, DNI, seguros, garantías, recibos… ponles fecha y repetición.' : 'No tienes tareas pendientes.';
+  const vacio = filtro === 'repite' ? 'No tienes tareas periódicas.<br>ITV, DNI, seguros, garantías, recibos… ponles fecha y repetición.' : `No tienes tareas pendientes${AMBITOS[filtro] ? ' de ' + AMBITOS[filtro].toLowerCase() : ''}.`;
   // En Periódicas, los cumpleaños lejanos van plegados al final (por fecha); los que ya están dentro de su aviso salen con las demás
   const lejos = t => esCumple(t) && !enAviso(t);
   const cumples = filtro === 'repite' ? pend.filter(lejos) : [], resto = filtro === 'repite' ? pend.filter(t => !lejos(t)) : pend;
@@ -418,6 +422,7 @@ function openTareaForm(existing, preset = {}) {
         <div class="frow"><span>Avisar</span><span class="v" data-aviso-v>${avisoX ? textoAvisoX() : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
         ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}" placeholder="Ej. 60"></div>` : ''}`
         : `<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o ${sync?.token ? 'que te avise' : 'verla en Inicio'} con antelación.</div>`}
+      ${ambitosOn() && f.tipo !== 'cumple' ? `<div class="field"><label>Ámbito</label>${seg('ambito', AMBITOS)}</div>` : ''}
       <textarea class="note" rows="2" placeholder="Notas..." data-input="notas">${esc(f.notas)}</textarea>
       ${isEdit ? (existing.estado === 'hecha' ? '<button class="btn ghost" style="width:100%" data-act="toggle">Volver a marcar como pendiente</button>'
         : `<button class="btn green" style="width:100%" data-act="toggle">✓ Marcar como hecha</button>${existing.repite ? '<div class="small" style="text-align:center;margin-top:6px">Se creará la siguiente con la nueva fecha.</div>' : ''}`) : ''}
@@ -581,7 +586,8 @@ function openListaForm(existing) {
         ui.lista = null; save(); s.close(); render(); toast('Lista eliminada');
       },
     },
-    onRender: s => { if (!isEdit && !s.enfocado) { s.enfocado = true; setTimeout(() => s.el.querySelector('[data-input=nombre]')?.focus(), 300); } },
+    onRender: s => { if (!isEdit && !s.enfocado) { s.enfocado = true; setTimeout(() => s.el.querySelector('[data-input=nombre]')?.focus(), 300); setTimeout(() => pistaEnHoja('listaInicio'), 600); } },
+    onClose: () => $('#pista.en-hoja')?.remove(),
   });
 }
 
@@ -869,7 +875,7 @@ const EMPRESA = [['12-24', 'Nochebuena'], ['12-31', 'Nochevieja']];
 //  - empresa: el 24 y el 31 de diciembre libres (si falta, sí: así estaba antes; a quien empieza, no);
 //  - modo: 'fecha' (se libran en su fecha: van con los no laborables) o 'bolsa' (la empresa las da como días que se piden
 //    cuando se quiera: se suman a los días libres del año; es el caso de Álvaro).
-const SITIOS = { sevilla: 'Sevilla', madrid: 'Madrid', badajoz: 'Badajoz' };
+const SITIOS = { badajoz: 'Badajoz', madrid: 'Madrid', sevilla: 'Sevilla' }; // por orden alfabético (así salen en el desplegable)
 const cal = () => db.trabajo.cal || {};
 // «Gestión de vacaciones» (Configuración → Calendario): sin ella, ni tarjeta de días libres ni «Pedir días» (para quien no trabaja
 // por cuenta ajena); los festivos y los días «Otro» se siguen pudiendo añadir. Si falta, sí.
@@ -1560,7 +1566,7 @@ async function comprobarVersion() {
 }
 // Resumen de Configuración → Calendario para su fila en Configuración
 const textoCal = () => { const c = cal(); return [c.nacionales !== false ? 'España' : 'Sin nacionales', c.autonomicos && SITIOS[c.sitio] ? SITIOS[c.sitio] : 'autonómicos a mano', c.modo === 'bolsa' ? 'como días de vacaciones' : 'en su fecha'].join(' · '); };
-function openSettings() {
+function openSettings(apartado = null) { // apartado: la cabecera a la que ir (el engranaje de Calendario abre en «Calendario»)
   // db.settings se lee siempre de nuevo: una sincronización puede sustituir el objeto mientras la hoja está abierta
   // (antes se guardaba aquí y, tras sincronizar, los cambios de tema iban a un objeto viejo y no se aplicaban).
   const st = new Proxy({}, { get: (o, k) => db.settings[k], set: (o, k, v) => { db.settings[k] = v; return true; } });
@@ -1584,7 +1590,7 @@ function openSettings() {
       <button class="set-row" data-act="widgets"><span class="ic">${IC.tarea}</span><span class="t">Widgets<div class="small">Tus tareas y el calendario en la pantalla de inicio</div></span>›</button>
 `;
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
-  openSheet({
+  const s = openSheet({
     cls: 'full',
     // La primera vez, una pista que explica qué hay aquí (y que en Ayuda están los trucos)
     onRender: s => { if (!s.pistaVista) { s.pistaVista = true; setTimeout(() => sheets.includes(s) && pistaEnHoja('ajustes'), 600); } },
@@ -1593,6 +1599,7 @@ function openSettings() {
       <div class="set-h">General</div>
       <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Tu nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
       <div class="set-row"><span class="ic">${IC.tema}</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
+      <button class="set-row" data-act="ambitos"><span class="ic">${IC.tarea}</span><span class="t">Separar personal y trabajo<div class="small">Un filtro más en Tareas y elegir de cuál es cada una</div></span><span class="switch ${ambitosOn() ? 'on' : ''}"></span></button>
       ${sync?.token ? avanzado() : ''}
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
@@ -1615,6 +1622,7 @@ function openSettings() {
       <div class="set-h">Acerca de</div>
       <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
+      <button class="set-row" data-act="compartir"><span class="ic">${IC.compartir}</span><span class="t">Compartir Nora<div class="small">Manda el enlace a quien quieras</div></span>›</button>
       <a class="set-row" href="mailto:alvarohn2037@gmail.com?subject=Nora"><span class="ic">${IC.correo}</span><span class="t">¿Algún problema o una idea?<div class="small">Escríbeme</div></span>›</a>
       <p class="small" style="margin:14px 2px 0">Nora no tiene servidor ni cuentas: lo que apuntas se queda en tu dispositivo${sync?.token ? ' y en tu propio GitHub' : ''}. Nadie más lo ve, tampoco yo.</p>
       <p class="small creditos">Creada por <a href="https://www.linkedin.com/in/%C3%A1lvaro-honorio-nieto-aa8344238" target="_blank" rel="noopener">honoriux</a></p>
@@ -1630,10 +1638,16 @@ function openSettings() {
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
       perfil: () => openPerfil(),
-      presentacion: (t, s) => { s.close(); openPresentacion(); },
+      presentacion: (t, s) => { s.close(); openPresentacion(true); },
       trucos: () => openTrucos(),
-      pistas: () => { try { localStorage.removeItem('panel.pistas'); } catch (e) { } toast('Las pistas volverán a salir'); },
+      pistas: () => { try { localStorage.removeItem('panel.pistas'); localStorage.removeItem('panel.pistas.veces'); } catch (e) { } toast('Las pistas volverán a salir'); },
       turnosSetup: () => openAjustesTurnos(),
+      compartir: async () => {
+        const url = 'https://honoriux.github.io/nora/';
+        if (navigator.share) { try { await navigator.share({ title: 'Nora', text: 'Nora: tus tareas, notas, calendario y gastos en una app. Ábrela y sigue los pasos para instalarla.', url }); } catch (e) { } return; }
+        try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch (e) { prompt('Copia el enlace:', url); }
+      },
+      ambitos: (t, s) => { db.perfil.ambitos = !ambitosOn(); if (!db.perfil.ambitos && AMBITOS[ui.filtroTareas]) ui.filtroTareas = 'todas'; save(); s.refresh(); render(); },
       vacSetup: (t, s) => { db.trabajo.cal = { ...cal(), vacaciones: !vacOn() }; save(); s.refresh(); render(); },
       notifSetup: () => openNotificaciones(),
       saveySetup: () => Savey.ajustes(),
@@ -1654,6 +1668,17 @@ function openSettings() {
       },
     },
   });
+  if (apartado) irApartado(s, apartado);
+}
+
+// Lleva una hoja ya abierta a la cabecera (.set-h) que empieza por «prefijo», antes de que suba (así se abre ya ahí). Si está
+// tan abajo que no llegaría arriba, se añade espacio al final: en iPhone, dejar el scroll justo en el tope la dejaba bloqueada
+function irApartado(s, prefijo) {
+  const h = [...s.el.querySelectorAll('.set-h')].find(x => x.textContent.trim().startsWith(prefijo));
+  if (!h) return;
+  const destino = h.offsetTop - 60, falta = destino - (s.el.scrollHeight - s.el.clientHeight) + 40;
+  if (falta > 0) s.el.insertAdjacentHTML('beforeend', `<div style="height:${Math.ceil(falta)}px"></div>`);
+  s.el.scrollTop = Math.max(0, destino);
 }
 
 /* ---------------- Avisos por WhatsApp ----------------
@@ -1900,7 +1925,7 @@ const mainActions = {
     ui.tab = k; render(); window.scrollTo(0, 0);
   },
   avisosSetup: () => openAvisos(),
-  settings: () => openSettings(),
+  settings: () => openSettings({ trabajo: 'Calendario', gastos: 'Gastos' }[ui.tab] || null), // el engranaje abre en el apartado de la pestaña
   backup: () => exportBackup(),
   instalar: () => openInstalar(),
   filtroTareas: t => { ui.filtroTareas = t.dataset.f; render(); },
@@ -1980,7 +2005,7 @@ document.addEventListener('change', ev => {
 
 // Deslizar a izquierda/derecha, como en una app nativa:
 // - Calendario: cambia de mes (vista de mes) o de año (vista de año), como en Savey.
-// - Tareas: pasa al filtro siguiente o anterior (Todas, Personal, Trabajo, Periódicas).
+// - Tareas: pasa al filtro siguiente o anterior (Todas, [Personal, Trabajo,] Periódicas).
 // - Dentro de una lista: hacia la derecha vuelve al resumen de Listas (como «‹ Listas»).
 // - Gastos: cambia de mes, como en Savey (salvo en Cuentas).
 let sx = null, sy = null;
@@ -1992,8 +2017,8 @@ $('#view').addEventListener('touchend', e => {
   if (ui.tab === 'trabajo' && ui.vistaTrabajo === 'mes') (dx < 0 ? mainActions.calNext : mainActions.calPrev)();
   else if (ui.tab === 'trabajo' && ui.vistaTrabajo === 'año') (dx < 0 ? mainActions.calNextY : mainActions.calPrevY)();
   else if (ui.tab === 'tareas') {
-    const i = Math.max(0, FILTROS.findIndex(([k]) => k === ui.filtroTareas)), j = i + (dx < 0 ? 1 : -1);
-    if (j >= 0 && j < FILTROS.length) { ui.filtroTareas = FILTROS[j][0]; render(); }
+    const F = filtros(), i = Math.max(0, F.findIndex(([k]) => k === ui.filtroTareas)), j = i + (dx < 0 ? 1 : -1);
+    if (j >= 0 && j < F.length) { ui.filtroTareas = F[j][0]; render(); }
   } else if (ui.tab === 'listas' && ui.lista && dx > 0) mainActions.cerrarLista();
   else if (ui.tab === 'listas' && !ui.lista && (ui.seccion === 'listas') !== (dx < 0)) { ui.seccion = dx < 0 ? 'listas' : 'notas'; render(); } // Notas ⇄ Listas
   else if (ui.tab === 'gastos') Savey.swipe(dx);
@@ -2250,7 +2275,7 @@ async function instalarAcciones() {
   for (const f of a.ficheros.filter(f => !f.igual)) {
     const x = await gh(`/contents/${f.ruta}`, { method: 'PUT', body: JSON.stringify({ message: `Nora: ${f.sha ? 'actualiza' : 'instala'} ${f.ruta}`, content: b64enc(f.texto), ...(f.sha ? { sha: f.sha } : {}) }) });
     if (x.ok) continue;
-    if (f.ruta.startsWith('.github/') && (x.status === 403 || x.status === 404)) throw new Error('El token no tiene permiso para instalar las Actions. En GitHub → Settings → Developer settings → Personal access tokens, edita el de Nora y en «Repository permissions» pon «Workflows: Read and write» (y, para la prueba, «Actions: Read and write»).');
+    if (f.ruta.startsWith('.github/') && (x.status === 403 || x.status === 404)) throw new Error('Al token le falta un permiso para instalar los avisos. Crea uno nuevo con el enlace de la guía (Configuración → Avanzado → Guía de configuración, paso 2) y pégalo en Sincronización.');
     throw new Error(ghError(x));
   }
   return revisarAcciones();
@@ -2282,7 +2307,7 @@ function openAcciones() {
         const x = await gh('/actions/workflows/avisos.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { enviar: true } }) }).catch(() => null);
         ocupado = ''; s.refresh();
         if (x?.status === 204) toast('Prueba pedida: llega en un minuto o dos');
-        else alert(x?.status === 403 || x?.status === 404 ? 'El token no tiene permiso para lanzar la prueba: edítalo en GitHub y en «Repository permissions» pon «Actions: Read and write».' : 'No se ha podido pedir la prueba' + (x ? ' (' + ghError(x) + ')' : '') + '.');
+        else alert(x?.status === 403 || x?.status === 404 ? 'Al token le falta un permiso para lanzar la prueba. Crea uno nuevo con el enlace de la guía (paso 2) y pégalo en Sincronización.' : 'No se ha podido pedir la prueba' + (x ? ' (' + ghError(x) + ')' : '') + '.');
       },
     },
   });
@@ -2397,7 +2422,7 @@ function openSyncSetup() {
       <div class="field"><label>Usuario de GitHub</label><input data-input="owner" value="${esc(f.owner)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <div class="field"><label>Repositorio privado</label><input data-input="repo" value="${esc(f.repo)}" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
       <div class="field"><label>Token</label><input data-input="token" type="password" value="${esc(f.token)}" placeholder="github_pat_…" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
-      ${sync?.token ? '' : '<p class="small">Antes, en GitHub: crea un repositorio <b>privado</b> vacío (por ejemplo, nora-datos) y un token <i>fine-grained</i> con acceso solo a ese repositorio y permiso <i>Contents: Read and write</i>.</p>'}
+      ${sync?.token ? '' : '<p class="small">Antes, en GitHub, crea un repositorio <b>privado</b> (por ejemplo, nora-datos) y un token: la guía de configuración trae los enlaces ya rellenados.</p>'}
       <p class="small">El token se guarda solo en este dispositivo y no se incluye en las copias de seguridad.</p>
       <div class="form-foot">${sync?.token ? '<button class="btn ghost" data-act="off">Desconectar</button>' : ''}<button class="btn navy" data-act="connect">${busy ? 'Conectando…' : sync?.token ? 'Guardar' : 'Conectar'}</button></div>`,
     actions: {
@@ -2472,11 +2497,43 @@ function saludoInicio(lista) {
 }
 
 /* Presentación: sale sola la primera vez en cada dispositivo (panel.presentacion) y desde Configuración → Ayuda.
-   Pide el nombre (perfil.nombre, sincronizado). Si se abre en el navegador, añade la pantalla de instalar. */
+   Pide el nombre (perfil.nombre, sincronizado). Si se abre en el navegador del ordenador, añade la pantalla de instalar.
+   En el navegador del móvil (soloInstalada) no pide el nombre (se pediría otra vez al instalarla: en iPhone, la app instalada
+   no ve lo guardado en Safari), acaba en Gastos y lleva a la pantalla de instalar, que no deja usar Nora en el navegador.
+   Ya instalada, si la presentación se vio en el navegador (panel.presentacion.web, Android), sale la corta: nombre y «Todo listo». */
 const visto = k => { try { return localStorage.getItem(k) === '1'; } catch (e) { return true; } };
 const marcar = k => { try { localStorage.setItem(k, '1'); } catch (e) { } };
-function openPresentacion() {
+const esMovil = () => esIOS() || /Android/.test(navigator.userAgent);
+const soloInstalada = () => esMovil() && !esInstalada();
+// Pantalla de instalar del navegador del móvil: ocupa todo y no se puede cerrar (como la presentación, id «intro»: así no
+// salen pistas). Si ya había algo apuntado en el navegador, deja descargar una copia para restaurarla en la app instalada
+// (en iPhone, la app instalada no ve lo que guardó Safari).
+function bloquearInstalar() {
   if ($('#intro')) return;
+  const hayDatos = db.tareas.length || db.notas.length || db.elementos.length || db.trabajo.ausencias.length || (db.turnos || []).length || !Savey.sinMovimientos();
+  const el = document.createElement('div');
+  el.id = 'intro'; el.className = 'intro bloqueo';
+  let instalada = false;
+  const pinta = () => {
+    el.innerHTML = `<div class="in-track"><section class="in-slide"><div class="in-pic">${avatarNora('hola')}</div><h2 class="serif">Instálame para empezar</h2>
+      <p>${esIOS() ? 'Funciono desde la pantalla de inicio, como una app: así tus datos se quedan guardados (en el navegador, si pasas una semana sin entrar, se pueden borrar).' : 'Funciono desde la pantalla de inicio, como una app: me abres desde mi icono y tus datos se quedan guardados.'}</p>
+      ${instalada ? '<p><b>¡Listo! Ábreme desde mi icono.</b></p>' : pedirInstalar ? '<button class="btn navy" style="width:100%;margin-top:14px" data-in="instalar">Instalar Nora</button>' : pasosInstalar()}
+      ${hayDatos ? `<p class="small" style="margin-top:18px">¿Ya tenías cosas apuntadas aquí? <button class="enlace" data-in="copia">Descarga una copia</button> y, ya instalada, restáurala en Configuración → Tus datos.</p>` : ''}</section></div>`;
+  };
+  pinta();
+  el.addEventListener('click', async ev => {
+    const b = ev.target.closest('[data-in]'); if (!b) return;
+    if (b.dataset.in === 'copia') return exportBackup();
+    const e = pedirInstalar; if (!e) return;
+    e.prompt(); const r = await e.userChoice.catch(() => null);
+    if (r?.outcome === 'accepted') { pedirInstalar = null; instalada = true; pinta(); }
+  });
+  document.body.appendChild(el);
+  if (!pedirInstalar) setTimeout(() => { if (pedirInstalar && el.isConnected) pinta(); }, 1500); // Chrome lo ofrece un poco después de cargar
+}
+function openPresentacion(completa = false) {
+  if ($('#intro')) return;
+  const web = soloInstalada(), corta = !completa && !web && visto('panel.presentacion.web');
   const nom = (db.perfil?.nombre || '').trim(), coma = nom ? ', ' + esc(nom) : '';
   const fila = (t, sub = '', tag = '', dot = '') => `<div class="in-row"><span class="in-ck"></span>${dot ? `<span class="in-dot" style="background:${dot}"></span>` : ''}<div class="in-nm">${t}${sub ? `<div class="small">${sub}</div>` : ''}</div>${tag}</div>`;
   // Diciembre de 2026 de ejemplo, como la vista Mes: empieza en martes, con el 30 de noviembre y del 1 al 3 de enero apagados
@@ -2485,28 +2542,29 @@ function openPresentacion() {
   for (let d = 1; d <= 31; d++) { const dw = (d + 1) % 7; calHtml += `<div class="d ${marca[d] || (dw === 6 || dw === 0 ? 'fin' : '')} ${d === 4 ? 'hoy' : ''} ${[10, 19].includes(d) ? 'conTareas' : ''}">${d}</div>`; }
   calHtml += [1, 2, 3].map((d, i) => `<div class="d otro ${i ? 'fin' : 'nac'}">${d}</div>`).join('');
   const S = [
-    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus notas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
-    [`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
+    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus notas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, web ? '' : `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
+    ...(corta ? [] : [[`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
       'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
     [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>')}</div>`,
       'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token ? 'que te avise' : 'verla en Inicio'}.`],
     [`<div class="in-dos"><div class="in-mock in-nota"><div class="serif in-t">🍳 Lentejas</div><p>Para 4 personas</p><p>300 g de lentejas, 1 chorizo, 2 zanahorias y un pimiento</p><p class="in-link">recetas.es/lentejas</p></div>
       <div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}</div></div>`,
-      'Notas y listas', 'Para lo que no es una tarea: una receta o lo que te dijeron en una llamada en una nota, y la compra o la maleta de un viaje en una lista, que tachas al terminar.'],
-    [`<div class="in-calbox"><div class="calnav"><span class="iconbtn">${I.left}</span><span class="serif" style="font-size:21px">Diciembre <span style="color:var(--accent)">2026</span></span><span class="iconbtn">${I.right}</span></div><div class="cal">${calHtml}</div><div class="small" style="text-align:center;margin-top:8px">1 día libre · 3 sin aprobar</div></div>`,
-      'Tus días libres, contados', 'Pide vacaciones, mira cuántos días te quedan y ten a la vista festivos, turnos y tareas de cada mes.'],
+      'Notas y listas', 'Para lo que no es una tarea: una receta, en una nota, y la compra, en una lista.'],
+    [`<div class="in-calbox"><div class="calnav"><span class="iconbtn">${I.left}</span><span class="serif" style="font-size:21px">Diciembre <span style="color:var(--accent)">2026</span></span><span class="iconbtn">${I.right}</span></div><div class="cal">${calHtml}</div><div class="small" style="text-align:center;margin-top:8px">10 de diciembre: Pasar la ITV</div></div>`,
+      'Tu mes, de un vistazo', 'Toca un día y ves sus tareas; los festivos ya salen marcados. Y si lo necesitas, también llevo tus turnos y tus vacaciones.'],
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
-      'Y tus gastos', 'Apunta un gasto en segundos con el botón +. Cada mes ves cuánto llevas y en qué se va.'],
-    ...(sync?.token ? !esInstalada() ? [] : [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
+      'Y tus gastos', 'Lleva un control de tus gastos y verás de un vistazo cuánto ahorras y en qué se va.']]),
+    ...(web ? [] : sync?.token ? !esInstalada() ? [] : [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
       'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Avisos.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
       'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (en Configuración): yo te lo recuerdo.'],
       [`<div class="in-extra">${[[IC.sync, 'En la nube y en todos tus dispositivos'], [IC.notif, 'Notificaciones cada mañana'], [IC.whatsapp, 'Y hasta un WhatsApp']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
         'Y si quieres más', 'Con algo de configuración extra (una cuenta gratis de GitHub) puedo guardar tus datos en la nube, tenerlos iguales en todos tus dispositivos y avisarte cada mañana. Tienes la guía en Configuración → Avanzado.']]),
     // Instalar, al final (antes de «Todo listo»): sin instalar, «Te aviso yo» no sale, porque desde el navegador no puedo avisar
-    ...(esInstalada() ? [] : [[pasosInstalar(),
+    ...(esInstalada() || web ? [] : [[pasosInstalar(),
       'Por último, instálame', (esIOS() ? 'Desde la pantalla de inicio funciono como una app y tus datos se quedan guardados: en el navegador, si pasas una semana sin entrar, puede borrar lo que apuntes.' : 'Instalada, me abres desde mi icono como cualquier app, sin las barras del navegador.') + (sync?.token ? ' Y así, además, puedo avisarte cada mañana con una notificación.' : '')]]),
-    [avatarNora('bien'), `Todo listo<span class="in-coma">${coma}</span>`, 'Empieza por una tarea o una lista. Si algo no queda claro, en Configuración → Ayuda tienes esta presentación y unos cuantos trucos.'],
+    ...(web ? [] : [[avatarNora('bien'), `Todo listo<span class="in-coma">${coma}</span>`, 'Empieza por una tarea o una lista. Si algo no queda claro, en Configuración → Ayuda tienes esta presentación y unos cuantos trucos.']]),
   ];
+  if (corta) S[0][2] = 'Ya estoy instalada. Antes de empezar, ¿cómo te llamas?';
   const el = document.createElement('div');
   el.id = 'intro'; el.className = 'intro';
   el.innerHTML = `<div class="in-track">${S.map(([pic, t, p, extra = '']) => `<section class="in-slide"><div class="in-pic">${pic}</div><h2 class="serif">${t}</h2><p>${p}</p>${extra}</section>`).join('')}</div>
@@ -2514,18 +2572,23 @@ function openPresentacion() {
   document.body.appendChild(el);
   // La pantalla actual se lleva aparte (cur): mientras se desplaza, scrollLeft aún no ha llegado
   const track = el.querySelector('.in-track'), n = S.length;
-  let cur = 0;
+  // Al tocar «Siguiente», cur pasa ya a la pantalla de destino y los puntos no siguen el desplazamiento hasta llegar (destino);
+  // al deslizar con el dedo, los puntos cambian en cuanto se pasa de la mitad
+  let cur = 0, destino = null;
   const actual = () => cur;
+  const dots = el.querySelector('.in-dots');
+  dots.innerHTML = '<i></i>'.repeat(n);
   const pinta = () => {
     const i = Math.min(cur, n - 1);
-    el.querySelector('.in-dots').innerHTML = Array.from({ length: n }, (_, k) => `<i class="${k === i ? 'on' : ''}"></i>`).join('');
-    el.querySelector('.in-sig').textContent = i === n - 1 ? 'Empezar' : 'Siguiente';
+    [...dots.children].forEach((d, k) => d.classList.toggle('on', k === i));
+    el.querySelector('.in-sig').textContent = i === n - 1 ? (web ? 'Instálame' : 'Empezar') : 'Siguiente';
     el.querySelector('.in-saltar').style.visibility = i === n - 1 ? 'hidden' : 'visible';
   };
-  const ir = i => { cur = Math.max(0, Math.min(i, n - 1)); track.scrollTo({ left: cur * track.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); pinta(); };
+  const ir = i => { cur = Math.max(0, Math.min(i, n - 1)); destino = cur * track.clientWidth; track.scrollTo({ left: cur * track.clientWidth, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }); pinta(); };
   const cerrar = () => {
     const v = (el.querySelector('#in-nombre')?.value || '').trim().slice(0, 30);
     if (v !== (db.perfil.nombre || '')) { db.perfil.nombre = v; save(); }
+    if (web) { marcar('panel.presentacion.web'); el.remove(); return bloquearInstalar(); }
     marcar('panel.presentacion'); el.remove(); render();
   };
   el.addEventListener('click', ev => {
@@ -2535,7 +2598,12 @@ function openPresentacion() {
   });
   el.querySelector('#in-nombre')?.addEventListener('input', ev => { const v = ev.target.value.trim(); el.querySelectorAll('.in-coma').forEach(x => x.textContent = v ? ', ' + v : ''); });
   el.querySelector('#in-nombre')?.addEventListener('keydown', ev => { if (ev.key === 'Enter') { ev.preventDefault(); ev.target.blur(); ir(1); } });
-  track.addEventListener('scroll', () => { clearTimeout(track._t); track._t = setTimeout(() => { cur = Math.round(track.scrollLeft / track.clientWidth); pinta(); }, 120); });
+  track.addEventListener('scroll', () => {
+    if (destino !== null) { if (Math.abs(track.scrollLeft - destino) > 2) return; destino = null; }
+    const i = Math.round(track.scrollLeft / track.clientWidth);
+    if (i !== cur) { cur = i; pinta(); }
+  }, { passive: true });
+  ['touchstart', 'pointerdown', 'wheel'].forEach(t => track.addEventListener(t, () => { destino = null; }, { passive: true }));
   pinta();
 }
 
@@ -2549,6 +2617,9 @@ const PISTAS = {
   notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Y mantén pulsada una nota para ordenarla.'],
   listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
   lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Y mantén pulsado algo para ordenarlo.'],
+  editLista: ['toca', 'Toca aquí para cambiar la lista', 'Su nombre, su icono o si sale en Inicio. Y también para eliminarla.', '#view [data-act="editLista"]'],
+  listaInicio: ['toca', '¿La quieres siempre a mano?', 'Actívalo y la verás en Inicio mientras tenga algo apuntado.', '.sheet [data-act="inicio"] .switch'],
+  calAjustes: ['toca', 'Los ajustes del calendario, aquí', 'Los festivos de tu zona, las vacaciones y los turnos se eligen en Configuración → Calendario.', '#topbar [data-act="settings"]'],
   calendario: ['toca', 'Toca un día para ver sus tareas', 'Y desliza para cambiar de mes.', '#view [data-act="dia"].hoy | #view [data-act="dia"]:not(.otro)'],
   gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'Y toca el nombre del mes para volver al actual.'],
   gastosMenu: ['toca', 'Toca aquí para ver más', 'El resumen del mes, el gráfico, los gastos que se repiten, tus cuentas y las categorías.', '[aria-label="Pantallas de Gastos"]'],
@@ -2561,8 +2632,8 @@ const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel
 function pistasDe() {
   if (ui.tab === 'home') return db.tareas.some(t => t.estado !== 'hecha') ? ['inicio'] : [];
   if (ui.tab === 'tareas') return ['tareas'];
-  if (ui.tab === 'listas') return [ui.lista ? 'lista' : ui.seccion !== 'listas' ? 'notas' : (db.listas.length > 1 ? 'listas' : null)];
-  if (ui.tab === 'trabajo') return [(ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : ui.vistaTrabajo === 'lista' ? 'calLista' : null];
+  if (ui.tab === 'listas') return ui.lista ? ['editLista', 'lista'] : [ui.seccion !== 'listas' ? 'notas' : (db.listas.length > 1 ? 'listas' : null)];
+  if (ui.tab === 'trabajo') return ['calAjustes', (ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : ui.vistaTrabajo === 'lista' ? 'calLista' : null];
   if (ui.tab === 'gastos') return ['gastos', 'gastosMenu'];
   return [];
 }
@@ -2582,6 +2653,13 @@ function pintarPista(k, enHoja = false) {
   const [gesto, t, s, sel] = PISTAS[k];
   const el = document.createElement('div');
   el.id = 'pista'; el.className = 'pista' + (enHoja ? ' en-hoja' : ''); el.dataset.k = k;
+  // Cada pista sale como mucho 3 veces: a la tercera ya cuenta como vista, aunque no se pulse «Entendido»
+  try {
+    const veces = JSON.parse(localStorage.getItem('panel.pistas.veces')) || {};
+    veces[k] = (veces[k] || 0) + 1;
+    localStorage.setItem('panel.pistas.veces', JSON.stringify(veces));
+    if (veces[k] >= 3 && !pistasVistas().includes(k)) localStorage.setItem('panel.pistas', JSON.stringify([...pistasVistas(), k]));
+  } catch (e) { }
   el.innerHTML = `<div class="mano ${gesto}" aria-hidden="true"><svg viewBox="0 0 40 48"><circle class="toque" cx="15" cy="9" r="9"/><path d="M12 9a3 3 0 0 1 6 0v12l2-.6a3 3 0 0 1 3 1l.4.5 1.8-.5a3 3 0 0 1 3.3 1.6l1.6-.3A3 3 0 0 1 34 26v9c0 6-4 11-10 11h-3c-3.5 0-6.5-2-8-5L8 32a3 3 0 0 1 4-4z" fill="var(--card)" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/></svg></div>
     <div class="globo" role="status"><div><b>${t}</b><div class="small">${s}</div></div><button class="btn navy" data-pista="ok">Entendido</button></div>`;
   el.querySelector('[data-pista]').addEventListener('click', () => {
@@ -2651,7 +2729,7 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <div class="set-h">2. La llave (token)</div>
       <div class="in-pasos">${[
-        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write', 'Abre este enlace')}: ya viene con el nombre, sin caducidad y con los permisos que hacen falta (<i>Contents</i>, <i>Workflows</i> y <i>Actions</i>: los dos últimos, para los avisos).`,
+        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write', 'Abre este enlace')}: ya viene con el nombre, sin caducidad y con todo lo que hace falta.`,
         'En <b>Repository access</b>, elige <i>Only select repositories</i> y busca <b>nora-datos</b>. Es lo único que hay que tocar.',
         'Pulsa <b>Generate token</b> y copia el código (<i>github_pat_…</i>). Solo se ve una vez.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
@@ -2663,9 +2741,9 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <p class="small">El token se guarda solo en el dispositivo, nunca en las copias. Si algún día deja de funcionar, Nora te avisa: crea otro y pégalo en el mismo sitio.</p>
       <div class="set-h">4. Notificaciones cada mañana</div>
-      <p class="small">El aviso lo envía GitHub desde tu repositorio con unos pequeños programas (GitHub Actions) que instala Nora.</p>
+      <p class="small">El aviso lo envía GitHub desde tu repositorio con unos pequeños programas que instala Nora.</p>
       <div class="in-pasos">${[
-        '<button class="enlace" data-act="acciones">Avisos en tu repositorio</button> → <b>Instalar</b> (también en Configuración → Avisos). Si dice que falta un permiso, edita el token en GitHub y añade <i>Workflows: Read and write</i>.',
+        '<button class="enlace" data-act="acciones">Avisos en tu repositorio</button> → <b>Instalar</b> (también en Configuración → Avisos). Si dice que falta un permiso, crea el token otra vez con el enlace del paso 2.',
         'En el iPhone, abre Nora desde su icono de la pantalla de inicio (iOS 16.4 o posterior).',
         'Configuración → Notificaciones → <b>Activar en este dispositivo</b>, y acepta el permiso. En cada dispositivo donde las quieras.',
         'La hora y lo que lleva, en Configuración → Aviso diario. Para comprobarlo: Avisos en tu repositorio → <b>Enviar un aviso de prueba</b>.',
@@ -2678,7 +2756,7 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
         'Crea otro, <b>CALLMEBOT_APIKEY</b>, con la apikey que te dio CallMeBot.',
         'Listo: el siguiente aviso llega también por WhatsApp. Puedes probarlo con <b>Enviar un aviso de prueba</b>.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
-      <p class="small">GitHub da 2.000 minutos gratis al mes para las Actions de un repositorio privado; los avisos gastan unos 1.100.</p>
+      <p class="small">Todo esto es gratis: lo que GitHub regala cada mes da de sobra para los avisos.</p>
       <div class="set-h">6. Widgets del iPhone</div>
       <p class="small">Tus tareas y el calendario del mes en la pantalla de inicio (y las tareas en la de bloqueo), con lo que haya en tu repositorio. Funcionan con la app gratuita Scriptable.</p>
       <div class="in-pasos">${[
@@ -2688,13 +2766,12 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
         'Ejecútalo (el botón de reproducir, abajo) → <b>Configurar</b>: tu usuario de GitHub, <b>' + repo + '</b> y el token de solo lectura.',
         'En la pantalla de inicio, mantén pulsado → <b>+</b> → Scriptable → elige el tamaño → <b>Editar widget</b>: <i>Script</i> = <b>Nora</b> y <i>Parámetro</i> = <b>tareas</b> o <b>mes</b>. Añade <b>claro</b> para el tema claro (por ejemplo, <i>mes claro</i>).',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
-      <pre class="codigo">${esc(CARGADOR_WIDGET)}</pre>
-      <p class="small">El cargador descarga siempre la última versión del widget: no hay que volver a pegarlo. Se actualizan cada 15 minutos, más o menos (lo decide el iPhone).</p>
+      <p class="small">Se pega una sola vez: el widget se actualiza solo. Lo que muestra se refresca cada 15 minutos, más o menos (lo decide el iPhone).</p>
       <div class="set-h">7. Atajo para apuntar gastos</div>
       <p class="small">Apunta un gasto en dos toques sin abrir Nora: eliges la categoría, el importe y una nota. Aparece en Gastos (en tu primera cuenta) la próxima vez que Nora sincronice.</p>
       ${ATAJO_GASTO_URL ? `<div class="in-pasos">${[
         `${enlace(ATAJO_GASTO_URL, 'Añade el atajo')} en la app Atajos.`,
-        `Te pregunta tu usuario de GitHub, el repositorio (<b>${repo}</b>) y un token: sirve el mismo de Nora (<i>Contents: Read and write</i>).`,
+        `Te pregunta tu usuario de GitHub, el repositorio (<b>${repo}</b>) y un token: sirve el mismo de Nora.`,
         'Ponlo donde quieras: pantalla de bloqueo, botón de acción o Centro de control.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>` : `<div class="in-pasos">${[
         'En la app <b>Atajos</b>, crea un atajo nuevo llamado <b>Gasto</b>. Donde pone <i>TOKEN</i>, pega el mismo token de Nora.',
@@ -2712,20 +2789,10 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
     actions: {
       conectar: () => openSyncSetup(),
       acciones: () => sync?.token ? openAcciones() : toast('Primero conecta Nora (paso 3)'),
-      copiarCargador: async () => { try { await navigator.clipboard.writeText(CARGADOR_WIDGET); toast('Copiado: pégalo en Scriptable'); } catch (e) { alert('No se ha podido copiar: mantén pulsado el texto de abajo para copiarlo.'); } },
+      copiarCargador: async () => { try { await navigator.clipboard.writeText(CARGADOR_WIDGET); toast('Copiado: pégalo en Scriptable'); } catch (e) { prompt('No se ha podido copiar solo. Cópialo de aquí:', CARGADOR_WIDGET); } },
     },
   });
-  // Ir al apartado ya, antes de que la hoja suba (así se abre directamente ahí, sin ver antes el 1.). Si el apartado está
-  // tan abajo que no llegaría arriba, se añade espacio al final: en iPhone, dejar el scroll justo en el tope la dejaba
-  // bloqueada, sin poder hacer scroll (pasaba con el 7.)
-  if (apartado) {
-    const h = [...s.el.querySelectorAll('.set-h')].find(x => x.textContent.startsWith(apartado));
-    if (h) {
-      const destino = h.offsetTop - 60, falta = destino - (s.el.scrollHeight - s.el.clientHeight) + 40;
-      if (falta > 0) s.el.insertAdjacentHTML('beforeend', `<div style="height:${Math.ceil(falta)}px"></div>`);
-      s.el.scrollTop = Math.max(0, destino);
-    }
-  }
+  if (apartado) irApartado(s, apartado); // directamente en el apartado, sin ver antes el 1. (en iPhone, el 7. se bloqueaba)
 }
 function openPerfil() {
   let nombre = db.perfil.nombre || '';
@@ -2741,7 +2808,9 @@ function openPerfil() {
 navigator.storage?.persist?.().catch(() => { }); // pide al navegador que no borre los datos cuando necesite espacio
 load();
 if (!mantenerUi) reiniciarUi();
-if (!visto('panel.presentacion')) setTimeout(openPresentacion, 300); // la primera vez en este dispositivo
+// En el navegador del móvil, Nora no se usa: la presentación la primera vez y luego, siempre, la pantalla de instalar
+if (soloInstalada()) setTimeout(() => visto('panel.presentacion.web') || visto('panel.presentacion') ? bloquearInstalar() : openPresentacion(), 300);
+else if (!visto('panel.presentacion')) setTimeout(openPresentacion, 300); // la primera vez en este dispositivo
 // El antiguo resumen de gastos de solo lectura ya no existe (ahora Gastos es Savey): se borra su token y su caché
 try { localStorage.removeItem('panel.gastos'); localStorage.removeItem('panel.gastos.resumen'); } catch (e) { }
 render();

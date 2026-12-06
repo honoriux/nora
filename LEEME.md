@@ -30,7 +30,7 @@ Los datos se guardan en un repositorio **privado** de tu GitHub (gratis) y todos
 **Una sola vez:**
 1. **Cuenta:** si no tienes, [créala en GitHub](https://github.com/signup).
 2. **Repositorio privado:** [este enlace](https://github.com/new?name=nora-datos&visibility=private&description=Datos+de+Nora) lo abre con el nombre `nora-datos` y marcado como **Private**: pulsa **Create repository**.
-3. **Token** (la llave con la que Nora entra en tu repositorio): [este enlace](https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write) lo abre sin caducidad y con los permisos *Contents*, *Workflows* y *Actions* en **Read and write** (los dos últimos, para los avisos). En **Repository access**, elige **Only select repositories** → `nora-datos`. Pulsa **Generate token** y copia el `github_pat_…`: solo se ve una vez.
+3. **Token** (la llave con la que Nora entra en tu repositorio): [este enlace](https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write) lo abre sin caducidad y con todo lo que hace falta. En **Repository access**, elige **Only select repositories** → `nora-datos`. Pulsa **Generate token** y copia el `github_pat_…`: solo se ve una vez.
    - Si ya tenías un token, edítalo en GitHub (*Settings → Developer settings → Personal access tokens → Fine-grained tokens*) y añade los permisos que le falten; no hace falta cambiarlo en Nora.
 
 **En cada dispositivo** (empieza por el que tenga los datos buenos):
@@ -61,8 +61,8 @@ Los gastos van con el resto de tus datos de Nora: se guardan en el dispositivo, 
 Nora no puede avisarte con la app cerrada, así que el aviso lo envía GitHub desde tu repositorio de datos con unos pequeños programas (GitHub Actions). Cada día a la hora que elijas (por defecto, las 7:00 de España) te llega un aviso con las tareas de hoy, las vencidas y las que se acercan, **solo si hay algo**: como notificación de Nora y, si lo configuras, también por WhatsApp.
 
 **Una sola vez:**
-1. ⚙️ **Configuración → Avisos → Avisos en tu repositorio → Instalar.** Nora copia las Actions a tu repositorio (`.github/workflows/` y `scripts/`). Si dice que falta un permiso, edita el token en GitHub y añade *Workflows: Read and write*. A partir de ahí, Nora las mantiene al día sola: si se publica una versión nueva, la instala al sincronizar.
-2. Pruébalo con **Enviar un aviso de prueba** en esa misma pantalla (necesita *Actions: Read and write*): llega en un minuto o dos, marcado como «(prueba)», aunque no haya nada pendiente. En **Ver lo que ha hecho GitHub** tienes el registro de cada ejecución.
+1. ⚙️ **Configuración → Avisos → Avisos en tu repositorio → Instalar.** Nora copia las Actions a tu repositorio (`.github/workflows/` y `scripts/`). Si dice que falta un permiso, crea el token otra vez con el enlace del paso 3 de arriba. A partir de ahí, Nora las mantiene al día sola: si se publica una versión nueva, la instala al sincronizar.
+2. Pruébalo con **Enviar un aviso de prueba** en esa misma pantalla: llega en un minuto o dos, marcado como «(prueba)», aunque no haya nada pendiente. En **Ver lo que ha hecho GitHub** tienes el registro de cada ejecución.
 
 **La hora y qué lleva** se eligen en **Configuración → Aviso diario y WhatsApp**: *Todos los días*, *Hitos* (al entrar en su aviso, a 7 días y a 1 día; las vencidas, el día siguiente y cada lunes) o *Personalizado*. Las de hoy salen siempre. Las tareas sin fecha salen al final los lunes, y también se puede elegir cada día o nunca.
 
@@ -117,7 +117,7 @@ El cargador descarga siempre la última versión del widget: no hay que volver a
 Un gasto en dos toques desde la pantalla de bloqueo, el botón de acción o el Centro de control, sin abrir Nora: eliges la categoría, el importe y una nota. Solo necesita la app **Atajos** y la sincronización.
 
 1. [Añade el atajo «Añadir gasto a Nora»](https://www.icloud.com/shortcuts/47e07544ec36477b8c508a74eda20a07).
-2. Al añadirlo te pregunta tu token (sirve el mismo de Nora, con *Contents: Read and write*), tu usuario de GitHub y tu repositorio de datos (`nora-datos`).
+2. Al añadirlo te pregunta tu token (sirve el mismo de Nora), tu usuario de GitHub y tu repositorio de datos (`nora-datos`).
 3. Ponlo donde quieras: pantalla de bloqueo, botón de acción o Centro de control.
 
 Cómo funciona: el atajo lee tus categorías de `categorias.txt` (Nora lo deja en tu repositorio, en el orden de **Gastos → ☰ → Categorías**, cada vez que sincroniza) y deja el gasto en un «buzón» (`entradas/`). Nora lo apunta en cuanto la abres, en la primera de tus cuentas de **Gastos → ☰ → Editar cuentas** (arrastra arriba la que quieras); si no la abres, una Action lo pasa a tus datos en menos de un minuto. Si un gasto no se entiende (por ejemplo, una categoría que ya no existe), no se pierde: queda en `entradas/errores/`.

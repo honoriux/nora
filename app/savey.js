@@ -601,7 +601,7 @@ function openAccountEdit(a) {
       <div class="field"><label>Nombre</label><input data-input="name" value="${esc(f.name)}" placeholder="Ej. Cuenta principal"></div>
       <div class="field"><label>${isNew ? 'Saldo inicial' : 'Saldo actual'}</label><input data-input="bal" inputmode="decimal" value="${esc(f.bal)}"></div>
       ${isNew ? '' : '<div class="small" style="padding-top:6px">Si cambias el saldo actual se crea un movimiento de «Ajuste de saldo» por la diferencia (no cuenta como ingreso ni gasto).</div>'}
-      <button class="set-row" data-act="personal"><span class="t">Es mi dinero<div class="small">${f.personal ? 'Las transferencias entre tus cuentas no cuentan como ingreso ni gasto.' : 'Lo que transfieras a esta cuenta cuenta como gasto, y lo que llegue de ella, como ingreso. Para préstamos y similares.'}</div></span><span class="switch ${f.personal ? 'on' : ''}"></span></button>
+      <button class="set-row" data-act="personal"><span class="t">Es mi dinero<div class="small">${f.personal ? 'Apágalo si la cuenta no es tuya, como un préstamo o un bote común.' : 'Lo que pases a esta cuenta cuenta como gasto, y lo que te llegue de ella, como ingreso.'}</div></span><span class="switch ${f.personal ? 'on' : ''}"></span></button>
       <div class="field"><label>Color</label><div class="swatches">${COLORS.map(c => `<button class="${c === f.color ? 'on' : ''}" style="background:${c}" data-act="color" data-c="${c}"></button>`).join('')}</div></div>
       <div class="field"><label>Icono</label><div class="emojis">${conPropio(EMOJIS, f.icon).map(e => `<button class="${e === f.icon ? 'on' : ''}" data-act="emoji" data-e="${e}">${e}</button>`).join('')}</div></div>
       ${campoEmoji('emojiLibre')}

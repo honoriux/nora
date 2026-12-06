@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.18';
+const APP_VERSION = 'panel-2026-12-06.19';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1586,6 +1586,9 @@ function openSettings() {
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   openSheet({
     cls: 'full',
+    // La primera vez, una pista que explica qué hay aquí (y que en Ayuda están los trucos)
+    onRender: s => { if (!s.pistaVista) { s.pistaVista = true; setTimeout(() => sheets.includes(s) && pistaEnHoja('ajustes'), 600); } },
+    onClose: () => { const p = $('#pista.en-hoja'); if (p) p.remove(); },
     render: () => `${head('Configuración')}
       <div class="set-h">General</div>
       <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Tu nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
@@ -2547,18 +2550,23 @@ const PISTAS = {
   listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
   lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Y mantén pulsado algo para ordenarlo.'],
   calendario: ['toca', 'Toca un día para ver sus tareas', 'Y desliza para cambiar de mes.', '#view [data-act="dia"].hoy | #view [data-act="dia"]:not(.otro)'],
-  gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'En el menú de arriba a la izquierda tienes más pantallas.'],
+  gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'Y toca el nombre del mes para volver al actual.'],
+  gastosMenu: ['toca', 'Toca aquí para ver más', 'El resumen del mes, el gráfico, los gastos que se repiten, tus cuentas y las categorías.', '[aria-label="Pantallas de Gastos"]'],
+  calLista: ['nada', 'Tu año, de un vistazo', 'Lo que tienes apuntado, los festivos y las tareas de todo el año. Arriba cambias de año.'],
   categorias: ['toca', 'Toca el engranaje para editar las categorías', 'Ahí puedes crear nuevas y ordenarlas.', '.sheet [data-act="manage"]'],
+  ajustes: ['nada', 'Aquí lo ajustas todo', 'Tu nombre, el calendario, los gastos y tus copias de seguridad. Y abajo, en Ayuda, unos cuantos trucos.'],
 };
 const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel.pistas')) || []; } catch (e) { return []; } };
-function pistaDe() {
-  if (ui.tab === 'home') return db.tareas.some(t => t.estado !== 'hecha') ? 'inicio' : null;
-  if (ui.tab === 'tareas') return 'tareas';
-  if (ui.tab === 'listas') return ui.lista ? 'lista' : ui.seccion !== 'listas' ? 'notas' : (db.listas.length > 1 ? 'listas' : null);
-  if (ui.tab === 'trabajo') return (ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : null;
-  if (ui.tab === 'gastos') return 'gastos';
-  return null;
+// Las pistas de la pantalla, en orden: sale la primera que no se haya visto y, al pulsar «Entendido», la siguiente
+function pistasDe() {
+  if (ui.tab === 'home') return db.tareas.some(t => t.estado !== 'hecha') ? ['inicio'] : [];
+  if (ui.tab === 'tareas') return ['tareas'];
+  if (ui.tab === 'listas') return [ui.lista ? 'lista' : ui.seccion !== 'listas' ? 'notas' : (db.listas.length > 1 ? 'listas' : null)];
+  if (ui.tab === 'trabajo') return [(ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : ui.vistaTrabajo === 'lista' ? 'calLista' : null];
+  if (ui.tab === 'gastos') return ['gastos', 'gastosMenu'];
+  return [];
 }
+const pistaDe = () => { const v = pistasVistas(); return pistasDe().find(k => k && !v.includes(k)) || null; };
 function mostrarPista() {
   const k = pistaDe(), vieja = $('#pista');
   if (vieja && vieja.dataset.k !== k && !vieja.classList.contains('en-hoja')) vieja.remove();
@@ -2579,6 +2587,7 @@ function pintarPista(k, enHoja = false) {
   el.querySelector('[data-pista]').addEventListener('click', () => {
     try { localStorage.setItem('panel.pistas', JSON.stringify([...pistasVistas(), k])); } catch (e) { }
     el.remove();
+    if (!enHoja) setTimeout(mostrarPista, 350); // la siguiente de esta pantalla, si la hay
   });
   document.body.appendChild(el);
   // Con un elemento al que apuntar, la punta del dedo (x 18,75 e y 11,25 de los 50 px de la mano) va a su centro
@@ -2594,13 +2603,19 @@ function pintarPista(k, enHoja = false) {
 
 // Configuración → Ayuda → Trucos: lo que no se ve a simple vista
 const TRUCOS = [
-  ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su inicio: Tareas a «Todas», Notas de vuelta a todas tus notas o listas, y Calendario y Gastos al mes actual.'],
+  ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su principio: Tareas a «Todas», Notas al resumen y Calendario y Gastos al mes actual.'],
     ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del iPhone.']]],
-  ['Tareas', [['Desliza a los lados', 'Cambias entre Todas y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.']]],
-  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas. Al volver, sigues en el apartado de la última vez.'], ['Se guarda sola mientras escribes', 'Una nota que dejas vacía desaparece al cerrarla.'], ['Los tres puntos de una nota', 'Fijarla arriba, mostrarla en Inicio, duplicarla (para usarla de plantilla) o convertirla en lista: cada línea, una cosa.'], ['Mantén pulsada una nota y arrástrala', 'Así las ordenas a tu gusto.']]],
+  ['Inicio', [['«+ Gasto» en la tarjeta de Gastos', 'Apuntas un gasto sin salir de Inicio.'], ['Notas y listas en Inicio', '«Mostrar en Inicio», en los tres puntos de una nota o al editar una lista.']]],
+  ['Tareas', [['Desliza a los lados', 'Cambias entre Todas y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.'],
+    ['Cumpleaños', 'Marca «Es un cumpleaños»: se repite cada año y te avisa una semana antes.'], ['«Avisar»', 'Eliges con cuántos días de antelación sale en Inicio.']]],
+  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas.'], ['Se guarda sola mientras escribes', 'Una nota que dejas vacía desaparece al cerrarla.'], ['Los tres puntos de una nota', 'Fijarla, mostrarla en Inicio, duplicarla (como plantilla) o convertirla en lista: cada línea, una cosa.'],
+    ['Los enlaces se pueden tocar', 'Una dirección web en una nota se abre al tocarla.'], ['Mantén pulsada una nota y arrástrala', 'Así las ordenas a tu gusto.']]],
   ['Listas', [['Intro o ✓ para apuntar seguido', 'El teclado no se cierra: escribe, Intro, y la siguiente.'], ['Desliza a la derecha dentro de una lista', 'Vuelves a todas tus listas.'], ['Mantén pulsado y arrastra', 'Ordena las listas, y lo apuntado dentro de cada una.']]],
-  ['Calendario', [['Toca un día', 'Ves sus tareas y puedes pedirlo libre o añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.']]],
-  ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Ordena categorías y cuentas arrastrándolas', 'Ese orden es el que ves al apuntar un gasto.']]],
+  ['Calendario', [['Toca un día', 'Ves sus tareas y puedes añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.'],
+    ['¿No necesitas las vacaciones?', 'Apaga «Gestión de vacaciones» en Configuración → Calendario. ¿Trabajas por turnos? Ahí mismo, en Turnos.']]],
+  ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Recurrentes', 'Al apuntar algo que se repite (el alquiler, una suscripción), elige en «Recurrente» cada cuánto: se apuntará solo. Los tienes en el menú ☰ → Recurrentes.'],
+    ['Toca una categoría', 'En Resumen o en Gráfico, ves todos sus movimientos.'], ['«Es mi dinero»', 'En Editar cuentas. Apágalo en una cuenta que no es tuya (un préstamo, un bote común): lo que pases a ella cuenta como gasto, y lo que te llegue, como ingreso.'],
+    ['Ordena categorías y cuentas arrastrándolas', 'Ese orden es el que ves al apuntar un gasto.']]],
 ];
 function openTrucos() {
   openSheet({ cls: 'full', render: () => `${head('Trucos')}${TRUCOS.map(([g, l]) => `<div class="set-h">${g}</div>${l.map(([t, s]) => `<div class="truco"><b>${t}</b><div class="small">${s}</div></div>`).join('')}`).join('')}` });

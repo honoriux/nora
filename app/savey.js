@@ -25,6 +25,7 @@ const DEFAULT_CATS = [
   ['c_suscripcion', 'Suscripciones', 'expense', '📺', '#6b7cf0'],
   ['c_casa', 'Casa', 'expense', '🏠', '#8e6ce0'],
   ['c_facturas', 'Facturas', 'expense', '🧾', '#43b5c9'],
+  ['c_otro', 'Otros', 'expense', '📄', '#7a7f8c'],
   ['c_salario', 'Nómina', 'income', '💶', '#5daa62'],
   ['c_otro_in', 'Otros', 'income', '📄', '#7a7f8c'],
 ];

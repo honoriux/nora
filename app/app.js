@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.5';
+const APP_VERSION = 'panel-2026-12-06.6';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -381,7 +381,10 @@ function viewHome() {
   // Listas marcadas para Inicio que tienen algo apuntado
   const enInicio = listasOrden().filter(l => l.inicio && quedan(l.id));
   const listas = enInicio.length ? `<h2 class="sec">Listas</h2>${enInicio.map(l => listaRow(l, true)).join('')}` : '';
-  return `${saludoInicio(lista)}${instalarBanner()}${backupBanner()}${avisosBanner()}${pend}${listas}${gasto}`;
+  // Notas con «Mostrar en Inicio» (menú de la nota): icono, título y las dos líneas siguientes
+  const nIni = notasOrden().filter(n => n.inicio && n.texto.trim());
+  const notas = nIni.length ? `<h2 class="sec">Notas</h2>${nIni.map(notaInicioRow).join('')}` : '';
+  return `${saludoInicio(lista)}${instalarBanner()}${backupBanner()}${avisosBanner()}${pend}${listas}${notas}${gasto}`;
 }
 
 // Aviso con que empieza una tarea nueva al ponerle fecha (mientras no se elija otro): según lo que falte, para no
@@ -625,6 +628,8 @@ function fechaNota(ms) {
   return fmtDia(k);
 }
 const notaRow = (n, grp) => `<button class="row" data-act="abrirNota" data-id="${n.id}" ${grp ? `data-oid="${n.id}" data-ogrp="${grp}"` : ''}><span class="ico nota-ic">${n.icono || I.nota}</span><div class="main"><div class="name">${esc(tituloNota(n))}</div>${lineasNota(n.texto)[1] ? `<div class="sub">${esc(lineasNota(n.texto)[1])}</div>` : ''}</div><span class="chev">›</span></button>`;
+const notaInicioRow = n => { const [, ...r] = lineasNota(n.texto), sub = r.slice(0, 2).join('\n');
+  return `<button class="row" data-act="abrirNota" data-id="${n.id}"><span class="ico nota-ic">${n.icono || I.nota}</span><div class="main"><div class="name">${esc(tituloNota(n))}</div>${sub ? `<div class="sub dos">${esc(sub)}</div>` : ''}</div><span class="chev">›</span></button>`; };
 function notasRes() {
   const q = sinTildes(ui.buscaNota || '').trim(), todas = notasOrden();
   if (q) { const ns = todas.filter(n => sinTildes(n.texto).includes(q)); return ns.length ? ns.map(n => notaRow(n)).join('') : '<div class="empty-state" style="padding:22px 10px">Ninguna nota tiene ese texto.</div>'; }
@@ -782,9 +787,10 @@ function openNota(id) {
   function menuNota(s) {
     const x = n();
     if (!x || !x.texto.trim()) return toast('Escribe algo primero');
-    pickList('Nota', [['fijar', `${IC.fijar}${x.fijada ? 'Dejar de fijar' : 'Fijar arriba'}`], ['duplicar', `${IC.duplicar}Duplicar`], ['lista', `${I.list}Convertir en lista`], ['borrar', `${IC.borrar}Eliminar`]], null, v => {
+    pickList('Nota', [['fijar', `${IC.fijar}${x.fijada ? 'Dejar de fijar' : 'Fijar arriba'}`], ['inicio', `${I.home}${x.inicio ? 'Quitar de Inicio' : 'Mostrar en Inicio'}`], ['duplicar', `${IC.duplicar}Duplicar`], ['lista', `${I.list}Convertir en lista`], ['borrar', `${IC.borrar}Eliminar`]], null, v => {
       const y = n(); if (!y) return;
       if (v === 'fijar') { y.fijada = !y.fijada; y.orden = null; guardar(true); s.refresh(); toast(y.fijada ? 'Fijada arriba' : 'Ya no está fijada'); }
+      if (v === 'inicio') { y.inicio = !y.inicio; guardar(true); s.refresh(); toast(y.inicio ? 'La verás en Inicio' : 'Ya no sale en Inicio'); }
       if (v === 'duplicar') {
         const [tit, ...resto] = y.texto.split('\n'), copia = { id: uid(), texto: [`${tit} (copia)`, ...resto].join('\n'), icono: y.icono || null, fijada: false, creada: Date.now() };
         db.notas.push(copia); s.close(); openNota(copia.id); toast('Nota duplicada');
@@ -2522,7 +2528,7 @@ function openPresentacion() {
 const PISTAS = {
   inicio: ['toca', 'Toca el círculo para marcar una tarea como hecha', 'Y toca la tarea para abrirla y cambiarla. El + de abajo crea una nueva.'],
   tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Entre Todas y Periódicas. Y mantén pulsada una tarea para ordenarla entre las de su mismo día.'],
-  nota: ['toca', 'Toca los tres puntos para más opciones', 'Fijarla arriba, duplicarla, convertirla en lista o eliminarla. El cuadrado de la izquierda del título le pone un icono.'],
+  nota: ['toca', 'Toca los tres puntos para más opciones', 'Fijarla arriba, mostrarla en Inicio, duplicarla, convertirla en lista o eliminarla. El cuadrado de la izquierda del título le pone un icono.'],
   notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Las notas se guardan solas mientras escribes. Mantén pulsada una para ordenarla.'],
   listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
   lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Con Intro o ✓ apuntas seguido; mantén pulsado para ordenar.'],
@@ -2567,7 +2573,7 @@ const TRUCOS = [
   ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su inicio: Tareas a «Todas», Notas de vuelta a todas tus notas o listas, y Calendario y Gastos al mes actual.'],
     ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del iPhone.']]],
   ['Tareas', [['Desliza a los lados', 'Cambias entre Todas y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.']]],
-  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas. Al volver, sigues en el apartado de la última vez.'], ['Se guarda sola mientras escribes', 'Una nota que dejas vacía desaparece al cerrarla.'], ['Los tres puntos de una nota', 'Fijarla arriba, duplicarla (para usarla de plantilla) o convertirla en lista: cada línea, una cosa.'], ['Mantén pulsada una nota y arrástrala', 'Así las ordenas a tu gusto.']]],
+  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas. Al volver, sigues en el apartado de la última vez.'], ['Se guarda sola mientras escribes', 'Una nota que dejas vacía desaparece al cerrarla.'], ['Los tres puntos de una nota', 'Fijarla arriba, mostrarla en Inicio, duplicarla (para usarla de plantilla) o convertirla en lista: cada línea, una cosa.'], ['Mantén pulsada una nota y arrástrala', 'Así las ordenas a tu gusto.']]],
   ['Listas', [['Intro o ✓ para apuntar seguido', 'El teclado no se cierra: escribe, Intro, y la siguiente.'], ['Desliza a la derecha dentro de una lista', 'Vuelves a todas tus listas.'], ['Mantén pulsado y arrastra', 'Ordena las listas, y lo apuntado dentro de cada una.']]],
   ['Calendario', [['Toca un día', 'Ves sus tareas y puedes pedirlo libre o añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.']]],
   ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Ordena categorías y cuentas arrastrándolas', 'Ese orden es el que ves al apuntar un gasto.']]],

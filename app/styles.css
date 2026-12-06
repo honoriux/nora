@@ -65,6 +65,7 @@ h2.sec { font-family: var(--serif); font-weight: 400; font-size: 21px; margin: 1
 .row .main { flex: 1; min-width: 0; }
 .row .name { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .row .sub { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
+.row .sub.dos { white-space: pre-line; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .row .amt { font-size: 15px; white-space: nowrap; }
 .row .chev { color: var(--muted); }
 .ico { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; flex: none; }

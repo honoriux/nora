@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.6';
+const APP_VERSION = 'panel-2026-12-06.7';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -787,7 +787,7 @@ function openNota(id) {
   function menuNota(s) {
     const x = n();
     if (!x || !x.texto.trim()) return toast('Escribe algo primero');
-    pickList('Nota', [['fijar', `${IC.fijar}${x.fijada ? 'Dejar de fijar' : 'Fijar arriba'}`], ['inicio', `${I.home}${x.inicio ? 'Quitar de Inicio' : 'Mostrar en Inicio'}`], ['duplicar', `${IC.duplicar}Duplicar`], ['lista', `${I.list}Convertir en lista`], ['borrar', `${IC.borrar}Eliminar`]], null, v => {
+    pickList('Nota', [['fijar', `${IC.fijar}${x.fijada ? 'Dejar de fijar' : 'Fijar'}`], ['inicio', `${I.home}${x.inicio ? 'Quitar de Inicio' : 'Mostrar en Inicio'}`], ['duplicar', `${IC.duplicar}Duplicar`], ['lista', `${I.list}Convertir en lista`], ['borrar', `${IC.borrar}Eliminar`]], null, v => {
       const y = n(); if (!y) return;
       if (v === 'fijar') { y.fijada = !y.fijada; y.orden = null; guardar(true); s.refresh(); toast(y.fijada ? 'Fijada arriba' : 'Ya no está fijada'); }
       if (v === 'inicio') { y.inicio = !y.inicio; guardar(true); s.refresh(); toast(y.inicio ? 'La verás en Inicio' : 'Ya no sale en Inicio'); }
@@ -1606,6 +1606,7 @@ function openSettings() {
       <div class="set-h">Acerca de</div>
       <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
+      <p class="small creditos">Creada por <a href="https://github.com/honoriux" target="_blank" rel="noopener">honoriux</a></p>
 `,
     actions: {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
@@ -2475,9 +2476,9 @@ function openPresentacion() {
       'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
     [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '', 'var(--red)')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año', '', 'var(--warn)')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>', 'var(--warn)')}</div>`,
       'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token ? 'que te avise' : 'verla en Inicio'}.`],
-    [`<div class="in-dos"><div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}</div>
-      <div class="in-mock in-nota"><div class="serif in-t">🍳 Lentejas</div><p>Para 4 personas</p><p>300 g de lentejas, 1 chorizo, 2 zanahorias y un pimiento</p><p class="in-link">recetas.es/lentejas</p></div></div>`,
-      'Notas y listas', 'Para lo que no es una tarea: la compra o la maleta de un viaje en una lista, que tachas al terminar, y una receta o lo que te dijeron en una llamada en una nota.'],
+    [`<div class="in-dos"><div class="in-mock in-nota"><div class="serif in-t">🍳 Lentejas</div><p>Para 4 personas</p><p>300 g de lentejas, 1 chorizo, 2 zanahorias y un pimiento</p><p class="in-link">recetas.es/lentejas</p></div>
+      <div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}</div></div>`,
+      'Notas y listas', 'Para lo que no es una tarea: una receta o lo que te dijeron en una llamada en una nota, y la compra o la maleta de un viaje en una lista, que tachas al terminar.'],
     [`<div class="in-calbox"><div class="calnav"><span class="iconbtn">${I.left}</span><span class="serif" style="font-size:21px">Diciembre <span style="color:var(--accent)">2026</span></span><span class="iconbtn">${I.right}</span></div><div class="cal">${calHtml}</div><div class="small" style="text-align:center;margin-top:8px">1 día libre · 3 sin aprobar</div></div>`,
       'Tus días libres, contados', 'Pide vacaciones, mira cuántos días te quedan y ten a la vista festivos, turnos y tareas de cada mes.'],
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,

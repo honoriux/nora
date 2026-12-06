@@ -457,3 +457,5 @@ html.con-nota #tabbar { z-index: 21; }
 .nota-ver a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
 /* Guía: código para copiar (el cargador de los widgets) */
 pre.codigo { font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; color: var(--text); background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 6px 0; overflow-x: auto; white-space: pre; -webkit-user-select: text; user-select: text; }
+.creditos { text-align: center; margin: 22px 0 4px; }
+.creditos a { color: inherit; }

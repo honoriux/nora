@@ -341,6 +341,13 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .in-pic > .avatar { width: 170px; height: 170px; }
 .in-slide h2 { font-weight: 400; font-size: 27px; line-height: 1.1; margin: 8px 0; }
 .in-slide p { margin: 0; color: var(--muted); font-size: 15.5px; }
+/* Pantalla de instalar del navegador del móvil: todo junto y centrado, con el avatar más pequeño, para que quepa entero
+   aunque la barra de abajo del navegador (Chrome en iPhone) tape parte de la pantalla */
+.intro.bloqueo { bottom: auto; height: 100vh; height: 100dvh; }
+.intro.bloqueo .in-slide { justify-content: center; padding-bottom: calc(24px + var(--safe-b)); }
+.intro.bloqueo .in-pic { flex: none; min-height: 0; }
+.intro.bloqueo .in-pic > .avatar { width: 120px; height: 120px; }
+.intro.bloqueo .in-slide p { margin-bottom: 14px; }
 .in-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px calc(18px + var(--safe-b)); max-width: 560px; width: 100%; margin: 0 auto; }
 .in-saltar { color: var(--muted); font-weight: 600; padding: 12px 6px; min-height: 44px; }
 .in-sig { min-width: 128px; flex: none; width: auto; }

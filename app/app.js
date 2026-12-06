@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.23';
+const APP_VERSION = 'panel-2026-12-06.24';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2508,24 +2508,20 @@ const marcar = k => { try { localStorage.setItem(k, '1'); } catch (e) { } };
 const esMovil = () => esIOS() || /Android/.test(navigator.userAgent);
 const soloInstalada = () => esMovil() && !esInstalada();
 // Pantalla de instalar del navegador del móvil: ocupa todo y no se puede cerrar (como la presentación, id «intro»: así no
-// salen pistas). Si ya había algo apuntado en el navegador, deja descargar una copia para restaurarla en la app instalada
-// (en iPhone, la app instalada no ve lo que guardó Safari).
+// salen pistas).
 function bloquearInstalar() {
   if ($('#intro')) return;
-  const hayDatos = db.tareas.length || db.notas.length || db.elementos.length || db.trabajo.ausencias.length || (db.turnos || []).length || !Savey.sinMovimientos();
   const el = document.createElement('div');
   el.id = 'intro'; el.className = 'intro bloqueo';
   let instalada = false;
   const pinta = () => {
     el.innerHTML = `<div class="in-track"><section class="in-slide"><div class="in-pic">${avatarNora('hola')}</div><h2 class="serif">Instálame para empezar</h2>
-      <p>${esIOS() ? 'Funciono desde la pantalla de inicio, como una app: así tus datos se quedan guardados (en el navegador, si pasas una semana sin entrar, se pueden borrar).' : 'Funciono desde la pantalla de inicio, como una app: me abres desde mi icono y tus datos se quedan guardados.'}</p>
-      ${instalada ? '<p><b>¡Listo! Ábreme desde mi icono.</b></p>' : pedirInstalar ? '<button class="btn navy" style="width:100%;margin-top:14px" data-in="instalar">Instalar Nora</button>' : pasosInstalar()}
-      ${hayDatos ? `<p class="small" style="margin-top:18px">¿Ya tenías cosas apuntadas aquí? <button class="enlace" data-in="copia">Descarga una copia</button> y, ya instalada, restáurala en Configuración → Tus datos.</p>` : ''}</section></div>`;
+      <p>Funciono desde la pantalla de inicio, como una app.</p>
+      ${instalada ? '<p><b>¡Listo! Ábreme desde mi icono.</b></p>' : pedirInstalar ? '<button class="btn navy" style="width:100%;margin-top:14px" data-in="instalar">Instalar Nora</button>' : pasosInstalar()}</section></div>`;
   };
   pinta();
   el.addEventListener('click', async ev => {
     const b = ev.target.closest('[data-in]'); if (!b) return;
-    if (b.dataset.in === 'copia') return exportBackup();
     const e = pedirInstalar; if (!e) return;
     e.prompt(); const r = await e.userChoice.catch(() => null);
     if (r?.outcome === 'accepted') { pedirInstalar = null; instalada = true; pinta(); }

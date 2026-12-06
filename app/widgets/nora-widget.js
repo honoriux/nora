@@ -24,8 +24,8 @@ const hacerCOL = () => ({
   plan: C('#5b8def', '#5b8def'), planBg: C('#dbe6fb', '#24304a'), blanco: C('#ffffff', '#ffffff'), oscuro: C('#23213a', '#23213a'),
   otro: C('#a99ff0', '#a99ff0'), vencida: C('#e0161d', '#e0161d'), // vencida: más fuerte que el rojo de los festivos
 });
-let COL = hacerCOL(), PRIO = { alta: COL.red, media: COL.warn, baja: COL.muted };
-function ponerTema(t) { TEMA = t; COL = hacerCOL(); PRIO = { alta: COL.red, media: COL.warn, baja: COL.muted }; }
+let COL = hacerCOL();
+function ponerTema(t) { TEMA = t; COL = hacerCOL(); }
 
 // ---------- Fechas (día local, AAAA-MM-DD), como en la app ----------
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -47,8 +47,7 @@ function cuando(f) {
 const TIPOS = { vehiculo: '🚗', documento: '🪪', seguro: '🛡️', impuesto: '🧾', garantia: '📦', suscripcion: '📺', cumple: '🎂', otro: '📄' };
 const icono = t => t.icono || TIPOS[t.tipo] || '';
 const enAviso = t => !!t.fecha && t.avisoDias != null && diasHasta(t.fecha) <= t.avisoDias;
-const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
-const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || ORDEN_PRIO[a.prioridad] - ORDEN_PRIO[b.prioridad];
+const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9);
 // En el widget, por fecha: vencidas, hoy, esta semana, lo que viene en los próximos DIAS_PROXIMAS días (o ya dentro de su
 // aviso; lo que queda muy lejos, como una renovación dentro de dos años, no sale) y al final las sin fecha.
 // Los cumpleaños solo cuando ya están dentro de su aviso.
@@ -188,9 +187,9 @@ function widgetTareas(datos, fam) {
     for (const t of l) {
       if (puestas >= max) break;
       const fila = w.addStack(); fila.centerAlignContent(); fila.spacing = peq ? 5 : 6;
-      // Marca de color a la izquierda: rojo vencida, índigo hoy; si no, la prioridad
+      // Marca de color a la izquierda: rojo vencida, índigo hoy; si no, gris
       const barra = fila.addStack(); barra.size = new Size(3, size + 3); barra.cornerRadius = 1.5;
-      barra.backgroundColor = t.fecha && t.fecha < hoy() ? COL.vencida : t.fecha === hoy() ? COL.accent : PRIO[t.prioridad] || COL.warn;
+      barra.backgroundColor = t.fecha && t.fecha < hoy() ? COL.vencida : t.fecha === hoy() ? COL.accent : COL.muted;
       texto(fila, `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, { size });
       fila.addSpacer();
       if (t.fecha) texto(fila, cuando(t.fecha), { size: size - 1.5, peso: t.fecha <= hoy() ? 'semibold' : 'regular', color: t.fecha < hoy() ? COL.vencida : t.fecha === hoy() ? COL.accent : COL.muted });
@@ -565,7 +564,7 @@ function saveyApi(cfg) {
 function htmlTareas(datos) {
   const h = hoy(), fs = finSemana(), esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const pend = (datos.tareas || []).filter(t => t.estado !== 'hecha').sort(porTarea);
-  const fila = t => ({ c: t.tipo === 'cumple' && !enAviso(t), p: t.prioridad || 'media',
+  const fila = t => ({ c: t.tipo === 'cumple' && !enAviso(t),
     h: `<span class="tit">${esc(`${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`)}</span>${t.fecha ? `<span class="f ${t.fecha < h ? 'v' : t.fecha === h ? 'h' : ''}">${t.fecha < h ? cuando(t.fecha) : t.fecha === h ? 'hoy' : cuando(t.fecha) + (diasHasta(t.fecha) >= 7 && t.fecha.slice(0, 4) !== h.slice(0, 4) ? '/' + t.fecha.slice(2, 4) : '')}</span>` : ''}` });
   const grupos = [['Sin fecha', l => l.filter(t => !t.fecha)], ['Vencidas', l => l.filter(t => t.fecha && t.fecha < h)], ['Hoy', l => l.filter(t => t.fecha === h)],
     ['Esta semana', l => l.filter(t => t.fecha && t.fecha > h && t.fecha <= fs)], ['Más adelante', l => l.filter(t => t.fecha && t.fecha > fs)]]
@@ -584,10 +583,10 @@ h1{font:600 24px Georgia,serif;margin:0 0 12px}.seg{display:flex;background:var(
 </style></head><body><h1>Tareas</h1>
 <div id="l"></div>
 <script>
-const G=${json},P={alta:'var(--red)',media:'var(--warn)',baja:'var(--muted)'};let cumples=false;
+const G=${json};let cumples=false;
 function pinta(){let h='';for(const [n,l] of G){const x=l.filter(t=>!t.c||n.startsWith('🎂'));if(!x.length)continue;
  if(n.startsWith('🎂')){h+='<button class="pl" id="cu">'+(cumples?'▾':'▸')+' '+n+' ('+x.length+')</button>';if(!cumples)continue;}else h+='<div class="g">'+n+'</div>';
- h+=x.map(t=>'<div class="r"><span class="b" style="background:'+(t.h.includes('f v')?'var(--venc)':t.h.includes('f h')?'var(--accent)':P[t.p])+'"></span>'+t.h+'</div>').join('');}
+ h+=x.map(t=>'<div class="r"><span class="b" style="background:'+(t.h.includes('f v')?'var(--venc)':t.h.includes('f h')?'var(--accent)':'var(--muted)')+'"></span>'+t.h+'</div>').join('');}
  document.getElementById('l').innerHTML=h||'<div class="vacio">Nada pendiente 🎉</div>';const cu=document.getElementById('cu');if(cu)cu.onclick=()=>{cumples=!cumples;pinta();};}
 pinta();
 </script></body></html>`;

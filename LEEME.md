@@ -160,7 +160,7 @@ Si Google no te deja crear la clave en el paso 3 (aviso de una «política de la
 Las pestañas, de izquierda a derecha: Tareas, Notas, Inicio, Gastos y Calendario. Al abrir la app, Inicio. La primera vez, una presentación lo enseña todo (se puede volver a ver en **Configuración → Ayuda**, junto con unos cuantos trucos).
 
 - **Inicio**: un saludo con lo más urgente, las tareas vencidas, las de hoy o de esta semana, las que ya han entrado en su aviso y las que no tienen fecha; las listas marcadas para Inicio que tienen algo apuntado, y lo gastado este mes.
-- **Tareas**: todas juntas, también las periódicas como renovaciones y caducidades. Cada una puede tener fecha, prioridad, icono y notas, y si tiene fecha:
+- **Tareas**: todas juntas, también las periódicas como renovaciones y caducidades. Cada una puede tener fecha, icono y notas, y si tiene fecha:
   - **Se repite** cada N días, semanas, meses o años: al marcarla como hecha se crea sola la siguiente. Sirve para la ITV, el DNI o los seguros, y también para recibos.
   - **Avisar** con N días de antelación: desde entonces aparece en Inicio y en el aviso diario. Al ponerle fecha, el aviso se ajusta solo a lo que falta (mañana → 1 día antes; más de una semana → 7).
   - **Es un cumpleaños**: cada año, con su icono, plegado al final de Periódicas hasta que se acerca.

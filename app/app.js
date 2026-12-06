@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.7';
+const APP_VERSION = 'panel-2026-12-06.8';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -279,15 +279,14 @@ const UNIDADES = { dias: ['día', 'días'], semanas: ['semana', 'semanas'], mese
 const CADA_UNO = { dias: 'Cada día', semanas: 'Cada semana', meses: 'Cada mes', 'años': 'Cada año' };
 const AVISOS = [1, 3, 7, 15, 30]; // y «X días antes», con el número que se quiera
 const diasAntes = n => n === 1 ? '1 día antes' : `${n} días antes`;
-const PRIORIDADES = { alta: { n: 'Alta', color: 'var(--red)' }, media: { n: 'Media', color: 'var(--warn)' }, baja: { n: 'Baja', color: 'var(--muted)' } };
-const ORDEN_PRIO = { alta: 0, media: 1, baja: 2 };
+// La prioridad se quitó el 06/12/2026: «prioridad» sigue en los datos (las nuevas, «media») pero ni se elige, ni se ve, ni ordena
 // Sin filtro Personal/Trabajo desde el 05/12/2026: el campo «ambito» se conserva en los datos, pero ya no se elige ni se ve
 const FILTROS = [['todas', 'Todas'], ['repite', 'Periódicas']];
 const tarea = id => db.tareas.find(t => t.id === id);
 // Domingo de esta semana (la semana empieza en lunes)
 const finSemana = () => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return dayKey(d); };
-// Por fecha; dentro del mismo día (o sin fecha), el orden puesto a mano (mantener pulsado y arrastrar) y luego prioridad
-const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || ORDEN_PRIO[a.prioridad] - ORDEN_PRIO[b.prioridad] || (a.creada || '').localeCompare(b.creada || '');
+// Por fecha; dentro del mismo día (o sin fecha), el orden puesto a mano (mantener pulsado y arrastrar) y luego la creación
+const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creada || '').localeCompare(b.creada || '');
 // Los cumpleaños (de Google Calendar) van en Periódicas, en su sección; en «Todas» solo cuando ya están dentro de su aviso, y nunca en Personal
 const esCumple = t => t.tipo === 'cumple';
 const cumpleFiltro = (t, f) => !f || (f === 'todas' ? !esCumple(t) || enAviso(t) : f === 'repite' ? !!t.repite : t.ambito === f && !esCumple(t));
@@ -339,7 +338,7 @@ function tareaRow(t, ord = null) {
   const tag = conAviso ? `<span class="tag ${enAviso(t) ? 'red' : ''}">${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>` : '';
   const ic = iconoTarea(t) ? `<span class="tico">${esc(iconoTarea(t))}</span>` : '';
   return `<div class="row ${hecha ? 'done' : ''}" ${ord ? `data-oid="${t.id}" data-ogrp="${ord}"` : ''}><button class="check ${hecha ? 'on' : ''}" data-act="toggleTarea" data-id="${t.id}" aria-label="${hecha ? 'Marcar como pendiente' : 'Marcar como hecha'}"></button>
-    <button class="rowmain" data-act="editTarea" data-id="${t.id}"><div class="main"><div class="name"><span class="dot" style="background:${PRIORIDADES[t.prioridad]?.color}"></span>${ic}${esc(t.titulo)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${tag}</button></div>`;
+    <button class="rowmain" data-act="editTarea" data-id="${t.id}"><div class="main"><div class="name">${ic}${esc(t.titulo)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${tag}</button></div>`;
 }
 function gruposTareas(list, sinFechaArriba = false, ordenable = false) {
   const h = hoy(), fs = finSemana();
@@ -418,7 +417,6 @@ function openTareaForm(existing, preset = {}) {
         <div class="frow"><span>Avisar</span><span class="v" data-aviso-v>${avisoX ? textoAvisoX() : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
         ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}" placeholder="Ej. 60"></div>` : ''}`
         : `<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o ${sync?.token ? 'que te avise' : 'verla en Inicio'} con antelación.</div>`}
-      <div class="field"><label>Prioridad</label>${seg('prioridad', Object.fromEntries(Object.entries(PRIORIDADES).map(([k, v]) => [k, v.n])))}</div>
       <textarea class="note" rows="2" placeholder="Notas..." data-input="notas">${esc(f.notas)}</textarea>
       ${isEdit ? (existing.estado === 'hecha' ? '<button class="btn ghost" style="width:100%" data-act="toggle">Volver a marcar como pendiente</button>'
         : `<button class="btn green" style="width:100%" data-act="toggle">✓ Marcar como hecha</button>${existing.repite ? '<div class="small" style="text-align:center;margin-top:6px">Se creará la siguiente con la nueva fecha.</div>' : ''}`) : ''}
@@ -475,7 +473,7 @@ function openTareaForm(existing, preset = {}) {
           if (!(n >= 1 && n <= 365)) return toast('Indica cuántos días antes avisar (de 1 a 365)');
           f.avisoDias = n;
         }
-        const d = { titulo: f.titulo.trim(), ambito: f.ambito, fecha: f.fecha || null, prioridad: f.prioridad, notas: f.notas.trim(), repite, avisoDias: f.fecha ? f.avisoDias : null,
+        const d = { titulo: f.titulo.trim(), ambito: f.ambito, fecha: f.fecha || null, prioridad: f.prioridad || 'media', notas: f.notas.trim(), repite, avisoDias: f.fecha ? f.avisoDias : null,
           icono: f.icono || null, tipo: f.tipo === 'cumple' ? 'cumple' : null }; // el «tipo» antiguo queda en su icono
         if (isEdit) Object.assign(existing, d);
         else db.tareas.push({ id: uid(), ...d, estado: 'pendiente', creada: hoy() });
@@ -2474,7 +2472,7 @@ function openPresentacion() {
     [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus notas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
     [`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
       'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
-    [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '', 'var(--red)')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año', '', 'var(--warn)')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>', 'var(--warn)')}</div>`,
+    [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>')}</div>`,
       'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token ? 'que te avise' : 'verla en Inicio'}.`],
     [`<div class="in-dos"><div class="in-mock in-nota"><div class="serif in-t">🍳 Lentejas</div><p>Para 4 personas</p><p>300 g de lentejas, 1 chorizo, 2 zanahorias y un pimiento</p><p class="in-link">recetas.es/lentejas</p></div>
       <div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}</div></div>`,

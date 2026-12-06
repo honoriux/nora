@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.12';
+const APP_VERSION = 'panel-2026-12-06.13';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1662,7 +1662,7 @@ function openAvisos() {
   openSheet({
     cls: 'full',
     render: () => `${head('Aviso diario')}
-      <p class="small">Cada día a la hora que elijas te llega un aviso con las tareas de hoy, las vencidas y las que se acercan, si hay alguna: como notificación de Nora (Configuración → Notificaciones) y, si lo configuras, también por WhatsApp con CallMeBot (los pasos están en la guía de configuración). El WhatsApp solo lleva títulos y fechas, nunca notas. Lo envía GitHub desde tu repositorio de datos.</p>
+      <p class="small">Cada día a la hora que elijas te llega un aviso con las tareas de hoy, las vencidas y las que se acercan, si hay alguna: como notificación de Nora (Configuración → Notificaciones) y, si lo configuras, también por WhatsApp con CallMeBot (los pasos están en la guía de configuración).</p>
       <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Notificaciones y WhatsApp, paso a paso</div></span>›</button>
       ${estado()}
       <div class="frow"><span>Hora</span><span class="v">${horaTxt(f.hora)} ›</span><select class="overlay" data-on="hora">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === f.hora ? 'selected' : ''}>${horaTxt(h)}</option>`).join('')}</select></div>

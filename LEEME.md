@@ -50,9 +50,9 @@ Tus notas también se guardan en el repositorio, sin cifrar: no apuntes contrase
 
 ## 3. Gastos
 
-La pestaña **Gastos** es Savey entero: la Línea temporal para apuntar con el botón **+**, y en el menú **☰** de arriba a la izquierda el resto (Resumen, Ideas, Recurrente, Editar cuentas y Categorías).
+La pestaña **Gastos** abre en **Movimientos**, donde apuntas con el botón **+**. En el menú **☰** de arriba a la izquierda está el resto: Resumen, Por categoría, Recurrentes, Editar cuentas y Categorías.
 
-Los gastos van con el resto de tus datos de Nora: se guardan en el dispositivo, se sincronizan en tu repositorio de datos (si tienes la sincronización conectada) y entran en la misma copia de seguridad. En **Configuración → Opciones de Gastos**: moneda, valor neto, exportar e importar CSV y borrar todos los gastos.
+Los gastos van con el resto de tus datos de Nora: se guardan en el dispositivo, se sincronizan en tu repositorio de datos (si tienes la sincronización conectada) y entran en la misma copia de seguridad. En **Configuración → Opciones de Gastos**: moneda, saldo, exportar a CSV y borrar todos los gastos.
 
 (Para quien venía de SaveyCustom: desde diciembre de 2026 `savey-data` ya no se usa. La primera vez que se abrió esa versión, Nora hizo una última sincronización con él para no perder nada; queda como archivo.)
 
@@ -152,7 +152,7 @@ Si Google no te deja crear la clave en el paso 3 (aviso de una «política de la
 ## 8. No perder los datos
 
 - Con la sincronización activada, GitHub ya guarda todo y su historial. Inicio solo te avisa si lleva más de una semana sin sincronizar.
-- Sin sincronización (o cuando quieras una copia a mano): ⚙️ **Configuración → Exportar copia de seguridad** genera un `panel-AAAA-MM-DD.json` con todo, también los gastos. Guárdalo en iCloud Drive o donde quieras. Si hace más de un mes de la última, Inicio te lo recuerda. Para pasarla a otro dispositivo: **Restaurar copia de seguridad**.
+- Sin sincronización (o cuando quieras una copia a mano): ⚙️ **Configuración → Hacer una copia de seguridad** genera un `nora-AAAA-MM-DD.json` con todo, también los gastos. Guárdalo en iCloud Drive o donde quieras. Si hace más de un mes de la última, Inicio te lo recuerda. Para pasarla a otro dispositivo: **Restaurar una copia**.
 - **No borres la app de la pantalla de inicio** sin tener los datos sincronizados o una copia: al borrarla se borran sus datos.
 
 ## Qué hace

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.2';
+const APP_VERSION = 'panel-2026-12-06.3';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2579,7 +2579,7 @@ if (!(args.shortcutParameter && fm.fileExists(ruta))) try {
 await importModule(ruta).run();`;
 // Atajo de gastos para compartir (iCloud, con «Preguntas de importación» para usuario, repositorio y token). Vacío: la guía
 // explica cómo montarlo a mano.
-const ATAJO_GASTO_URL = '';
+const ATAJO_GASTO_URL = 'https://www.icloud.com/shortcuts/47e07544ec36477b8c508a74eda20a07';
 function openGuia() {
   const paso = (n, x) => `<div><span>${n}</span><span class="tx">${x}</span></div>`;
   const usuario = sync?.owner ? esc(sync.owner) : 'TU_USUARIO', repo = sync?.repo ? esc(sync.repo) : 'nora-datos';

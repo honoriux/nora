@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.16';
+const APP_VERSION = 'panel-2026-12-06.17';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -2539,15 +2539,16 @@ function openPresentacion() {
 /* Pistas: la primera vez que se entra en una pantalla con un gesto oculto, un globo abajo con el gesto animado.
    Una sola a la vez, nunca con hojas abiertas ni con la presentación. Las vistas, en panel.pistas (este dispositivo). */
 const PISTAS = {
-  inicio: ['toca', 'Toca el círculo para marcar una tarea como hecha', 'Y toca la tarea para abrirla.'],
+  // [gesto, título, texto, (solo «toca») a qué apunta el dedo: el elemento real, para que caiga justo encima; «a | b» = a o, si no está, b]
+  inicio: ['toca', 'Toca el círculo para marcar una tarea como hecha', 'Y toca la tarea para abrirla.', '#view .check'],
   tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Y mantén pulsada una tarea para ordenarla.'],
-  nota: ['toca', 'Toca los tres puntos para más opciones', 'Fijarla, mostrarla en Inicio, duplicarla o convertirla en lista.'],
+  nota: ['toca', 'Toca los tres puntos para más opciones', 'Fijarla, mostrarla en Inicio, duplicarla o convertirla en lista.', '.nota-ed [data-act="menu"]'],
   notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Y mantén pulsada una nota para ordenarla.'],
   listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
   lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Y mantén pulsado algo para ordenarlo.'],
-  calendario: ['toca', 'Toca un día para ver sus tareas', 'Y desliza para cambiar de mes.'],
+  calendario: ['toca', 'Toca un día para ver sus tareas', 'Y desliza para cambiar de mes.', '#view [data-act="dia"].hoy | #view [data-act="dia"]:not(.otro)'],
   gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'En el menú de arriba a la izquierda tienes más pantallas.'],
-  categorias: ['toca', 'Toca el engranaje para editar las categorías', 'Ahí puedes crear nuevas y ordenarlas.'],
+  categorias: ['toca', 'Toca el engranaje para editar las categorías', 'Ahí puedes crear nuevas y ordenarlas.', '.sheet [data-act="manage"]'],
 };
 const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel.pistas')) || []; } catch (e) { return []; } };
 function pistaDe() {
@@ -2570,7 +2571,7 @@ function pistaEnHoja(k) {
   pintarPista(k, true);
 }
 function pintarPista(k, enHoja = false) {
-  const [gesto, t, s] = PISTAS[k];
+  const [gesto, t, s, sel] = PISTAS[k];
   const el = document.createElement('div');
   el.id = 'pista'; el.className = 'pista' + (enHoja ? ' en-hoja' : ''); el.dataset.k = k;
   el.innerHTML = `<div class="mano ${gesto}" aria-hidden="true"><svg viewBox="0 0 40 48"><circle class="toque" cx="15" cy="9" r="9"/><path d="M12 9a3 3 0 0 1 6 0v12l2-.6a3 3 0 0 1 3 1l.4.5 1.8-.5a3 3 0 0 1 3.3 1.6l1.6-.3A3 3 0 0 1 34 26v9c0 6-4 11-10 11h-3c-3.5 0-6.5-2-8-5L8 32a3 3 0 0 1 4-4z" fill="var(--card)" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/></svg></div>
@@ -2580,6 +2581,15 @@ function pintarPista(k, enHoja = false) {
     el.remove();
   });
   document.body.appendChild(el);
+  // Con un elemento al que apuntar, la punta del dedo (x 18,75 e y 11,25 de los 50 px de la mano) va a su centro
+  // Se recoloca cada 0,3 s mientras está la pista: así sigue al elemento si la hoja aún estaba subiendo o se hace scroll
+  const blanco = sel && sel.split('|').map(x => $(x.trim())).find(Boolean); // «a | b»: a si existe; si no, b
+  if (blanco) {
+    const m = el.querySelector('.mano');
+    const colocar = () => { if (!el.isConnected) return clearInterval(cada); if (!blanco.isConnected) return; const r = blanco.getBoundingClientRect(); Object.assign(m.style, { left: r.left + r.width / 2 - 18.75 + 'px', top: r.top + r.height / 2 - 11.25 + 'px' }); };
+    m.className = 'mano apunta';
+    const cada = setInterval(colocar, 300); colocar();
+  }
 }
 
 // Configuración → Ayuda → Trucos: lo que no se ve a simple vista

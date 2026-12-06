@@ -383,6 +383,9 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .pista .mano.derecha { animation: manoDerecha 2.6s ease-in-out infinite; }
 .pista .mano.mantener { animation: manoMantener 2.8s ease-in-out infinite; }
 .pista .mano.toca { animation: manoToca 2s ease-in-out infinite; }
+/* Apuntando a un elemento concreto (posición en línea): solo pulsa, con el origen en la punta del dedo */
+.pista .mano.apunta { position: fixed; right: auto; bottom: auto; transform-origin: 18.75px 11.25px; animation: manoApunta 2s ease-in-out infinite; }
+@keyframes manoApunta { 0%, 15% { transform: scale(1); opacity: 0; } 25% { opacity: 1; } 45% { transform: scale(.88); } 60% { transform: scale(1); opacity: 1; } 80%, 100% { opacity: 0; } }
 .pista .mano .toque { animation: manoToque 2.6s infinite; }
 @keyframes pistaEntra { from { opacity: 0; transform: translateY(14px); } }
 @keyframes manoDesliza { 0%, 15% { transform: translateX(40px); opacity: 0; } 22% { opacity: 1; } 60% { transform: translateX(-90px); opacity: 1; } 72%, 100% { transform: translateX(-90px); opacity: 0; } }

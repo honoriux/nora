@@ -18,31 +18,15 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 
 /* ---------------- Datos por defecto ---------------- */
 const DEFAULT_CATS = [
-  // id, nombre, tipo, icono, color
+  // id, nombre, tipo, icono, color (para quien empieza de cero; las de cada uno se cambian en Categorías)
+  ['c_super', 'Supermercado', 'expense', '🛒', '#f08a3c'],
+  ['c_restaurante', 'Restaurantes', 'expense', '🍽️', '#e5585a'],
+  ['c_ocio', 'Ocio', 'expense', '🎉', '#e6619a'],
+  ['c_suscripcion', 'Suscripciones', 'expense', '📺', '#6b7cf0'],
   ['c_casa', 'Casa', 'expense', '🏠', '#8e6ce0'],
-  ['c_coche', 'Coche', 'expense', '🚗', '#43b5c9'],
-  ['c_moto', 'Moto', 'expense', '🛵', '#35b3d6'],
-  ['c_compras', 'Compras', 'expense', '🛒', '#f08a3c'],
-  ['c_desayunos', 'Desayunos', 'expense', '🥐', '#e5585a'],
-  ['c_cafe', 'Cafe/Meriendas', 'expense', '☕', '#e35d61'],
-  ['c_restaurante', 'Restaurante', 'expense', '🍽️', '#e2555e'],
-  ['c_cervecitis', 'Cervecitis', 'expense', '🍺', '#f0b341'],
-  ['c_gasolina', 'Gasolina', 'expense', '⛽', '#9c6b4e'],
-  ['c_butano', 'Butano', 'expense', '🔥', '#6b8cf0'],
-  ['c_electricidad', 'Electricidad', 'expense', '⚡', '#6b7cf0'],
-  ['c_agua', 'Agua', 'expense', '💧', '#5b9cf0'],
-  ['c_suscripcion', 'Suscripción', 'expense', '📺', '#7c84e8'],
-  ['c_deporte', 'Deporte', 'expense', '🏋️', '#3fb9c9'],
-  ['c_cositas', 'Cositas pa mí', 'expense', '🛍️', '#e66ba0'],
-  ['c_regalos', 'Regalos', 'expense', '🎁', '#e6619a'],
-  ['c_vacaciones', 'Vacaciones', 'expense', '🏖️', '#e8659b'],
-  ['c_gato', 'Gato', 'expense', '🐱', '#e978a8'],
-  ['c_atipicos', 'Atípicos', 'expense', '📦', '#7a7f8c'],
-  ['c_otro', 'Otro', 'expense', '📄', '#6e7380'],
-  ['c_salario', 'Salario', 'income', '💶', '#5daa62'],
-  ['c_bizum', 'Bizum', 'income', '📲', '#6b7cf0'],
-  ['c_extra', 'Ingreso adicional', 'income', '💰', '#f0884a'],
-  ['c_otro_in', 'Otro', 'income', '📄', '#6e7380'],
+  ['c_facturas', 'Facturas', 'expense', '🧾', '#43b5c9'],
+  ['c_salario', 'Nómina', 'income', '💶', '#5daa62'],
+  ['c_otro_in', 'Otros', 'income', '📄', '#7a7f8c'],
 ];
 // Nombres internos de Savey (en inglés en el CSV) -> nombre visible
 const SAVEY_NAMES = {
@@ -56,7 +40,7 @@ const EMOJIS = ['🏠', '🚗', '🛵', '🛒', '🥐', '☕', '🍽️', '🍺'
 function defaultDB() {
   return {
     version: 1,
-    accounts: [{ id: 'a_principal', name: 'Cuenta Principal', icon: '💳', color: '#6b8cf0', initial: 0 }],
+    accounts: [{ id: 'a_principal', name: 'Cuenta principal', icon: '💳', color: '#6b8cf0', initial: 0 }],
     categories: DEFAULT_CATS.map(([id, name, type, icon, color]) => ({ id, name, type, icon, color })),
     transactions: [],
     recurring: [],
@@ -133,8 +117,10 @@ function money(cents, opts = {}) {
 const toCents = s => Math.round(parseFloat(String(s).replace(/\s/g, '').replace(',', '.')) * 100);
 const centsToInput = c => (c / 100).toFixed(2).replace('.', ',').replace(/,00$/, '');
 const dayKey = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const dayLabel = d => `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}`;
-const longDate = d => `${DAYS[d.getDay()]}, ${d.getDate()} ${MONTHS[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''}`;
+// En español, el mes en minúscula y abreviado con punto: «Domingo, 6 dic.» (cabecera) y «domingo, 6 dic.» (formulario)
+const mesCorto = m => MONTHS[m].toLowerCase() + '.';
+const dayLabel = d => `${DAYS[d.getDay()]}, ${d.getDate()} ${mesCorto(d.getMonth())}`;
+const longDate = d => `${DAYS[d.getDay()].toLowerCase()}, ${d.getDate()} ${mesCorto(d.getMonth())}${d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''}`;
 const inMonth = (iso, y, m) => { const d = new Date(iso); return d.getFullYear() === y && d.getMonth() === m; };
 const cat = id => db.categories.find(c => c.id === id);
 // Categorías de un tipo en su orden: «orden» (puesto al arrastrar en Categorías, se sincroniza como un cambio más)
@@ -327,7 +313,7 @@ function viewHome() {
       <div><div class="lbl red">Gastos</div><div class="val">${money(s.exp)}</div></div>
       <div><div class="lbl muted">Saldo</div><div class="val">${money(s.bal, { sign: true })}</div></div>
     </div>
-    <h2 class="sec">Transacciones</h2>
+    <h2 class="sec">Movimientos</h2>
     ${groups.length ? groups.map(g => `<button class="row" data-act="catDetail" data-cat="${g.id}">
         ${ico(g.cat)}<div class="main"><div class="name">${esc(g.cat?.name || '¿?')}${counts && g.n > 1 ? ` (${g.n})` : ''}</div></div>
         <div class="amt ${g.type === 'income' ? 'green' : ''}">${money(g.total)}</div></button>`).join('')
@@ -416,8 +402,11 @@ function pickCategory(type, current, onPick) {
   openSheet({
     cls: 'full',
     render: () => `${head('Seleccionar categoría', '', `<button class="iconbtn" data-act="manage">${I.gear}</button>`)}
-      <div class="seg lg"><button class="${tp === 'income' ? 'on income' : ''}" data-act="tp" data-t="income">Ingresos</button><button class="${tp === 'expense' ? 'on expense' : ''}" data-act="tp" data-t="expense">Gasto</button></div>
+      <div class="seg lg"><button class="${tp === 'income' ? 'on income' : ''}" data-act="tp" data-t="income">Ingreso</button><button class="${tp === 'expense' ? 'on expense' : ''}" data-act="tp" data-t="expense">Gasto</button></div>
       <div class="catgrid">${catsDe(tp).filter(c => !c.hidden).map(c => `<button data-act="pick" data-id="${c.id}">${ico(c, 'lg')}<span>${esc(c.name)}</span></button>`).join('')}</div>`,
+    // La primera vez, la pista del engranaje (crear y ordenar categorías), encima de la hoja
+    onRender: s => { if (!s.pistaVista) { s.pistaVista = true; setTimeout(() => sheets.includes(s) && pistaEnHoja('categorias'), 600); } },
+    onClose: () => { const p = $('#pista.en-hoja'); if (p) p.remove(); },
     actions: {
       tp: (t, s) => { tp = t.dataset.t; s.refresh(); },
       pick: (t, s) => { s.close(); onPick(t.dataset.id); },
@@ -428,7 +417,7 @@ function pickCategory(type, current, onPick) {
 
 /* ---------------- Formulario de transacción ---------------- */
 function openTxForm(existing, mode = 'tx', preset = {}) {
-  // mode: 'tx' (nueva/editar transacción) o 'rule' (editar recurrente)
+  // mode: 'tx' (nuevo/editar movimiento) o 'rule' (editar recurrente)
   const isEdit = !!existing;
   const firstAcc = db.accounts.find(a => a.id === (ui.acc !== 'all' ? ui.acc : db.settings.lastAcc)) || db.accounts[0];
   const f = existing ? {
@@ -440,13 +429,13 @@ function openTxForm(existing, mode = 'tx', preset = {}) {
     date: new Date().toISOString(), freq: 'never', note: '', ...preset,
   };
   let keypad = !isEdit;
-  const title = mode === 'rule' ? 'Recurrente' : isEdit ? 'Editar transacción' : 'Nueva transacción';
+  const title = mode === 'rule' ? 'Recurrente' : isEdit ? 'Editar movimiento' : 'Nuevo movimiento';
 
   const renderForm = () => {
     const c = cat(f.cat), a = acc(f.acc), b = acc(f.to), d = new Date(f.date);
     const amt = f.amountStr ? f.amountStr.replace(/\B(?=(\d{3})+(?!\d))/g, '.') : '0';
     const typeBtns = f.type === 'adjust' ? `<div class="typeseg"><button class="on transfer">Ajuste de saldo</button></div>` :
-      `<div class="typeseg">${[['income', 'Ingresos'], ['expense', 'Gasto'], ['transfer', 'Transferir']].map(([k, l]) => `<button class="${f.type === k ? 'on ' + k : ''}" data-act="type" data-t="${k}">${l}</button>`).join('')}</div>`;
+      `<div class="typeseg">${[['income', 'Ingreso'], ['expense', 'Gasto'], ['transfer', 'Transferencia']].map(([k, l]) => `<button class="${f.type === k ? 'on ' + k : ''}" data-act="type" data-t="${k}">${l}</button>`).join('')}</div>`;
     const rows = [];
     if (f.type === 'income' || f.type === 'expense') rows.push(`<button class="frow" data-act="pickCat"><span>Categoría</span><span class="v ${c ? '' : 'ph'}">${c ? `${ico(c)} ${esc(c.name)}` : 'Seleccionar'} ›</span></button>`);
     rows.push(`<button class="frow" data-act="pickAcc"><span>Cuenta</span><span class="v">${a ? `${ico(a)} ${esc(a.name)}` : 'Seleccionar ›'}</span></button>`);
@@ -507,7 +496,7 @@ function openTxForm(existing, mode = 'tx', preset = {}) {
           if (!confirm('¿Eliminar esta recurrente? Los movimientos ya creados se mantienen.')) return;
           db.recurring = db.recurring.filter(r => r.id !== existing.id);
         } else {
-          if (!confirm('¿Eliminar esta transacción?')) return;
+          if (!confirm('¿Eliminar este movimiento?')) return;
           db.transactions = db.transactions.filter(x => x.id !== existing.id);
         }
         save(); s.close(); render(); toast('Eliminada');
@@ -608,7 +597,7 @@ function openAccountEdit(a) {
     cls: 'full',
     render: () => `${head(isNew ? 'Nueva cuenta' : 'Editar cuenta')}
       <div style="display:flex;justify-content:center;padding:10px"><span class="ico lg" style="background:${soft(f.color, .65)}">${f.icon}</span></div>
-      <div class="field"><label>Nombre</label><input data-input="name" value="${esc(f.name)}" placeholder="Ej. Cuenta Principal"></div>
+      <div class="field"><label>Nombre</label><input data-input="name" value="${esc(f.name)}" placeholder="Ej. Cuenta principal"></div>
       <div class="field"><label>${isNew ? 'Saldo inicial' : 'Saldo actual'}</label><input data-input="bal" inputmode="decimal" value="${esc(f.bal)}"></div>
       ${isNew ? '' : '<div class="small" style="padding-top:6px">Si cambias el saldo actual se crea un movimiento de «Ajuste de saldo» por la diferencia (no cuenta como ingreso ni gasto).</div>'}
       <button class="set-row" data-act="personal"><span class="t">Es mi dinero<div class="small">${f.personal ? 'Las transferencias entre tus cuentas no cuentan como ingreso ni gasto.' : 'Lo que transfieras a esta cuenta cuenta como gasto, y lo que llegue de ella, como ingreso. Para préstamos y similares.'}</div></span><span class="switch ${f.personal ? 'on' : ''}"></span></button>
@@ -665,8 +654,8 @@ function openCategories(type = 'expense', onChange) {
     render: () => {
       const list = catsDe(tp);
       return `${head('Categorías')}
-      <div class="seg lg"><button class="${tp === 'income' ? 'on income' : ''}" data-act="tp" data-t="income">Ingresos</button><button class="${tp === 'expense' ? 'on expense' : ''}" data-act="tp" data-t="expense">Gasto</button></div>
-      <div class="small" style="margin:8px 0 2px">Mantén pulsada una categoría y arrástrala para cambiar el orden (es el de la lista al apuntar y el del atajo de gastos).</div>
+      <div class="seg lg"><button class="${tp === 'income' ? 'on income' : ''}" data-act="tp" data-t="income">Ingreso</button><button class="${tp === 'expense' ? 'on expense' : ''}" data-act="tp" data-t="expense">Gasto</button></div>
+      <div class="small" style="margin:8px 0 2px">Mantén pulsada una categoría y arrástrala para ordenarlas.</div>
       ${list.map(c => `<div class="row" data-oid="${c.id}" data-ogrp="${tp}" data-ocol="cats"><button class="rowmain" data-act="edit" data-id="${c.id}">${ico(c)}<div class="main"><div class="name">${esc(c.name)}${c.hidden ? ' <span class="small">(oculta)</span>' : ''}</div></div><span class="chev">≡</span></button></div>`).join('')}
       <div class="form-foot"><button class="btn ${tp === 'income' ? 'green' : 'pink'}" data-act="add">+ Nueva categoría</button></div>`;
     },
@@ -688,7 +677,7 @@ function openCategoryEdit(c, type, onDone) {
       <div class="field"><label>Color</label><div class="swatches">${COLORS.map(x => `<button class="${x === f.color ? 'on' : ''}" style="background:${x}" data-act="color" data-c="${x}"></button>`).join('')}</div></div>
       <div class="field"><label>Icono</label><div class="emojis">${conPropio(EMOJIS, f.icon).map(e => `<button class="${e === f.icon ? 'on' : ''}" data-act="emoji" data-e="${e}">${e}</button>`).join('')}</div></div>
       ${campoEmoji('emojiLibre')}
-      ${isNew ? '' : `<button class="set-row" data-act="hide"><span class="t">Ocultar al añadir transacciones</span><span class="switch ${f.hidden ? 'on' : ''}"></span></button>`}
+      ${isNew ? '' : `<button class="set-row" data-act="hide"><span class="t">Ocultar al añadir movimientos</span><span class="switch ${f.hidden ? 'on' : ''}"></span></button>`}
       <div class="form-foot">${isNew ? '' : '<button class="btn ghost" data-act="del">Eliminar</button>'}<button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       name: t => f.name = t.value,
@@ -719,11 +708,11 @@ function openRecurringList() {
     cls: 'full',
     render: () => {
       const groups = ['day', 'week', 'month', 'year'].map(k => [k, db.recurring.filter(r => r.freq === k)]).filter(([, l]) => l.length);
-      return `${head('Recurrente', 'Transacciones')}
+      return `${head('Recurrentes')}
         ${groups.map(([k, l]) => `<h2 class="sec" style="font-size:18px">${FREQS[k]}</h2>${l.map(r => {
           const c = r.type === 'transfer' ? TRANSFER_ICON : cat(r.cat);
           return `<button class="row" data-act="edit" data-id="${r.id}">${ico(c)}<div class="main"><div class="name">${esc(r.type === 'transfer' ? 'Transferencia' : c?.name)}</div><div class="sub">${esc(r.note ? r.note + ' · ' : '')}próxima: ${longDate(new Date(r.next))}</div></div><div class="amt ${r.type === 'income' ? 'green' : ''}">${money(r.amount)}</div></button>`;
-        }).join('')}`).join('') || '<div class="empty-state">No tienes transacciones recurrentes.<br>Al crear una transacción puedes elegir que se repita.</div>'}
+        }).join('')}`).join('') || '<div class="empty-state">No tienes movimientos recurrentes.<br>Al apuntar uno puedes elegir que se repita.</div>'}
         <div class="form-foot"><button class="btn pink" data-act="add">+ Nueva recurrente</button></div>`;
     },
     actions: {
@@ -736,6 +725,7 @@ function openRecurringList() {
 
 /* ---------------- Configuración y datos ---------------- */
 function openSaveySettings() {
+  let verImportar = false;
   const st = db.settings;
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const sw = (key, label, ic) => `<button class="set-row" data-act="toggle" data-k="${key}"><span class="ic">${ic}</span><span class="t">${label}</span><span class="switch ${st[key] ? 'on' : ''}"></span></button>`;
@@ -744,20 +734,20 @@ function openSaveySettings() {
     render: () => `${head('Opciones de Gastos')}
       <div class="set-h">Personalización</div>
       <div class="set-row"><span class="ic">${IC.euro}</span><span class="t">Moneda</span><span class="v">${st.currency}</span>${sel('currency', Object.fromEntries(Object.keys(CURRENCIES).map(k => [k, k])))}</div>
-      ${sw('netWorth', 'Valor neto de la cuenta', IC.neto)}
-      ${sw('decimals', 'Mostrar decimales dobles', IC.decimales)}
-      ${sw('counts', 'Número de transacciones', IC.contar)}
+      ${sw('netWorth', 'Mostrar el saldo de la cuenta', IC.neto)}
+      ${sw('decimals', 'Mostrar siempre los céntimos', IC.decimales)}
+      ${sw('counts', 'Movimientos por categoría en el resumen', IC.contar)}
       <div class="set-h">Datos</div>
-      <button class="set-row" data-act="exportCsv"><span class="ic">${IC.exportar}</span><span class="t">Exportar datos (CSV)</span>›</button>
-      <button class="set-row" data-act="importCsv"><span class="ic">${IC.importar}</span><span class="t">Importar datos (CSV)<div class="small">Un CSV exportado desde aquí (o desde Savey)</div></span>›</button>
-      <button class="set-row" data-act="atajo"><span class="ic">${IC.guia}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques sin abrir Nora (iPhone)</div></span>›</button>
+      <button class="set-row" data-act="exportCsv"><span class="ic">${IC.exportar}</span><span class="t">Exportar los gastos (CSV)</span>›</button>
+      ${noraSincronizada() ? `<button class="set-row" data-act="atajo"><span class="ic">${IC.euro}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques, sin abrir Nora (iPhone)</div></span>›</button>` : ''}
       <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Borrar todos los gastos</span>›</button>
-      <p class="small" style="margin-top:18px">${db.transactions.length} transacciones · ${db.accounts.length} cuentas · ${db.categories.length} categorías.<br>
-      Los gastos van con el resto de tus datos de Nora: la misma copia de seguridad y, si la tienes, la misma sincronización.</p>`,
+      <button class="set-h set-fold ${verImportar ? 'open' : ''}" data-act="verImportar">Importar desde Savey${I.down}</button>
+      ${verImportar ? `<button class="set-row" data-act="importCsv"><span class="ic">${IC.importar}</span><span class="t">Importar un CSV de Savey<div class="small">Sustituye los gastos que tengas aquí</div></span>›</button>` : ''}`,
     actions: {
       set: (t, s) => { st[t.dataset.k] = t.value; save(); s.refresh(); render(); },
       toggle: (t, s) => { st[t.dataset.k] = !st[t.dataset.k]; save(); s.refresh(); render(); },
       atajo: () => openGuia('7.'),
+      verImportar: (t, s) => { verImportar = !verImportar; s.refresh(); },
       syncSetup: () => openSyncSetup(),
       syncNow: (t, s) => { const p = syncNow(); s.refresh(); p.then(() => toast(sync?.lastError ? 'Error al sincronizar' : 'Sincronizado')); },
       monthly: () => openMonthlyBackups(),
@@ -799,7 +789,7 @@ function restoreBackup(text) {
   let data;
   try { data = JSON.parse(text); } catch (e) { return alert('El archivo no es una copia válida.'); }
   if (!Array.isArray(data.transactions) || !Array.isArray(data.accounts) || !Array.isArray(data.categories)) return alert('El archivo no es una copia de SaveyCustom.');
-  if (!confirm(`La copia tiene ${data.transactions.length} transacciones. Se REEMPLAZARÁN los datos actuales (${db.transactions.length} transacciones). ¿Continuar?`)) return;
+  if (!confirm(`La copia tiene ${data.transactions.length} movimientos. Se REEMPLAZARÁN los datos actuales (${db.transactions.length} movimientos). ¿Continuar?`)) return;
   delete data.app; delete data.exportedAt;
   db = data; normalize(); processRecurring(); save();
   ui.acc = 'all'; sheets.slice().forEach(closeSheet); render(); toast('Copia restaurada');
@@ -823,7 +813,7 @@ function importSaveyCsv(text) {
   const rows = parseCsv(text);
   if (rows.length < 2 || rows[0].length < 6) return alert('No parece un CSV de gastos (el que se exporta en Opciones de Gastos).');
   const body = rows.slice(1);
-  if (!confirm(`El CSV tiene ${body.length} movimientos. Se REEMPLAZARÁN los datos actuales (${db.transactions.length} transacciones). Después podrás ajustar el saldo de cada cuenta en Cuentas (menú ☰). ¿Continuar?`)) return;
+  if (!confirm(`El CSV tiene ${body.length} movimientos. Se REEMPLAZARÁN los datos actuales (${db.transactions.length} movimientos). Después podrás ajustar el saldo de cada cuenta en Cuentas (menú ☰). ¿Continuar?`)) return;
   const nd = defaultDB(); nd.accounts = []; nd.settings = db.settings;
   const accByName = {}, catByKey = {};
   nd.categories.forEach(c => catByKey[c.type + '|' + c.name.toLowerCase()] = c);
@@ -867,18 +857,18 @@ function exportCsv() {
     const amt = t.type === 'expense' ? -t.amount : t.amount;
     lines.push([t.date, kind, q(cname), q(acc(t.acc)?.name || ''), q(t.to ? acc(t.to)?.name || '' : ''), (amt / 100).toFixed(2), q(t.note || '')].join(','));
   }
-  shareOrDownload('﻿' + lines.join('\n'), `saveycustom-${dayKey(new Date())}.csv`, 'text/csv');
+  shareOrDownload('﻿' + lines.join('\n'), `nora-gastos-${dayKey(new Date())}.csv`, 'text/csv');
 }
 
 /* ---------------- Menú ☰: pantallas de Savey (siempre dentro de la pestaña Gastos) ---------------- */
 // Gastos se abre en Línea temporal; «Resumen» es el antiguo Inicio de Savey. Las cuentas se ven y editan en «Editar cuentas».
-const PANTALLAS = { timeline: ['Línea temporal', 'list'], home: ['Resumen', 'ideas'], ideas: ['Ideas', 'budget'] };
+const PANTALLAS = { timeline: ['Movimientos', 'list'], home: ['Resumen', 'ideas'], ideas: ['Por categoría', 'budget'] };
 function openMenu() {
   openSheet({
     render: () => `${head('Gastos')}<div class="menu-list">
       ${Object.entries(PANTALLAS).map(([k, [n, ic]]) => `<button class="${ui.tab === k ? 'on' : ''}" data-act="ir" data-p="${k}"><span style="color:var(--accent);width:24px">${I[ic]}</span>${n}</button>`).join('')}
       <div class="menu-sep"></div>
-      <button data-act="rec"><span style="color:var(--accent);width:24px">${I.repeat}</span>Recurrente</button>
+      <button data-act="rec"><span style="color:var(--accent);width:24px">${I.repeat}</span>Recurrentes</button>
       <button data-act="cats"><span style="color:var(--accent);width:24px">${I.shapes}</span>Categorías</button>
       <button data-act="accs"><span style="color:var(--accent);width:24px">${I.wallet}</span>Editar cuentas</button></div>`,
     actions: {

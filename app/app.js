@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.13';
+const APP_VERSION = 'panel-2026-12-06.14';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -209,6 +209,7 @@ const IC = {
   presentacion: svg('<circle cx="12" cy="12" r="8.5"/><path d="M10 8.5v7l5.5-3.5z"/>'),
   trucos: svg('<path d="M9 17.5h6M10 20.5h4"/><path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.8.6 1.3 1.5 1.3 2.6h4c0-1.1.5-2 1.3-2.6A5.5 5.5 0 0 0 12 3.5z"/>'),
   pistas: svg('<path d="M10 11V5.5a1.5 1.5 0 0 1 3 0v5l3.5.6A2 2 0 0 1 18 13.2l-.7 4.3A3 3 0 0 1 14.3 20H11a3 3 0 0 1-2.4-1.2L6 15.4a1.4 1.4 0 0 1 2.1-1.8L10 15"/>'),
+  correo: svg('<rect x="3.5" y="5.5" width="17" height="13" rx="2.5"/><path d="M4.5 7.5l7.5 5.5 7.5-5.5"/>'),
   info: svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 11v5.5M12 7.8v.2"/>'),
   mas: svg('<circle cx="5.5" cy="12" r="1.3" fill="currentColor"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/><circle cx="18.5" cy="12" r="1.3" fill="currentColor"/>'),
   emojiMas: svg('<circle cx="10.5" cy="13" r="7.5"/><path d="M8 11.3h.01M13 11.3h.01M7.8 15.2c1.5 1.5 3.9 1.5 5.4 0"/><path d="M19.5 2.5v5M17 5h5"/>'),
@@ -231,7 +232,7 @@ const TABS = [
   { k: 'home', label: 'Inicio', icon: I.home, title: 'Inicio', view: viewHome, fab: () => openTareaForm(null) },
   { k: 'gastos', label: 'Gastos', icon: I.chart, title: 'Gastos', top: () => Savey.top(), view: () => Savey.view(), fab: () => Savey.nuevo() },
   // «Calendario» (antes «Trabajo»; por dentro sigue siendo 'trabajo'): días libres, festivos y las tareas con fecha
-  { k: 'trabajo', label: 'Calendario', icon: I.calendario, title: 'Calendario', view: viewTrabajo, fab: () => pickList('Añadir', [...(cal().turnos ? [['turno', `${IC.turnos}Turno`]] : []), ['aus', `${IC.vacaciones}Pedir días`], ['tarea', `${IC.tarea}Tarea`]], null, v => v === 'tarea' ? openTareaForm(null) : v === 'turno' ? openTurnoForm() : openAusForm(null)) },
+  { k: 'trabajo', label: 'Calendario', icon: I.calendario, title: 'Calendario', view: viewTrabajo, fab: () => pickList('Añadir', [...(cal().turnos ? [['turno', `${IC.turnos}Turno`]] : []), ['aus', `${IC.vacaciones}${vacOn() ? 'Pedir días' : 'Añadir día'}`], ['tarea', `${IC.tarea}Tarea`]], null, v => v === 'tarea' ? openTareaForm(null) : v === 'turno' ? openTurnoForm() : openAusForm(null)) },
 ];
 const tabOf = k => TABS.find(t => t.k === (k === 'cad' ? 'tareas' : k)) || TABS[0]; // 'cad' era la antigua pestaña Caducidades
 
@@ -516,7 +517,7 @@ function viewListas() {
     if (ui.seccion !== 'listas') return seg + viewNotas();
     const ls = listasOrden();
     return seg + (ls.length ? `${ls.map(x => listaRow(x)).join('')}<button class="fold" data-act="nuevaLista" style="margin-top:6px">＋ Nueva lista</button>`
-      : `<div class="empty-state">Para lo que no es una tarea pero no quieres olvidar: la compra, lo que pedir por AliExpress, ideas de regalos…<br>Pulsa <b>+</b> para crear tu primera lista.</div>`);
+      : `<div class="empty-state">Para lo que no es una tarea: la compra, ideas de regalos…<br>Pulsa <b>+</b> para crear tu primera lista.</div>`);
   }
   const items = db.elementos.filter(e => e.lista === l.id);
   const pend = items.filter(e => !e.hecho).sort((a, b) => ordenDe(a) - ordenDe(b));
@@ -870,6 +871,10 @@ const EMPRESA = [['12-24', 'Nochebuena'], ['12-31', 'Nochevieja']];
 //    cuando se quiera: se suman a los días libres del año; es el caso de Álvaro).
 const SITIOS = { sevilla: 'Sevilla', madrid: 'Madrid', badajoz: 'Badajoz' };
 const cal = () => db.trabajo.cal || {};
+// «Gestión de vacaciones» (Configuración → Calendario): sin ella, ni tarjeta de días libres ni «Pedir días» (para quien no trabaja
+// por cuenta ajena); los festivos y los días «Otro» se siguen pudiendo añadir. Si falta, sí.
+const vacOn = () => cal().vacaciones !== false;
+const tipoDescuenta = k => k === 'vacaciones' || k === 'asuntos_propios';
 const _noLab = {};
 // Los que se pueden quitar a mano (Calendario → Lista → No laborables → Quitar), por si ese año se trabaja o la empresa
 // deja de darlo: trabajo.quitados = { 'AAAA-MM-DD': true }. Por fecha, así el año siguiente vuelve a salir.
@@ -1020,10 +1025,10 @@ function viewTrabajo() {
       ${resto.length ? porMesT(resto) : `<div class="small" style="padding:4px 2px 8px">${pasados.length ? 'No hay más turnos apuntados este año.' : `No tienes turnos apuntados en ${y}.`}</div>`}`;
   }
   return `${seg}<div class="accrow"><button class="accsel" data-act="pickAño"><span>${y}</span>${I.down}</button></div>
-    ${tarjetaDias(y)}
+    ${vacOn() ? tarjetaDias(y) : ''}
     ${turnosAño}
-    <h2 class="sec">Días pedidos</h2>
-    <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}</div>
+    ${vacOn() ? `<h2 class="sec">Días pedidos</h2>
+    <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}</div>` : ausencias.length || deAntes.length ? '<h2 class="sec">Días marcados</h2>' : ''}
     ${ausencias.map(a => ausRow(a)).join('')}
     ${deAntes.length ? `<div class="grp">En ${y}, del año anterior</div>${deAntes.map(a => ausRow(a)).join('')}` : ''}
     <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.filter(({ x }) => !x || !quitado(x[0])).length})</button>
@@ -1039,6 +1044,7 @@ function openAusForm(existing, preset = {}) {
   const isEdit = !!existing, y0 = añoLista();
   const f = existing ? { ...existing, 'año': añoDe(existing), medio: !!existing.medio } : { tipo: 'vacaciones', nombre: '', desde: '', hasta: '', estado: 'por_pedir', 'año': y0, medio: false, ...preset };
   if (!TIPOS_AUS[f.tipo]) f.tipo = 'vacaciones';
+  if (!existing && !vacOn() && tipoDescuenta(f.tipo)) f.tipo = 'festivo';
   if (f.estado === 'disfrutado') f.estado = 'aprobado'; // los antiguos «Disfrutado»: aprobado y ya pasado, que se ve igual
   // «Hasta» vacío lleva dentro la fecha de «Desde» (sin mostrarla): así su calendario se abre en ese día y no en hoy
   const dateRow = (k, label) => `<div class="frow"><span>${label}</span><span class="v ${f[k] ? '' : 'ph'}">${f[k] ? `${DAYS[parseDia(f[k]).getDay()]}, ${fmtDia(f[k])}` : 'Seleccionar ›'}</span><input type="date" data-valor="${f[k] || (k === 'hasta' ? f.desde : '') || ''}" data-on="${k}"></div>`;
@@ -1049,8 +1055,8 @@ function openAusForm(existing, preset = {}) {
     render: () => {
       const t = TIPOS_AUS[f.tipo], fes = f.tipo === 'festivo', otro = f.tipo === 'otro', n = diasLaborables(f.desde, f.hasta || f.desde) * (unDia() && f.medio ? .5 : 1);
       const años = [...new Set([y0 - 1, y0, y0 + 1, f['año']])].sort();
-      return `${head(isEdit ? 'Editar' : fes ? 'Añadir festivo' : 'Pedir días')}
-      <div class="frow"><span>Tipo</span><span class="v">${ico(t)} ${t.n} ›</span><select class="overlay" data-on="tipo">${Object.entries(TIPOS_AUS).filter(([k]) => k !== 'asuntos_propios' || k === f.tipo).map(([k, v]) => `<option value="${k}" ${k === f.tipo ? 'selected' : ''}>${v.icon} ${v.n}</option>`).join('')}</select></div>
+      return `${head(isEdit ? 'Editar' : fes ? 'Añadir festivo' : vacOn() ? 'Pedir días' : 'Añadir día')}
+      <div class="frow"><span>Tipo</span><span class="v">${ico(t)} ${t.n} ›</span><select class="overlay" data-on="tipo">${Object.entries(TIPOS_AUS).filter(([k]) => (k !== 'asuntos_propios' && (vacOn() || !tipoDescuenta(k))) || k === f.tipo).map(([k, v]) => `<option value="${k}" ${k === f.tipo ? 'selected' : ''}>${v.icon} ${v.n}</option>`).join('')}</select></div>
       <div class="field"><label>Nombre (opcional)</label><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Navidad en casa"></div>
       ${dateRow('desde', 'Desde')}
       ${dateRow('hasta', 'Hasta')}
@@ -1059,7 +1065,7 @@ function openAusForm(existing, preset = {}) {
         : cal().turnos ? `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día' : plural(n, 'día', 'días')} (con turnos cuentan todos los días).`
         : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día laborable' : plural(n, 'día laborable', 'días laborables')} (sin fines de semana ni días no laborables).`}</div>` : ''}
       ${fes || otro ? '' : `<div class="frow"><span>Cuenta para</span><span class="v">Días de ${f['año']} ›</span><select class="overlay" data-on="año">${años.map(a => `<option value="${a}" ${a === f['año'] ? 'selected' : ''}>Días de ${a}</option>`).join('')}</select></div>`}
-      ${fes ? '<div class="small" style="padding:6px 0">Un día no laborable que no sale solo (por ejemplo, la fiesta de tu pueblo): se ve en rojo y no descuenta de ningún sitio.</div>'
+      ${fes ? '<div class="small" style="padding:6px 0">Un día no laborable que no sale solo, como la fiesta de tu pueblo. No descuenta de nada.</div>'
         : otro ? '<div class="small" style="padding:6px 0">No descuenta de tus días libres; en el calendario se ve en su propio color.</div>'
         : `<div class="frow"><span>Estado</span><span class="v">${ESTADOS[f.estado]} ›</span><select class="overlay" data-on="estado">${Object.entries(ESTADOS_ELEGIR).map(([k, l]) => `<option value="${k}" ${k === f.estado ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
       <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">Guardar</button></div>`;
@@ -1116,7 +1122,7 @@ function openTotales() {
         <p class="small">${explica()}</p>
         ${lista.length ? `<button class="fold" data-act="ver">${ver ? '▾' : '▸'} Cuáles son (${lista.length})</button>
           ${ver ? lista.map(([f, n, k]) => `<div class="row"><div class="main"><div class="name">${esc(n)}</div><div class="sub">${DAYS[parseDia(f).getDay()]}, ${fmtDia(f)} · ${k}</div></div></div>`).join('') : ''}` : ''}`
-      : `<p class="small">Los festivos se libran en su fecha: están en «No laborables», debajo de Días pedidos. Se cambia en Configuración → Calendario.</p>`}
+      : `<p class="small">Los festivos se libran en su fecha: los ves en «No laborables».</p>`}
       <div class="field"><label>Días extra en ${y}</label><input data-input="ex" inputmode="decimal" value="${esc(ex)}" placeholder="0"></div>
       <p class="small">Los que te den ese año aparte, por ejemplo por horas extra. Admite medios días (5,5). Solo cuentan para ${y}.</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
@@ -1370,7 +1376,7 @@ function gridMes(y, m, mini = false) {
   for (let i = 1; i <= resto; i++) cells += mini ? '' : celda(new Date(y, m + 1, i), true);
   return `<div class="cal ${mini ? 'mini' : ''}">${cells}</div>`;
 }
-const leyenda = () => `<div class="leyenda">${LEYENDA.map(([c, l]) => `<span><i class="d ${c}"></i>${l}</span>`).join('')}<span><i class="d hoy"></i>Hoy</span>${cal().turnos ? areasOrden().map(a => `<span><i class="d" style="box-shadow:inset 0 -4px 0 ${a.color}"></i>${esc(a.nombre)}</span>`).join('') : ''}</div>`;
+const leyenda = () => `<div class="leyenda">${LEYENDA.filter(([c]) => vacOn() || !['ok', 'pend', 'plan', 'ok medio'].includes(c)).map(([c, l]) => `<span><i class="d ${c}"></i>${l}</span>`).join('')}<span><i class="d hoy"></i>Hoy</span>${cal().turnos ? areasOrden().map(a => `<span><i class="d" style="box-shadow:inset 0 -4px 0 ${a.color}"></i>${esc(a.nombre)}</span>`).join('') : ''}</div>`;
 function calCursor() {
   if (ui.calY == null) { const t = new Date(); ui.calY = t.getFullYear(); ui.calM = t.getMonth(); }
   return { y: ui.calY, m: ui.calM };
@@ -1409,7 +1415,7 @@ function openDia(f) {
     lineas.push(`<button class="row" data-act="edit" data-id="${a.id}"><i class="d ${esFestivo(a) ? 'nac' : a.tipo === 'otro' ? 'aotro' : CLASE_ESTADO[e]}${a.medio ? ' medio' : ''} sw"></i><div class="main"><div class="name">${esc(a.nombre || TIPOS_AUS[a.tipo]?.n)}</div><div class="sub">${esFestivo(a) ? 'Festivo · no se pide' : a.tipo === 'otro' ? `${rangoTxt(a)}${a.medio ? ' · medio día' : ''} · no descuenta` : `${rangoTxt(a)}${a.medio ? ' · medio día' : ''} · ${ESTADOS[e]}${descuenta(a) ? ` · días de ${añoDe(a)}` : ''}`}</div></div><span class="chev">›</span></button>`);
   }
   if (!lineas.length && !cal().turnos) lineas.push(`<div class="row"><i class="d sw"></i><div class="main"><div class="name">Día laborable</div></div></div>`);
-  const puedePedir = !info.pedidos.length && (cal().turnos || (!info.nl && !info.finde)); // con turnos se puede pedir cualquier día
+  const puedePedir = vacOn() && !info.pedidos.length && (cal().turnos || (!info.nl && !info.finde)); // con turnos se puede pedir cualquier día
   openSheet({
     render: () => {
       const tareas = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha === f).sort(porTarea);
@@ -1573,37 +1579,41 @@ function openSettings() {
       ${sync?.token ? `<button class="set-row" data-act="accionesSetup"><span class="ic">${IC.sync}</span><span class="t">Avisos en tu repositorio<div class="small">${esc(textoAcciones())}</div></span>›</button>` : ''}
       <button class="set-row" data-act="notifSetup"><span class="ic">${IC.notif}</span><span class="t">Notificaciones<div class="small">${esc(textoNotif())}</div></span>›</button>
       <button class="set-row" data-act="avisosSetup"><span class="ic">${IC.whatsapp}</span><span class="t">Aviso diario y WhatsApp<div class="small">${esc(MODOS_AVISO[db.avisos.modo]?.n || '')} · a las ${horaTxt(db.avisos.hora)}${(e => e ? `<br><span class="${e.nivel === 'ok' ? '' : 'red'}">${esc(e.texto)}</span>` : '')(estadoAvisos())}</div></span>›</button>
+      <div class="set-h">iPhone</div>
+      <button class="set-row" data-act="atajoGasto"><span class="ic">${IC.euro}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques, sin abrir Nora</div></span>›</button>
+      <button class="set-row" data-act="widgets"><span class="ic">${IC.tarea}</span><span class="t">Widgets<div class="small">Tus tareas y el calendario en la pantalla de inicio</div></span>›</button>
 `;
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   openSheet({
     cls: 'full',
     render: () => `${head('Configuración')}
-      <div class="set-h">Perfil</div>
-      <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
-      <div class="set-h">Apariencia</div>
+      <div class="set-h">General</div>
+      <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Tu nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
       <div class="set-row"><span class="ic">${IC.tema}</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
       ${sync?.token ? avanzado() : ''}
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
+      <button class="set-row" data-act="vacSetup"><span class="ic">${IC.vacaciones}</span><span class="t">Gestión de vacaciones<div class="small">Pedir días y ver cuántos te quedan</div></span><span class="switch ${vacOn() ? 'on' : ''}"></span></button>
       <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
       <div class="set-h">Gastos</div>
-      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, valor neto, CSV…</div></span>›</button>
-      <button class="set-row" data-act="atajoGasto"><span class="ic">${IC.guia}</span><span class="t">Atajo para apuntar gastos<div class="small">Un gasto en dos toques sin abrir Nora (iPhone)</div></span>›</button>
-      <div class="set-h">Datos</div>
-      <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Exportar copia de seguridad<div class="small">Descarga un archivo con todo${st.lastBackup ? ' · última: ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
-      <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar copia de seguridad</span>›</button>
-      <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Restablecer datos</span>›</button>
+      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, saldo, exportar…</div></span>›</button>
+      <div class="set-h">Tus datos</div>
+      <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Hacer una copia de seguridad<div class="small">Un archivo con todo${st.lastBackup ? ' · la última, ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
+      <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar una copia</span>›</button>
+      <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Borrar todos los datos</span>›</button>
       <div class="set-h">Ayuda</div>
       <button class="set-row" data-act="presentacion"><span class="ic">${IC.presentacion}</span><span class="t">Ver la presentación</span>›</button>
       <button class="set-row" data-act="trucos"><span class="ic">${IC.trucos}</span><span class="t">Trucos<div class="small">Lo que no se ve a simple vista</div></span>›</button>
       <button class="set-row" data-act="pistas"><span class="ic">${IC.pistas}</span><span class="t">Volver a ver las pistas<div class="small">Salen otra vez la primera vez que entres en cada pantalla</div></span></button>
       ${sync?.token ? '' : `<button class="set-h set-fold ${verAvanzado ? 'open' : ''}" data-act="verAvanzado">Avanzado${I.down}</button>
-        ${verAvanzado ? `<p class="small" style="margin:0 2px 6px">Guardar tus datos en la nube, tenerlos en varios dispositivos y recibir avisos necesita una cuenta de GitHub (gratis). Sin ella, Nora funciona igual en este dispositivo: haz copias de seguridad de vez en cuando.</p>
+        ${verAvanzado ? `<p class="small" style="margin:0 2px 6px">Para guardar tus datos en la nube, usarlos en varios dispositivos y recibir avisos hace falta una cuenta gratis de GitHub. Sin ella, Nora funciona igual en este dispositivo.</p>
           <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Paso a paso, desde cero</div></span>›</button>${avanzado()}`
           : '<p class="small" style="margin:0 2px">Nube, varios dispositivos y avisos.</p>'}`}
       <div class="set-h">Acerca de</div>
       <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
+      <a class="set-row" href="mailto:alvarohn2037@gmail.com?subject=Nora"><span class="ic">${IC.correo}</span><span class="t">¿Algún problema o una idea?<div class="small">Escríbeme</div></span>›</a>
+      <p class="small" style="margin:14px 2px 0">Nora no tiene servidor ni cuentas: lo que apuntas se queda en tu dispositivo${sync?.token ? ' y en tu propio GitHub' : ''}. Nadie más lo ve, tampoco yo.</p>
       <p class="small creditos">Creada por <a href="https://www.linkedin.com/in/%C3%A1lvaro-honorio-nieto-aa8344238" target="_blank" rel="noopener">honoriux</a></p>
 `,
     actions: {
@@ -1612,6 +1622,7 @@ function openSettings() {
       guia: () => openGuia(),
       accionesSetup: () => openAcciones(),
       atajoGasto: () => openGuia('7.'),
+      widgets: () => openGuia('6.'),
       syncSetup: () => openSyncSetup(),
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
@@ -1620,6 +1631,7 @@ function openSettings() {
       trucos: () => openTrucos(),
       pistas: () => { try { localStorage.removeItem('panel.pistas'); } catch (e) { } toast('Las pistas volverán a salir'); },
       turnosSetup: () => openAjustesTurnos(),
+      vacSetup: (t, s) => { db.trabajo.cal = { ...cal(), vacaciones: !vacOn() }; save(); s.refresh(); render(); },
       notifSetup: () => openNotificaciones(),
       saveySetup: () => Savey.ajustes(),
       syncNow: (t, s) => {
@@ -1662,7 +1674,7 @@ function openAvisos() {
   openSheet({
     cls: 'full',
     render: () => `${head('Aviso diario')}
-      <p class="small">Cada día a la hora que elijas te llega un aviso con las tareas de hoy, las vencidas y las que se acercan, si hay alguna: como notificación de Nora (Configuración → Notificaciones) y, si lo configuras, también por WhatsApp con CallMeBot (los pasos están en la guía de configuración).</p>
+      <p class="small">Cada día, a la hora que elijas, te llega un aviso con lo que toca: como notificación y, si lo configuras, también por WhatsApp.</p>
       <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Notificaciones y WhatsApp, paso a paso</div></span>›</button>
       ${estado()}
       <div class="frow"><span>Hora</span><span class="v">${horaTxt(f.hora)} ›</span><select class="overlay" data-on="hora">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === f.hora ? 'selected' : ''}>${horaTxt(h)}</option>`).join('')}</select></div>
@@ -1791,12 +1803,12 @@ function openNotificaciones() {
   const s = openSheet({
     cls: 'full',
     render: () => `${head('Notificaciones')}
-      <p class="small">El aviso diario llega como notificación de Nora, a la hora elegida en Configuración → Aviso diario (y con lo mismo que el WhatsApp, si lo tienes). Va cifrado: solo lo puede leer este dispositivo. Al tocarla se abre Nora.</p>
+      <p class="small">El aviso diario te llega como notificación, a la hora que elijas en Aviso diario. Al tocarla se abre Nora.</p>
       <div class="set-row"><span class="t">En este dispositivo<div class="small">${esc(textoNotif())}</div></span></div>
       ${!pushPosible() ? `<p class="small">${/iPhone|iPad/.test(navigator.userAgent) ? 'En el iPhone, las notificaciones solo funcionan abriendo Nora desde su icono de la pantalla de inicio (en el navegador, Compartir → Añadir a pantalla de inicio), con iOS 16.4 o posterior.' : 'Prueba con Edge o Chrome, o con Nora instalada como app.'}</p>` : ''}
       ${pushPosible() && notifActiva ? '<button class="set-row" data-act="probar"><span class="t">Ver cómo se ve<div class="small">Muestra una notificación de ejemplo en este dispositivo</div></span>›</button>' : ''}
       ${acciones && !acciones.error && !acciones.instalados ? '<p class="small red">Primero instala los avisos en tu repositorio: Configuración → Avisos en tu repositorio.</p>' : ''}
-      <p class="small">Para probar el envío de verdad: Configuración → Avisos en tu repositorio → Enviar un aviso de prueba (manda también el WhatsApp, si lo tienes).</p>
+      <p class="small">Para probarlo: Avisos en tu repositorio → Enviar un aviso de prueba.</p>
       <div class="form-foot">${pushPosible() && Notification.permission !== 'denied' ? (notifActiva
         ? `<button class="btn ghost" data-act="off" ${ocupado ? 'disabled' : ''}>Desactivar</button>`
         : `<button class="btn navy" data-act="on" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Activando…' : 'Activar en este dispositivo'}</button>`) : ''}</div>`,
@@ -1838,7 +1850,7 @@ async function shareOrDownload(text, name, mime) {
 }
 const backupJson = () => JSON.stringify({ app: 'panel', exportedAt: new Date().toISOString(), ...conGastos() }, null, 1);
 async function exportBackup() {
-  const ok = await shareOrDownload(backupJson(), `panel-${hoy()}.json`, 'application/json');
+  const ok = await shareOrDownload(backupJson(), `nora-${hoy()}.json`, 'application/json');
   if (ok) { db.settings.lastBackup = new Date().toISOString(); save(); render(); toast('Copia de seguridad creada'); }
 }
 function restoreBackup(text) {
@@ -2045,6 +2057,7 @@ const SYNC_KEY = 'panel.sync';
 const SYNC_FILE = 'datos.json';
 const BACKUP_DIR = 'copias';
 let sync = null;
+const noraSincronizada = () => !!sync?.token; // para savey.js, que tiene su propio «sync»
 try { sync = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (e) { }
 let syncing = false, syncAgain = false, syncTimer = null;
 const saveSyncCfg = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) { } };
@@ -2483,7 +2496,7 @@ function openPresentacion() {
       'Y tus gastos', 'Apunta un gasto en segundos con el botón +. Cada mes ves cuánto llevas y en qué se va.'],
     ...(sync?.token ? !esInstalada() ? [] : [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
       'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Avisos.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
-      'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (Configuración → Datos) y guárdala donde quieras: yo te lo recuerdo.'],
+      'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (en Configuración): yo te lo recuerdo.'],
       [`<div class="in-extra">${[[IC.sync, 'En la nube y en todos tus dispositivos'], [IC.notif, 'Notificaciones cada mañana'], [IC.whatsapp, 'Y hasta un WhatsApp']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
         'Y si quieres más', 'Con algo de configuración extra (una cuenta gratis de GitHub) puedo guardar tus datos en la nube, tenerlos iguales en todos tus dispositivos y avisarte cada mañana. Tienes la guía en Configuración → Avanzado.']]),
     // Instalar, al final (antes de «Todo listo»): sin instalar, «Te aviso yo» no sale, porque desde el navegador no puedo avisar
@@ -2526,14 +2539,15 @@ function openPresentacion() {
 /* Pistas: la primera vez que se entra en una pantalla con un gesto oculto, un globo abajo con el gesto animado.
    Una sola a la vez, nunca con hojas abiertas ni con la presentación. Las vistas, en panel.pistas (este dispositivo). */
 const PISTAS = {
-  inicio: ['toca', 'Toca el círculo para marcar una tarea como hecha', 'Y toca la tarea para abrirla y cambiarla. El + de abajo crea una nueva.'],
-  tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Entre Todas y Periódicas. Y mantén pulsada una tarea para ordenarla entre las de su mismo día.'],
-  nota: ['toca', 'Toca los tres puntos para más opciones', 'Fijarla arriba, mostrarla en Inicio, duplicarla, convertirla en lista o eliminarla. El cuadrado de la izquierda del título le pone un icono.'],
-  notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Las notas se guardan solas mientras escribes. Mantén pulsada una para ordenarla.'],
+  inicio: ['toca', 'Toca el círculo para marcar una tarea como hecha', 'Y toca la tarea para abrirla.'],
+  tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Y mantén pulsada una tarea para ordenarla.'],
+  nota: ['toca', 'Toca los tres puntos para más opciones', 'Fijarla, mostrarla en Inicio, duplicarla o convertirla en lista.'],
+  notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Y mantén pulsada una nota para ordenarla.'],
   listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
-  lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Con Intro o ✓ apuntas seguido; mantén pulsado para ordenar.'],
-  calendario: ['toca', 'Toca un día para ver sus tareas', 'Desde ahí puedes pedirlo libre o añadir una tarea. Desliza para cambiar de mes.'],
-  gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'Toca el nombre del mes para volver al actual. En el menú de arriba a la izquierda tienes el resumen, las ideas, las cuentas y las categorías.'],
+  lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Y mantén pulsado algo para ordenarlo.'],
+  calendario: ['toca', 'Toca un día para ver sus tareas', 'Y desliza para cambiar de mes.'],
+  gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'En el menú de arriba a la izquierda tienes más pantallas.'],
+  categorias: ['toca', 'Toca el engranaje para editar las categorías', 'Ahí puedes crear nuevas y ordenarlas.'],
 };
 const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel.pistas')) || []; } catch (e) { return []; } };
 function pistaDe() {
@@ -2652,7 +2666,7 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       <pre class="codigo">${esc(CARGADOR_WIDGET)}</pre>
       <p class="small">El cargador descarga siempre la última versión del widget: no hay que volver a pegarlo. Se actualizan cada 15 minutos, más o menos (lo decide el iPhone).</p>
       <div class="set-h">7. Atajo para apuntar gastos</div>
-      <p class="small">Un gasto en dos toques desde la pantalla de bloqueo, el botón de acción o el Centro de control, sin abrir Nora: eliges la categoría, el importe y una nota. Se guarda en tu repositorio y aparece en Gastos (en la primera de tus cuentas) la próxima vez que Nora sincronice.</p>
+      <p class="small">Apunta un gasto en dos toques sin abrir Nora: eliges la categoría, el importe y una nota. Aparece en Gastos (en tu primera cuenta) la próxima vez que Nora sincronice.</p>
       ${ATAJO_GASTO_URL ? `<div class="in-pasos">${[
         `${enlace(ATAJO_GASTO_URL, 'Añade el atajo')} en la app Atajos.`,
         `Te pregunta tu usuario de GitHub, el repositorio (<b>${repo}</b>) y un token: sirve el mismo de Nora (<i>Contents: Read and write</i>).`,

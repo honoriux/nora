@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-06.22';
+const APP_VERSION = 'panel-2026-12-06.23';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1599,8 +1599,9 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <div class="set-h">General</div>
       <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Tu nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
       <div class="set-row"><span class="ic">${IC.tema}</span><span class="t">Tema</span><span class="v">${{ light: 'Claro', dark: 'Oscuro', auto: 'Automático' }[st.theme]} ${I.down.replace('<svg', '<svg width="12" height="12"')}</span>${sel('theme', { auto: 'Automático', light: 'Claro', dark: 'Oscuro' })}</div>
-      <button class="set-row" data-act="ambitos"><span class="ic">${IC.tarea}</span><span class="t">Separar personal y trabajo<div class="small">Un filtro más en Tareas y elegir de cuál es cada una</div></span><span class="switch ${ambitosOn() ? 'on' : ''}"></span></button>
       ${sync?.token ? avanzado() : ''}
+      <div class="set-h">Tareas</div>
+      <button class="set-row" data-act="ambitos"><span class="ic">${IC.tarea}</span><span class="t">Separar tareas<div class="small">Distinguir qué tareas son personales y cuáles son de trabajo</div></span><span class="switch ${ambitosOn() ? 'on' : ''}"></span></button>
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
       <button class="set-row" data-act="vacSetup"><span class="ic">${IC.vacaciones}</span><span class="t">Gestión de vacaciones<div class="small">Pedir días y ver cuántos te quedan</div></span><span class="switch ${vacOn() ? 'on' : ''}"></span></button>
@@ -1622,7 +1623,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <div class="set-h">Acerca de</div>
       <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
-      <button class="set-row" data-act="compartir"><span class="ic">${IC.compartir}</span><span class="t">Compartir Nora<div class="small">Manda el enlace a quien quieras</div></span>›</button>
+      <button class="set-row" data-act="compartir"><span class="ic">${IC.compartir}</span><span class="t">Compartir Nora<div class="small">Lleva Nora a más personas</div></span>›</button>
       <a class="set-row" href="mailto:alvarohn2037@gmail.com?subject=Nora"><span class="ic">${IC.correo}</span><span class="t">¿Algún problema o una idea?<div class="small">Escríbeme</div></span>›</a>
       <p class="small" style="margin:14px 2px 0">Nora no tiene servidor ni cuentas: lo que apuntas se queda en tu dispositivo${sync?.token ? ' y en tu propio GitHub' : ''}. Nadie más lo ve, tampoco yo.</p>
       <p class="small creditos">Creada por <a href="https://www.linkedin.com/in/%C3%A1lvaro-honorio-nieto-aa8344238" target="_blank" rel="noopener">honoriux</a></p>
@@ -1925,7 +1926,7 @@ const mainActions = {
     ui.tab = k; render(); window.scrollTo(0, 0);
   },
   avisosSetup: () => openAvisos(),
-  settings: () => openSettings({ trabajo: 'Calendario', gastos: 'Gastos' }[ui.tab] || null), // el engranaje abre en el apartado de la pestaña
+  settings: () => openSettings({ tareas: 'Tareas', trabajo: 'Calendario', gastos: 'Gastos' }[ui.tab] || null), // el engranaje abre en el apartado de la pestaña
   backup: () => exportBackup(),
   instalar: () => openInstalar(),
   filtroTareas: t => { ui.filtroTareas = t.dataset.f; render(); },
@@ -2282,6 +2283,13 @@ async function instalarAcciones() {
 }
 const textoAcciones = () => !acciones ? 'Comprobando…' : acciones.error ? '⚠️ ' + acciones.error : !acciones.instalados ? 'Sin instalar: hacen falta para las notificaciones y el WhatsApp'
   : acciones.pendientes ? 'Hay una versión nueva: toca para actualizar' : 'Instalados y al día';
+// «Enviar un aviso de prueba» (Avisos en tu repositorio y la guía): lanza avisos.yml, que envía ya aunque no haya nada
+async function probarAvisos() {
+  if (!sync?.token) return toast('Primero conecta Nora (paso 3)');
+  const x = await gh('/actions/workflows/avisos.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { enviar: true } }) }).catch(() => null);
+  if (x?.status === 204) toast('Prueba pedida: llega en un minuto o dos');
+  else alert(x?.status === 403 || x?.status === 404 ? 'Al token le falta un permiso para lanzar la prueba. Crea uno nuevo con el enlace de la guía (paso 2) y pégalo en Sincronización.' : 'No se ha podido pedir la prueba' + (x ? ' (' + ghError(x) + ')' : '') + '.');
+}
 function openAcciones() {
   let ocupado = '';
   const repoUrl = () => `https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}`;
@@ -2302,13 +2310,7 @@ function openAcciones() {
         ocupado = ''; s.refresh(); sheets.forEach(x => x.live && x.refreshLive());
       },
       mirar: async (t, s) => { acciones = null; s.refresh(); await revisarAcciones(); s.refresh(); },
-      probar: async (t, s) => {
-        ocupado = 'probar'; s.refresh();
-        const x = await gh('/actions/workflows/avisos.yml/dispatches', { method: 'POST', body: JSON.stringify({ ref: 'main', inputs: { enviar: true } }) }).catch(() => null);
-        ocupado = ''; s.refresh();
-        if (x?.status === 204) toast('Prueba pedida: llega en un minuto o dos');
-        else alert(x?.status === 403 || x?.status === 404 ? 'Al token le falta un permiso para lanzar la prueba. Crea uno nuevo con el enlace de la guía (paso 2) y pégalo en Sincronización.' : 'No se ha podido pedir la prueba' + (x ? ' (' + ghError(x) + ')' : '') + '.');
-      },
+      probar: async (t, s) => { ocupado = 'probar'; s.refresh(); await probarAvisos(); ocupado = ''; s.refresh(); },
     },
   });
   if (!acciones || acciones.error) revisarAcciones().then(() => sheets.includes(s) && s.refreshLive());
@@ -2653,17 +2655,28 @@ function pintarPista(k, enHoja = false) {
   const [gesto, t, s, sel] = PISTAS[k];
   const el = document.createElement('div');
   el.id = 'pista'; el.className = 'pista' + (enHoja ? ' en-hoja' : ''); el.dataset.k = k;
-  // Cada pista sale como mucho 3 veces: a la tercera ya cuenta como vista, aunque no se pulse «Entendido»
+  // Cada pista sale como mucho 5 veces: a la quinta ya cuenta como vista, aunque no se pulse «Entendido»
+  const vista = () => { try { if (!pistasVistas().includes(k)) localStorage.setItem('panel.pistas', JSON.stringify([...pistasVistas(), k])); } catch (e) { } };
   try {
     const veces = JSON.parse(localStorage.getItem('panel.pistas.veces')) || {};
     veces[k] = (veces[k] || 0) + 1;
     localStorage.setItem('panel.pistas.veces', JSON.stringify(veces));
-    if (veces[k] >= 3 && !pistasVistas().includes(k)) localStorage.setItem('panel.pistas', JSON.stringify([...pistasVistas(), k]));
+    if (veces[k] >= 5) vista();
   } catch (e) { }
+  // Tocar lo que señala la pista también la quita (cuenta como «Entendido»)
+  if (sel) {
+    const alTocar = ev => {
+      if (!el.isConnected) return document.removeEventListener('click', alTocar, true);
+      if (!sel.split('|').some(x => ev.target.closest?.(x.trim()))) return;
+      document.removeEventListener('click', alTocar, true);
+      vista(); el.remove();
+    };
+    document.addEventListener('click', alTocar, true);
+  }
   el.innerHTML = `<div class="mano ${gesto}" aria-hidden="true"><svg viewBox="0 0 40 48"><circle class="toque" cx="15" cy="9" r="9"/><path d="M12 9a3 3 0 0 1 6 0v12l2-.6a3 3 0 0 1 3 1l.4.5 1.8-.5a3 3 0 0 1 3.3 1.6l1.6-.3A3 3 0 0 1 34 26v9c0 6-4 11-10 11h-3c-3.5 0-6.5-2-8-5L8 32a3 3 0 0 1 4-4z" fill="var(--card)" stroke="var(--text)" stroke-width="2" stroke-linejoin="round"/></svg></div>
     <div class="globo" role="status"><div><b>${t}</b><div class="small">${s}</div></div><button class="btn navy" data-pista="ok">Entendido</button></div>`;
   el.querySelector('[data-pista]').addEventListener('click', () => {
-    try { localStorage.setItem('panel.pistas', JSON.stringify([...pistasVistas(), k])); } catch (e) { }
+    vista();
     el.remove();
     if (!enHoja) setTimeout(mostrarPista, 350); // la siguiente de esta pantalla, si la hay
   });
@@ -2725,52 +2738,51 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
       <div class="set-h">1. Cuenta y repositorio</div>
       <div class="in-pasos">${[
         `Si no tienes cuenta en GitHub, ${enlace('https://github.com/signup', 'créala aquí')} (gratis).`,
-        `${enlace('https://github.com/new?name=nora-datos&visibility=private&description=Datos+de+Nora', 'Abre este enlace')}: ya viene con el nombre <b>nora-datos</b> y marcado como <b>Private</b>. Solo tienes que pulsar <b>Create repository</b>.`,
+        `${enlace('https://github.com/new?name=nora-datos&visibility=private&description=Datos+de+Nora', 'Crea un repositorio para guardar tus datos desde este enlace')}. Ya viene con el nombre <b>nora-datos</b>: solo tienes que darle a <b>Create repository</b>.`,
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <div class="set-h">2. La llave (token)</div>
       <div class="in-pasos">${[
-        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write', 'Abre este enlace')}: ya viene con el nombre, sin caducidad y con todo lo que hace falta.`,
-        'En <b>Repository access</b>, elige <i>Only select repositories</i> y busca <b>nora-datos</b>. Es lo único que hay que tocar.',
-        'Pulsa <b>Generate token</b> y copia el código (<i>github_pat_…</i>). Solo se ve una vez.',
+        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora&description=Sincronizar+Nora&expires_in=none&contents=write&workflows=write&actions=write', 'Crea un token desde este enlace')}. Solo tienes que cambiar una cosa: mira el paso 2.`,
+        'En <b>Repository access</b>, elige <i>Only select repositories</i> y busca <b>nora-datos</b>.',
+        'Pulsa <b>Generate token</b> y copia el código (<i>github_pat_…</i>). Cuidado: solo puedes verlo una vez.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
-      <div class="set-h">3. Conectar Nora</div>
+      <div class="set-h">3. Conectar Nora a la nube</div>
       <div class="in-pasos">${[
-        '<button class="enlace" data-act="conectar">Sincronizar entre dispositivos</button> (también en Configuración → Avanzado).',
+        'Ve a <button class="enlace" data-act="conectar">Sincronizar entre dispositivos</button>.',
         'Escribe tu usuario de GitHub, <b>nora-datos</b> y el token, y pulsa <b>Conectar</b>.',
-        'En cada dispositivo, lo mismo. En el segundo te pregunta si usar los datos de la nube: <b>Aceptar</b> para quedarte con los del primero.',
+        'Tienes que usar estos mismos datos en cada dispositivo que quieras sincronizado.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <p class="small">El token se guarda solo en el dispositivo, nunca en las copias. Si algún día deja de funcionar, Nora te avisa: crea otro y pégalo en el mismo sitio.</p>
       <div class="set-h">4. Notificaciones cada mañana</div>
       <p class="small">El aviso lo envía GitHub desde tu repositorio con unos pequeños programas que instala Nora.</p>
       <div class="in-pasos">${[
-        '<button class="enlace" data-act="acciones">Avisos en tu repositorio</button> → <b>Instalar</b> (también en Configuración → Avisos). Si dice que falta un permiso, crea el token otra vez con el enlace del paso 2.',
-        'En el iPhone, abre Nora desde su icono de la pantalla de inicio (iOS 16.4 o posterior).',
-        'Configuración → Notificaciones → <b>Activar en este dispositivo</b>, y acepta el permiso. En cada dispositivo donde las quieras.',
-        'La hora y lo que lleva, en Configuración → Aviso diario. Para comprobarlo: Avisos en tu repositorio → <b>Enviar un aviso de prueba</b>.',
+        'Ve a <button class="enlace" data-act="acciones">Avisos en tu repositorio</button> → <b>Instalar</b>.',
+        'Ve a <button class="enlace" data-act="notif">Configuración → Notificaciones</button> → <b>Activar</b>. En cada dispositivo donde las quieras.',
+        'Elige la hora en <button class="enlace" data-act="avisos">Aviso diario</button>. Para comprobarlo: <button class="enlace" data-act="probar">Enviar un aviso de prueba</button>.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <div class="set-h">5. WhatsApp (opcional)</div>
       <p class="small">El mismo aviso, también por WhatsApp, con el servicio gratuito CallMeBot. Sus títulos y fechas pasan por los servidores de CallMeBot (nunca las notas).</p>
       <div class="in-pasos">${[
         `Sigue ${enlace('https://www.callmebot.com/blog/free-api-whatsapp-messages/', 'las instrucciones de CallMeBot')}: guardar su número en tus contactos y mandarle por WhatsApp el mensaje que indican. Te responde con tu <i>apikey</i>.`,
-        `${sync?.token ? enlace(`https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}/settings/secrets/actions/new`, 'Abre este enlace') : 'En GitHub, abre tu repositorio <b>nora-datos</b> → <i>Settings</i> → <i>Secrets and variables</i> → <i>Actions</i> → <i>New repository secret</i>'} y crea el secreto <b>CALLMEBOT_PHONE</b> con tu número con prefijo y sin «+» (por ejemplo, 34600111222).`,
+        `${sync?.token ? enlace(`https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}/settings/secrets/actions/new`, 'Ve a este enlace') : 'En GitHub, abre tu repositorio <b>nora-datos</b> → <i>Settings</i> → <i>Secrets and variables</i> → <i>Actions</i> → <i>New repository secret</i>'} y crea el secreto <b>CALLMEBOT_PHONE</b> con tu número con prefijo y sin «+» (por ejemplo, 34600111222).`,
         'Crea otro, <b>CALLMEBOT_APIKEY</b>, con la apikey que te dio CallMeBot.',
-        'Listo: el siguiente aviso llega también por WhatsApp. Puedes probarlo con <b>Enviar un aviso de prueba</b>.',
+        'Listo: el siguiente aviso llega también por WhatsApp. Puedes probarlo con <button class="enlace" data-act="probar">Enviar un aviso de prueba</button>.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <p class="small">Todo esto es gratis: lo que GitHub regala cada mes da de sobra para los avisos.</p>
       <div class="set-h">6. Widgets del iPhone</div>
       <p class="small">Tus tareas y el calendario del mes en la pantalla de inicio (y las tareas en la de bloqueo), con lo que haya en tu repositorio. Funcionan con la app gratuita Scriptable.</p>
       <div class="in-pasos">${[
         `Instala ${enlace('https://apps.apple.com/app/scriptable/id1405459188', 'Scriptable')} desde la App Store.`,
-        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora-widget&description=Widgets+de+Nora&expires_in=none&contents=read', 'Crea un token de solo lectura')} (ya viene rellenado). En <b>Repository access</b>, <i>Only select repositories</i> → <b>${repo}</b>, y <b>Generate token</b>.`,
+        `${enlace('https://github.com/settings/personal-access-tokens/new?name=nora-widget&description=Widgets+de+Nora&expires_in=none&contents=read', 'Crea un token nuevo desde este enlace')}. En <b>Repository access</b>, <i>Only select repositories</i> → <b>${repo}</b>, y <b>Generate token</b>.`,
         'En Scriptable, pulsa <b>+</b>, llama al script <b>Nora</b> y pega esto: <button class="enlace" data-act="copiarCargador">Copiar</button>',
-        'Ejecútalo (el botón de reproducir, abajo) → <b>Configurar</b>: tu usuario de GitHub, <b>' + repo + '</b> y el token de solo lectura.',
-        'En la pantalla de inicio, mantén pulsado → <b>+</b> → Scriptable → elige el tamaño → <b>Editar widget</b>: <i>Script</i> = <b>Nora</b> y <i>Parámetro</i> = <b>tareas</b> o <b>mes</b>. Añade <b>claro</b> para el tema claro (por ejemplo, <i>mes claro</i>).',
+        'Ejecútalo con el botón <svg width="13" height="13" viewBox="0 0 24 24" style="vertical-align:-2px" aria-label="reproducir"><path d="M7 4.5v15l12-7.5z" fill="currentColor"/></svg>. Selecciona <b>Configurar</b>. Pon tu usuario de GitHub, <b>' + repo + '</b> y el token que acabas de crear.',
+        'Al añadir el widget a la pantalla de inicio de tu móvil, busca <b>Scriptable</b> y luego selecciona el script <b>Nora</b>. En <i>Parámetro</i>, escribe <b>tareas</b> o <b>mes</b>, según lo que quieras ver. Añade <b>claro</b> para verlo con el tema claro (por ejemplo, <i>mes claro</i>).',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>
       <p class="small">Se pega una sola vez: el widget se actualiza solo. Lo que muestra se refresca cada 15 minutos, más o menos (lo decide el iPhone).</p>
       <div class="set-h">7. Atajo para apuntar gastos</div>
       <p class="small">Apunta un gasto en dos toques sin abrir Nora: eliges la categoría, el importe y una nota. Aparece en Gastos (en tu primera cuenta) la próxima vez que Nora sincronice.</p>
       ${ATAJO_GASTO_URL ? `<div class="in-pasos">${[
-        `${enlace(ATAJO_GASTO_URL, 'Añade el atajo')} en la app Atajos.`,
+        `${enlace(ATAJO_GASTO_URL, 'Añade el atajo desde este enlace')}.`,
         `Te pregunta tu usuario de GitHub, el repositorio (<b>${repo}</b>) y un token: sirve el mismo de Nora.`,
         'Ponlo donde quieras: pantalla de bloqueo, botón de acción o Centro de control.',
       ].map((x, i) => paso(i + 1, x)).join('')}</div>` : `<div class="in-pasos">${[
@@ -2789,6 +2801,9 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
     actions: {
       conectar: () => openSyncSetup(),
       acciones: () => sync?.token ? openAcciones() : toast('Primero conecta Nora (paso 3)'),
+      notif: () => openNotificaciones(),
+      avisos: () => openAvisos(),
+      probar: () => probarAvisos(),
       copiarCargador: async () => { try { await navigator.clipboard.writeText(CARGADOR_WIDGET); toast('Copiado: pégalo en Scriptable'); } catch (e) { prompt('No se ha podido copiar solo. Cópialo de aquí:', CARGADOR_WIDGET); } },
     },
   });

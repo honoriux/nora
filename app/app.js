@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.6';
+const APP_VERSION = 'panel-2026-12-08.7';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -2592,7 +2592,7 @@ function reprogramarAvisos() { if (!NATIVO) return; clearTimeout(programarTimer)
    (NoraWidgetPlugin lo guarda en el móvil) y ellos solo lo pintan, así las reglas están solo aquí:
    - tareas: las pendientes, en el orden de Nora; el widget decide cada día cuáles salen, con las reglas de Inicio
      (sin fecha, hasta el domingo o ya dentro de su aviso; los cumpleaños, solo dentro de su aviso).
-   - dias: el color de cada día (como infoDia) del mes pasado a 13 meses vista, si tiene tareas y el color de su turno.
+   - dias: el color de cada día (como infoDia) de 12 meses atrás a 24 adelante, si tiene tareas y el color de su turno.
    - col: los colores de la paleta en claro y en oscuro; tema: el de Nora (auto = el del móvil). */
 function coloresWidget() {
   const r = document.documentElement, antes = r.dataset.theme, out = {};
@@ -2606,7 +2606,8 @@ function coloresWidget() {
 function publicarWidgets() {
   if (!NATIVO || !Nativo.NoraWidget) return;
   try {
-    const h = new Date(), desde = new Date(h.getFullYear(), h.getMonth() - 1, 1), hasta = new Date(h.getFullYear(), h.getMonth() + 14, 0), dias = {};
+    // De 12 meses atrás a 24 adelante: hasta donde llegan las flechas del widget del mes (WidgetMes.MIN / MAX)
+    const h = new Date(), desde = new Date(h.getFullYear(), h.getMonth() - 12, 1), hasta = new Date(h.getFullYear(), h.getMonth() + 25, 0), dias = {};
     for (let d = new Date(desde); d <= hasta; d.setDate(d.getDate() + 1)) {
       const info = infoDia(dayKey(d)), tu = cal().turnos ? turnoDe(info.f) : null;
       if (info.cls || info.tareas.length || tu) dias[info.f] = [info.cls, info.tareas.length ? 1 : 0, tu?.color || ''];
@@ -3144,17 +3145,22 @@ if (NATIVO) Nativo.App?.addListener('backButton', () => {
   Nativo.App.minimizeApp();
 });
 /* Android: al tocar un widget, Nora se abre en su sitio: nora://tareas, nora://calendario (el mes actual),
-   nora://tarea/<id> (esa tarea) y nora://nueva (tarea nueva). Con un poco de espera, para que no lo deshaga
-   el «volver tras mucho rato» de visibilitychange, que llega casi a la vez. */
+   nora://tarea/<id> (esa tarea), nora://nueva (tarea nueva) y, desde el widget del mes, nora://dia/AAAA-MM-DD (ese
+   día, como al tocarlo en Calendario → Mes) y nora://dia/AAAA-MM-DD/<id> (la tarea, sobre el mes de ese día, como al
+   tocarla en la hoja del día). Con un poco de espera, para que no lo deshaga el «volver tras mucho rato» de
+   visibilitychange, que llega casi a la vez. */
 function abrirDesdeWidget(url) {
   const m = /^nora:\/\/([a-z]+)\/?(.*)$/.exec(url || ''); if (!m || $('#intro')) return;
-  const [, que, id] = m;
+  const [, que, resto] = m, [f, idDia] = resto.split('/'), dia = que === 'dia' && /^\d{4}-\d{2}-\d{2}$/.test(f) ? parseDia(f) : null;
   setTimeout(() => {
     while (sheets.length) closeSheet();
     if (que === 'calendario') Object.assign(ui, { tab: 'trabajo', vistaTrabajo: 'mes', calY: null });
+    else if (dia) Object.assign(ui, { tab: 'trabajo', vistaTrabajo: 'mes', calY: dia.getFullYear(), calM: dia.getMonth() });
     else if (['tareas', 'tarea', 'nueva'].includes(que)) Object.assign(ui, { tab: 'tareas', filtroTareas: 'todas' });
     render(); window.scrollTo(0, 0);
-    if (que === 'tarea') { const x = tarea(decodeURIComponent(id)); if (x) openTareaForm(x); }
+    const x = que === 'tarea' ? tarea(decodeURIComponent(resto)) : dia && idDia ? tarea(decodeURIComponent(idDia)) : null;
+    if (x) openTareaForm(x);
+    else if (dia) openDia(f);
     if (que === 'nueva') openTareaForm(null);
   }, 300);
 }

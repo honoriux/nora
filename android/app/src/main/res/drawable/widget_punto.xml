@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Punto de color de cada tarea en la lista del widget del mes (teñido con el color de su día) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#FFFFFF" />
+    <size android:width="7dp" android:height="7dp" />
+</shape>

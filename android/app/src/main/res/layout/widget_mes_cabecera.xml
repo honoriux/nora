@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Cabecera del widget del mes: el mes (tocarlo vuelve al actual) y las flechas ‹ › -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:gravity="center_vertical"
+    android:orientation="horizontal">
+
+    <TextView
+        android:id="@+id/titulo"
+        android:layout_width="0dp"
+        android:layout_height="30dp"
+        android:layout_weight="1"
+        android:autoSizeMaxTextSize="17sp"
+        android:autoSizeMinTextSize="11sp"
+        android:autoSizeTextType="uniform"
+        android:fontFamily="serif"
+        android:gravity="center_vertical"
+        android:maxLines="1" />
+
+    <ImageView
+        android:id="@+id/ant"
+        android:layout_width="28dp"
+        android:layout_height="30dp"
+        android:contentDescription="Mes anterior"
+        android:padding="5dp"
+        android:src="@drawable/widget_ant" />
+
+    <ImageView
+        android:id="@+id/sig"
+        android:layout_width="28dp"
+        android:layout_height="30dp"
+        android:contentDescription="Mes siguiente"
+        android:padding="5dp"
+        android:src="@drawable/widget_sig" />
+</LinearLayout>

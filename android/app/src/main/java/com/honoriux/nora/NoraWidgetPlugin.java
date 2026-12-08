@@ -19,6 +19,7 @@ public class NoraWidgetPlugin extends Plugin {
         WidgetDatos.guardar(getContext(), datos);
         WidgetTareas.actualizarTodos(getContext());
         WidgetMes.actualizarTodos(getContext());
+        WidgetGasto.actualizarTodos(getContext());
         call.resolve();
     }
 }

@@ -23,6 +23,9 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
+            <!-- Atajos al mantener pulsado el icono (Nueva tarea, Apuntar gasto, Calendario) -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+
         </activity>
 
         <provider
@@ -52,6 +55,28 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mes_info" />
         </receiver>
+
+        <receiver android:name=".WidgetGasto" android:label="@string/widget_gasto_nombre" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_gasto_info" />
+        </receiver>
+
+        <!-- «Apuntar gasto» en los ajustes rápidos (también con el móvil bloqueado) -->
+        <service
+            android:name=".GastoTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_gasto"
+            android:label="@string/widget_gasto_nombre"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+            <meta-data android:name="android.service.quicksettings.ACTIVE_TILE" android:value="false" />
+        </service>
     </application>
 
     <!-- Permissions -->

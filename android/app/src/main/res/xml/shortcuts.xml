@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Atajos al mantener pulsado el icono de Nora. Abren nora://… (abrirDesdeWidget en app.js) -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/atajo_tarea"
+        android:shortcutId="tarea"
+        android:shortcutShortLabel="@string/atajo_tarea">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="nora://nueva"
+            android:targetClass="com.honoriux.nora.MainActivity"
+            android:targetPackage="com.honoriux.nora" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/atajo_gasto"
+        android:shortcutId="gasto"
+        android:shortcutShortLabel="@string/atajo_gasto">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="nora://gasto"
+            android:targetClass="com.honoriux.nora.MainActivity"
+            android:targetPackage="com.honoriux.nora" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/atajo_calendario"
+        android:shortcutId="calendario"
+        android:shortcutShortLabel="@string/atajo_calendario">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="nora://calendario"
+            android:targetClass="com.honoriux.nora.MainActivity"
+            android:targetPackage="com.honoriux.nora" />
+    </shortcut>
+</shortcuts>

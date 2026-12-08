@@ -13,6 +13,7 @@ Casi todo lo que viene aquí lo explica también Nora, paso a paso y con enlaces
 | `app/` | La app (HTML, CSS, JS, iconos) | **Sí**, solo esta |
 | `app/widgets/` | El widget del iPhone (Scriptable) | Sí |
 | `app/acciones/` | Las GitHub Actions de los avisos, que Nora copia a tu repositorio de datos | Sí (sin datos ni claves) |
+| `android/` | La app de Android (Capacitor), con Nora dentro, para Google Play | No (se publica en Play) |
 | `tools/` | Generador de iconos | No |
 | `.github/workflows/pages.yml` | Publica `app/` en GitHub Pages en cada cambio | — |
 
@@ -183,3 +184,16 @@ Para saber qué versión tienes: ⚙️ **Configuración → Acerca de**. Si ya 
 Para regenerar los iconos: `python tools/generar_iconos.py`.
 
 Para probarla en el ordenador: `python -m http.server 8766 --directory app` y abre `http://localhost:8766`.
+
+### La app de Android (en preparación para Google Play)
+
+Es la misma Nora de `app/`, metida en una app con [Capacitor](https://capacitorjs.com/) (paquete `com.honoriux.nora`). No necesita GitHub ni nada que configurar:
+
+- **Datos**: en el Google Drive de cada uno, en una carpeta oculta que solo ve Nora (Configuración → Tus datos → Google Drive), con una copia cada mes.
+- **Aviso diario**: notificaciones del propio móvil, a la hora que elijas (Configuración → Avisos).
+- **Widgets**: Tareas y Calendario (el mes, con flechas para cambiar de mes), en tres tamaños, y «Apuntar gasto».
+- **Gasto con el móvil bloqueado**: el botón «Apuntar gasto» de los ajustes rápidos (desliza desde arriba → lápiz → añádelo).
+- **Atajos**: mantén pulsado el icono para crear una tarea, apuntar un gasto o ir al calendario.
+- Además: el botón «atrás» del sistema, una vibración corta al marcar algo como hecho y las copias, el CSV y «Compartir Nora» con el menú de compartir.
+
+Todo lo de Android en `app.js` va detrás de `NATIVO`, así que la web y el iPhone no cambian. Para compilarla hacen falta Node y Android Studio: `npm install`, `npx cap sync android` y, en `android/`, `gradlew assembleDebug`. Cada versión de Android se publica en Play aparte: los cambios de `app/` no llegan solos a los móviles con Android.

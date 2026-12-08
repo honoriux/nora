@@ -1,0 +1,9 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!-- Atajo del icono de Nora: el icono de lÃ­nea de Nora (IC de app.js), en el centro de la zona segura -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="27" android:translateY="27" android:scaleX="2.25" android:scaleY="2.25">
+        <path android:pathData="M6,5h12a2.5,2.5 0,0 1,2.5 2.5v10.5a2.5,2.5 0,0 1,-2.5 2.5h-12a2.5,2.5 0,0 1,-2.5 -2.5v-10.5a2.5,2.5 0,0 1,2.5 -2.5z" android:strokeColor="#6C63D9" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M3.5,10h17M8,3v4M16,3v4" android:strokeColor="#6C63D9" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+        <path android:pathData="M8,14h0.01M12,14h0.01M16,14h0.01M8,17.5h0.01M12,17.5h0.01" android:strokeColor="#6C63D9" android:strokeWidth="1.8" android:strokeLineCap="round" android:strokeLineJoin="round" />
+    </group>
+</vector>

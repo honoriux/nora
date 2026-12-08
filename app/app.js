@@ -5,12 +5,18 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.7';
+const APP_VERSION = 'panel-2026-12-08.8';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
 const NATIVO = !!window.Capacitor?.isNativePlatform?.();
 const Nativo = NATIVO ? window.Capacitor.Plugins : {};
+// Una vibración corta al marcar algo como hecho y al empezar a arrastrar (fuerte). En Android, la del sistema (Haptics);
+// en el navegador, la que haya (el iPhone no vibra desde la web).
+function vibrar(fuerte = false) {
+  if (NATIVO) Nativo.Haptics?.impact({ style: fuerte ? 'MEDIUM' : 'LIGHT' }).catch(() => { });
+  else navigator.vibrate?.(fuerte ? 15 : 8);
+}
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
 const $ = (s, r = document) => r.querySelector(s);
@@ -326,7 +332,7 @@ function completar(t) {
 function toggleTarea(t) {
   if (t.estado === 'hecha') { t.estado = 'pendiente'; save(); render(); return toast('Pendiente otra vez'); }
   const next = completar(t);
-  save(); render(); toast(next ? `Hecha · la siguiente, el ${fmtDia(next)}` : 'Hecha');
+  vibrar(); save(); render(); toast(next ? `Hecha · la siguiente, el ${fmtDia(next)}` : 'Hecha');
 }
 // Convierte las caducidades antiguas en tareas (mismo id, para que la sincronización no las duplique)
 function migrarCaducidades(d) {
@@ -1984,7 +1990,7 @@ const mainActions = {
   cerrarLista: () => { ui.lista = null; render(); window.scrollTo(0, 0); },
   nuevaLista: () => openListaForm(null),
   editLista: () => { const l = lista(ui.lista); if (l) openListaForm(l); },
-  toggleElemento: t => { const e = elemento(t.dataset.id); if (!e) return; e.hecho = !e.hecho; save(); render(); },
+  toggleElemento: t => { const e = elemento(t.dataset.id); if (!e) return; e.hecho = !e.hecho; if (e.hecho) vibrar(); save(); render(); },
   editElemento: t => { const e = elemento(t.dataset.id); if (e) openElementoForm(e); },
   toggleTachados: () => { ui.verTachados = !ui.verTachados; render(); },
   quitarTachados: () => {
@@ -2083,7 +2089,7 @@ document.addEventListener('pointerdown', ev => {
 function empezarArrastre(row, y0) {
   const filas = () => [...row.parentNode.children].filter(n => n.dataset?.oid && n.dataset.ogrp === row.dataset.ogrp);
   reordenando = { row, y: y0 }; sx = null;
-  row.classList.add('arrastrando'); navigator.vibrate?.(15);
+  row.classList.add('arrastrando'); vibrar(true);
   const mover = e => {
     const dy = e.clientY - reordenando.y;
     row.style.transform = `translateY(${dy}px)`;
@@ -2613,7 +2619,9 @@ function publicarWidgets() {
       if (info.cls || info.tareas.length || tu) dias[info.f] = [info.cls, info.tareas.length ? 1 : 0, tu?.color || ''];
     }
     const tareas = pendientes().map(t => ({ id: t.id, t: t.titulo, i: iconoTarea(t), f: t.fecha || null, h: t.hora || null, a: t.avisoDias ?? null, c: esCumple(t) ? 1 : 0 }));
-    const datos = { v: 1, tema: db.settings.theme || 'auto', col: coloresWidget(), desde: dayKey(desde), hasta: dayKey(hasta), dias, tareas };
+    // Para el widget «Apuntar gasto»: lo gastado este mes (solo lo enseña mientras sea este mes)
+    const g = Savey.resumenMes(), gastos = { mes: hoy().slice(0, 7), nombre: g.mes, gastado: g.gastado };
+    const datos = { v: 1, tema: db.settings.theme || 'auto', col: coloresWidget(), desde: dayKey(desde), hasta: dayKey(hasta), dias, tareas, gastos };
     Nativo.NoraWidget.actualizar({ datos: JSON.stringify(datos) }).catch(e => console.warn('Widgets', e));
   } catch (e) { console.warn('No se han podido actualizar los widgets', e); }
 }
@@ -2621,7 +2629,8 @@ function publicarWidgets() {
 async function probarAvisoNativo() {
   logicaAvisos = logicaAvisos || await import('./acciones/scripts/avisos-logica.mjs');
   const n = logicaAvisos.notificacion(syncPayload(db), hoy(), { prueba: true });
-  await Nativo.LocalNotifications.schedule({ notifications: [{ id: 99, title: n.title, body: n.body, largeBody: n.body, channelId: 'avisos' }] }); // sin «schedule»: sale al momento
+  // Sin «schedule»: sale al momento. isExactNotification: false también aquí, o el plugin abre antes «Alarmas y recordatorios»
+  await Nativo.LocalNotifications.schedule({ notifications: [{ id: 99, title: n.title, body: n.body, largeBody: n.body, channelId: 'avisos', isExactNotification: false }] });
 }
 if (NATIVO) {
   Nativo.LocalNotifications?.createChannel({ id: 'avisos', name: 'Aviso diario', description: 'Lo que toca cada día, a la hora que elijas', importance: 4 }).catch(() => { });
@@ -2991,7 +3000,11 @@ function pintarPista(k, enHoja = false) {
 // Configuración → Ayuda → Trucos: lo que no se ve a simple vista
 const TRUCOS = [
   ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su principio: Tareas a «Todas», Notas al resumen y Calendario y Gastos al mes actual.'],
-    ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del iPhone.']]],
+    ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del móvil.']]],
+  // Solo en Android: los widgets y los atajos del icono
+  ...(NATIVO ? [['En tu móvil', [['Widgets en la pantalla de inicio', 'Mantén pulsada la pantalla de inicio → Widgets → Nora: tus tareas, el calendario del mes (con flechas para cambiar de mes) y «Apuntar gasto», con lo gastado este mes.'],
+    ['Apunta un gasto con el móvil bloqueado', 'Baja el panel de arriba, toca el lápiz y añade «Apuntar gasto» de Nora a tus botones: un toque y estás en el gasto.'],
+    ['Mantén pulsado mi icono', 'Para crear una tarea, apuntar un gasto o ir al calendario sin pasar por Inicio.']]]] : []),
   ['Inicio', [['«+ Gasto» en la tarjeta de Gastos', 'Apuntas un gasto sin salir de Inicio.'], ['Notas y listas en Inicio', '«Mostrar en Inicio», en los tres puntos de una nota o al editar una lista.']]],
   ['Tareas', [['Desliza a los lados', 'Cambias entre Todas y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.'],
     ['Cumpleaños', 'Marca «Es un cumpleaños»: se repite cada año y te avisa una semana antes.'], ['«Avisar»', 'Eliges con cuántos días de antelación sale en Inicio.']]],
@@ -3145,7 +3158,8 @@ if (NATIVO) Nativo.App?.addListener('backButton', () => {
   Nativo.App.minimizeApp();
 });
 /* Android: al tocar un widget, Nora se abre en su sitio: nora://tareas, nora://calendario (el mes actual),
-   nora://tarea/<id> (esa tarea), nora://nueva (tarea nueva) y, desde el widget del mes, nora://dia/AAAA-MM-DD (ese
+   nora://tarea/<id> (esa tarea), nora://nueva (tarea nueva), nora://gasto (apuntar un gasto; con nueva y calendario,
+   los atajos del icono, res/xml/shortcuts.xml) y, desde el widget del mes, nora://dia/AAAA-MM-DD (ese
    día, como al tocarlo en Calendario → Mes) y nora://dia/AAAA-MM-DD/<id> (la tarea, sobre el mes de ese día, como al
    tocarla en la hoja del día). Con un poco de espera, para que no lo deshaga el «volver tras mucho rato» de
    visibilitychange, que llega casi a la vez. */
@@ -3157,18 +3171,20 @@ function abrirDesdeWidget(url) {
     if (que === 'calendario') Object.assign(ui, { tab: 'trabajo', vistaTrabajo: 'mes', calY: null });
     else if (dia) Object.assign(ui, { tab: 'trabajo', vistaTrabajo: 'mes', calY: dia.getFullYear(), calM: dia.getMonth() });
     else if (['tareas', 'tarea', 'nueva'].includes(que)) Object.assign(ui, { tab: 'tareas', filtroTareas: 'todas' });
+    else if (que === 'gasto') { Savey.reiniciar(); ui.tab = 'gastos'; }
     render(); window.scrollTo(0, 0);
     const x = que === 'tarea' ? tarea(decodeURIComponent(resto)) : dia && idDia ? tarea(decodeURIComponent(idDia)) : null;
     if (x) openTareaForm(x);
     else if (dia) openDia(f);
     if (que === 'nueva') openTareaForm(null);
+    if (que === 'gasto') Savey.nuevo();
   }, 300);
 }
 if (NATIVO) {
   Nativo.App?.addListener('appUrlOpen', e => abrirDesdeWidget(e.url));
   Nativo.App?.getLaunchUrl?.().then(r => abrirDesdeWidget(r?.url)).catch(() => { });
 }
-Savey.onCambio(() => scheduleSync()); // un gasto nuevo se sube con lo demás
+Savey.onCambio(() => { scheduleSync(); reprogramarAvisos(); }); // un gasto nuevo se sube con lo demás (y, en Android, al widget de gastos)
 Savey.migrarFinal().catch(() => { }).finally(() => syncNow());
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
 if (navigator.storage?.persist) navigator.storage.persist().catch(() => { });

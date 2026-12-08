@@ -4,6 +4,11 @@
     <string name="title_activity_main">Nora</string>
     <string name="package_name">com.honoriux.nora</string>
     <string name="custom_url_scheme">com.honoriux.nora</string>
+    <string name="atajo_tarea">Nueva tarea</string>
+    <string name="atajo_gasto">Apuntar gasto</string>
+    <string name="atajo_calendario">Calendario</string>
+    <string name="widget_gasto_nombre">Apuntar gasto</string>
+    <string name="widget_gasto_desc">Lo gastado este mes y un toque para apuntar un gasto</string>
     <string name="widget_tareas_nombre">Tareas</string>
     <string name="widget_tareas_desc">Lo vencido, lo de hoy y lo que se acerca</string>
     <string name="widget_mes_nombre">Calendario</string>

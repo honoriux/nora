@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(NoraGooglePlugin.class); // permiso de Google Drive (antes de super.onCreate, que carga los plugins)
         registerPlugin(NoraPlayPlugin.class); // ¿hay versión nueva en Google Play?
+        registerPlugin(NoraWidgetPlugin.class); // lo que enseñan los widgets
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
     }

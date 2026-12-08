@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.5';
+const APP_VERSION = 'panel-2026-12-08.6';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -2585,7 +2585,37 @@ async function programarAvisos() {
     if (lista.length) await LN.schedule({ notifications: lista });
   } catch (e) { console.warn('No se han podido programar los avisos', e); }
 }
-function reprogramarAvisos() { if (!NATIVO) return; clearTimeout(programarTimer); programarTimer = setTimeout(programarAvisos, 1500); }
+// También los widgets: lo que cambia los avisos cambia lo que enseñan
+function reprogramarAvisos() { if (!NATIVO) return; clearTimeout(programarTimer); programarTimer = setTimeout(() => { programarAvisos(); publicarWidgets(); }, 1500); }
+
+/* Widgets de Android (WidgetTareas y WidgetMes, en android/…/nora/). Nora les deja lo que necesitan ya calculado
+   (NoraWidgetPlugin lo guarda en el móvil) y ellos solo lo pintan, así las reglas están solo aquí:
+   - tareas: las pendientes, en el orden de Nora; el widget decide cada día cuáles salen, con las reglas de Inicio
+     (sin fecha, hasta el domingo o ya dentro de su aviso; los cumpleaños, solo dentro de su aviso).
+   - dias: el color de cada día (como infoDia) del mes pasado a 13 meses vista, si tiene tareas y el color de su turno.
+   - col: los colores de la paleta en claro y en oscuro; tema: el de Nora (auto = el del móvil). */
+function coloresWidget() {
+  const r = document.documentElement, antes = r.dataset.theme, out = {};
+  for (const th of ['light', 'dark']) {
+    r.dataset.theme = th; const cs = getComputedStyle(r);
+    out[th] = Object.fromEntries(['bg', 'card', 'text', 'muted', 'line', 'accent', 'red'].map(k => [k, cs.getPropertyValue('--' + k).trim()]));
+  }
+  if (antes == null) delete r.dataset.theme; else r.dataset.theme = antes;
+  return out;
+}
+function publicarWidgets() {
+  if (!NATIVO || !Nativo.NoraWidget) return;
+  try {
+    const h = new Date(), desde = new Date(h.getFullYear(), h.getMonth() - 1, 1), hasta = new Date(h.getFullYear(), h.getMonth() + 14, 0), dias = {};
+    for (let d = new Date(desde); d <= hasta; d.setDate(d.getDate() + 1)) {
+      const info = infoDia(dayKey(d)), tu = cal().turnos ? turnoDe(info.f) : null;
+      if (info.cls || info.tareas.length || tu) dias[info.f] = [info.cls, info.tareas.length ? 1 : 0, tu?.color || ''];
+    }
+    const tareas = pendientes().map(t => ({ id: t.id, t: t.titulo, i: iconoTarea(t), f: t.fecha || null, h: t.hora || null, a: t.avisoDias ?? null, c: esCumple(t) ? 1 : 0 }));
+    const datos = { v: 1, tema: db.settings.theme || 'auto', col: coloresWidget(), desde: dayKey(desde), hasta: dayKey(hasta), dias, tareas };
+    Nativo.NoraWidget.actualizar({ datos: JSON.stringify(datos) }).catch(e => console.warn('Widgets', e));
+  } catch (e) { console.warn('No se han podido actualizar los widgets', e); }
+}
 // «Ver cómo se ve»: el aviso de hoy, ya (aunque no haya nada)
 async function probarAvisoNativo() {
   logicaAvisos = logicaAvisos || await import('./acciones/scripts/avisos-logica.mjs');
@@ -2594,7 +2624,7 @@ async function probarAvisoNativo() {
 }
 if (NATIVO) {
   Nativo.LocalNotifications?.createChannel({ id: 'avisos', name: 'Aviso diario', description: 'Lo que toca cada día, a la hora que elijas', importance: 4 }).catch(() => { });
-  setTimeout(programarAvisos, 1000);
+  setTimeout(() => { programarAvisos(); publicarWidgets(); }, 1000);
 }
 
 /* Buzón del atajo de gastos: al sincronizar, Nora lee ella misma lo que haya en entradas/ y lo apunta en el acto (la
@@ -3113,6 +3143,25 @@ if (NATIVO) Nativo.App?.addListener('backButton', () => {
   if (ui.tab !== 'home') return mainActions.tab({ dataset: { tab: 'home' } });
   Nativo.App.minimizeApp();
 });
+/* Android: al tocar un widget, Nora se abre en su sitio: nora://tareas, nora://calendario (el mes actual),
+   nora://tarea/<id> (esa tarea) y nora://nueva (tarea nueva). Con un poco de espera, para que no lo deshaga
+   el «volver tras mucho rato» de visibilitychange, que llega casi a la vez. */
+function abrirDesdeWidget(url) {
+  const m = /^nora:\/\/([a-z]+)\/?(.*)$/.exec(url || ''); if (!m || $('#intro')) return;
+  const [, que, id] = m;
+  setTimeout(() => {
+    while (sheets.length) closeSheet();
+    if (que === 'calendario') Object.assign(ui, { tab: 'trabajo', vistaTrabajo: 'mes', calY: null });
+    else if (['tareas', 'tarea', 'nueva'].includes(que)) Object.assign(ui, { tab: 'tareas', filtroTareas: 'todas' });
+    render(); window.scrollTo(0, 0);
+    if (que === 'tarea') { const x = tarea(decodeURIComponent(id)); if (x) openTareaForm(x); }
+    if (que === 'nueva') openTareaForm(null);
+  }, 300);
+}
+if (NATIVO) {
+  Nativo.App?.addListener('appUrlOpen', e => abrirDesdeWidget(e.url));
+  Nativo.App?.getLaunchUrl?.().then(r => abrirDesdeWidget(r?.url)).catch(() => { });
+}
 Savey.onCambio(() => scheduleSync()); // un gasto nuevo se sube con lo demás
 Savey.migrarFinal().catch(() => { }).finally(() => syncNow());
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);

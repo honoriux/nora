@@ -4,4 +4,8 @@
     <string name="title_activity_main">Nora</string>
     <string name="package_name">com.honoriux.nora</string>
     <string name="custom_url_scheme">com.honoriux.nora</string>
+    <string name="widget_tareas_nombre">Tareas</string>
+    <string name="widget_tareas_desc">Lo vencido, lo de hoy y lo que se acerca</string>
+    <string name="widget_mes_nombre">Calendario</string>
+    <string name="widget_mes_desc">El mes, con festivos, días libres y tareas</string>
 </resources>

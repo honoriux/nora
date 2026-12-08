@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Marca de color a la izquierda de cada tarea del widget (teñida: rojo si está vencida) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFFF" />
+    <corners android:radius="2dp" />
+    <size android:width="4dp" android:height="18dp" />
+</shape>

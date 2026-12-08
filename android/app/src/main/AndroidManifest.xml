@@ -34,6 +34,24 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- Widgets de la pantalla de inicio (lo que enseñan lo deja Nora con NoraWidgetPlugin) -->
+        <receiver android:name=".WidgetTareas" android:label="@string/widget_tareas_nombre" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_tareas_info" />
+        </receiver>
+
+        <receiver android:name=".WidgetMes" android:label="@string/widget_mes_nombre" android:exported="false">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_mes_info" />
+        </receiver>
     </application>
 
     <!-- Permissions -->

@@ -125,6 +125,13 @@ Paso más del workflow de avisos de `panel-data` (cada hora, `if: always()`), y 
 - Los recurrentes se generan al abrir Nora, al volver a ella y al sincronizar, desde el principio del día que toca (`r.next` lleva las 12:00, pero se compara solo el día local), con id determinista (`<idRecurrente>_<fecha>`): SaveyCustom y Panel pueden funcionar a la vez sobre `savey-data` sin duplicar nada.
 - SaveyCustom está desinstalada y no recibe los gastos; su código (`honoriux/savey`) se conserva para el futuro y `savey-data`, como archivo.
 
+## Android (Google Play, en preparación)
+App híbrida con **Capacitor 9** (paquete `com.honoriux.nora`, para siempre): `package.json`, `capacitor.config.json` (`webDir: app`) y la carpeta `android/` en este mismo repositorio. Nora va **dentro de la app** (se copia `app/` al compilar), no se carga desde Pages: cada versión de Android se publica en Play aparte; el iPhone sigue igual. Plan y fases en la memoria (`nora-android`).
+- Todo lo de Android va detrás de `NATIVO` (`window.Capacitor.isNativePlatform()`, arriba de `app.js`; los plugins en `Nativo`): en la web y el iPhone es siempre `false` y su camino no cambia. Probar siempre en las dos.
+- En Android: `esInstalada()` es verdad (sin pantalla de instalar ni modo web), sin service worker (si quedara uno se da de baja y recarga), sin el apartado Avanzado (GitHub, avisos, WhatsApp, iPhone) ni la diapositiva «Y si quieres más», la versión dice «Se actualiza desde Google Play», «atrás» del sistema (`backButton`: hoja → lista → Inicio → segundo plano), iconos de las barras según el tema (`SystemBars` en `applyTheme`), y copias, CSV y «Compartir Nora» con el menú de compartir (`guardarArchivoNativo`, también desde `savey.js`; plugins `@capacitor/filesystem` y `@capacitor/share`).
+- Icono adaptativo y pantalla de arranque generados desde `app/icons/icon-512.png` (fondo `#1E1B3A`, en `android/app/src/main/res`).
+- Compilar: `npx cap sync android` y `android\gradlew.bat assembleDebug` con `JAVA_HOME` = `C:\Program Files\Android\Android Studio\jbr` (Gradle descarga solo el Java 21 que piden los plugins, foojay en `settings.gradle`; `android/local.properties`, fuera de git, apunta al SDK). Instalar en el Galaxy A25 de Álvaro por wifi con `adb` (depuración inalámbrica: el puerto cambia al reiniciar) y depurar la WebView con `adb forward tcp:9222 localabstract:webview_devtools_remote_<pid>`.
+
 ## Reglas de trabajo
 - Responder siempre en español.
 - Primero el plan, luego un cambio cada vez. Explica cada cambio en una frase.

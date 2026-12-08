@@ -770,6 +770,7 @@ function pickFile(accept, cb) {
   inp.click();
 }
 async function shareOrDownload(text, name, mime) {
+  if (window.Capacitor?.isNativePlatform?.()) return guardarArchivoNativo(text, name); // Android (en app.js)
   const file = new File([text], name, { type: mime });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return true; }

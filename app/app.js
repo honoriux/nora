@@ -5,8 +5,12 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.2';
+const APP_VERSION = 'panel-2026-12-08.3';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
+/* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
+   que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
+const NATIVO = !!window.Capacitor?.isNativePlatform?.();
+const Nativo = NATIVO ? window.Capacitor.Plugins : {};
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
 const $ = (s, r = document) => r.querySelector(s);
@@ -1611,7 +1615,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
       <button class="set-row" data-act="vacSetup"><span class="ic">${IC.vacaciones}</span><span class="t">Gestión de vacaciones<div class="small">Pedir días y ver cuántos te quedan</div></span><span class="switch ${vacOn() ? 'on' : ''}"></span></button>
       <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
-      ${sync?.token ? avanzado() : ''}
+      ${sync?.token && !NATIVO ? avanzado() : ''}
       <div class="set-h">Tus datos</div>
       <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Hacer una copia de seguridad<div class="small">Un archivo con todo${st.lastBackup ? ' · la última, ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
       <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar una copia</span>›</button>
@@ -1620,12 +1624,12 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <button class="set-row" data-act="presentacion"><span class="ic">${IC.presentacion}</span><span class="t">Ver la presentación</span>›</button>
       <button class="set-row" data-act="trucos"><span class="ic">${IC.trucos}</span><span class="t">Trucos<div class="small">Lo que no se ve a simple vista</div></span>›</button>
       <button class="set-row" data-act="pistas"><span class="ic">${IC.pistas}</span><span class="t">Volver a ver las pistas<div class="small">Salen otra vez la primera vez que entres en cada pantalla</div></span></button>
-      ${sync?.token ? '' : `<button class="set-h set-fold ${verAvanzado ? 'open' : ''}" data-act="verAvanzado">Avanzado${I.down}</button>
+      ${sync?.token || NATIVO ? '' : `<button class="set-h set-fold ${verAvanzado ? 'open' : ''}" data-act="verAvanzado">Avanzado${I.down}</button>
         ${verAvanzado ? `<p class="small" style="margin:0 2px 6px">Para guardar tus datos en la nube, usarlos en varios dispositivos y recibir avisos hace falta una cuenta gratis de GitHub. Sin ella, Nora funciona igual en este dispositivo.</p>
           <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Paso a paso, desde cero</div></span>›</button>${avanzado()}`
           : '<p class="small" style="margin:0 2px">Nube, varios dispositivos y avisos.</p>'}`}
       <div class="set-h">Acerca de</div>
-      <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
+      <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${NATIVO ? 'Se actualiza desde Google Play' : nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
       <button class="set-row" data-act="compartir"><span class="ic">${IC.compartir}</span><span class="t">Compartir Nora<div class="small">Lleva Nora a más personas</div></span>›</button>
       <a class="set-row" href="mailto:alvarohn2037@gmail.com?subject=Nora"><span class="ic">${IC.correo}</span><span class="t">¿Algún problema o una idea?<div class="small">Escríbeme</div></span>›</a>
@@ -1650,6 +1654,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       turnosSetup: () => openAjustesTurnos(),
       compartir: async () => {
         const url = 'https://honoriux.github.io/nora/';
+        if (NATIVO) { try { await Nativo.Share.share({ title: 'Nora', text: 'Nora: tus tareas, notas, calendario y gastos en una sola app.', url }); } catch (e) { } return; }
         if (navigator.share) { try { await navigator.share({ title: 'Nora', text: 'Nora: tus tareas, notas, calendario y gastos en una sola app.', url }); } catch (e) { } return; }
         try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch (e) { prompt('Copia el enlace:', url); }
       },
@@ -1753,7 +1758,7 @@ const idDispositivo = () => {
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 const deB64u = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - s.length % 4) % 4)), c => c.charCodeAt(0));
 const pushPosible = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const esInstalada = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const esInstalada = () => NATIVO || matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const esIOS = () => /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 /* Instalar Nora. En iPhone y iPad, Safari borra lo guardado por una web si pasan 7 días sin abrirla; instalada en la
    pantalla de inicio, no. Por eso en iOS sin instalar sale un aviso en Inicio (se puede posponer una semana). En Chrome
@@ -1870,7 +1875,17 @@ function pickFile(accept, cb) {
   inp.onchange = () => { const f = inp.files[0]; if (!f) return; const r = new FileReader(); r.onload = () => cb(String(r.result), f.name); r.readAsText(f, 'utf-8'); };
   inp.click();
 }
+// Android no tiene descargas: el archivo se guarda un momento en la app y se abre el menú de compartir (Drive, Archivos,
+// correo…). También lo usa savey.js (CSV y copias de Gastos).
+async function guardarArchivoNativo(text, name) {
+  try {
+    const { uri } = await Nativo.Filesystem.writeFile({ path: name, data: text, directory: 'CACHE', encoding: 'utf8' });
+    await Nativo.Share.share({ title: name, files: [uri] });
+    return true;
+  } catch (e) { if (/cancel/i.test(e?.message || '')) return false; alert('No se ha podido guardar: ' + (e?.message || e)); return false; }
+}
 async function shareOrDownload(text, name, mime) {
+  if (NATIVO) return guardarArchivoNativo(text, name);
   const file = new File([text], name, { type: mime });
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], title: name }); return true; }
@@ -2084,6 +2099,8 @@ function applyTheme() {
   if (pal === 'indigo') delete html.dataset.paleta; else html.dataset.paleta = pal;
   // La barra del navegador / del iPhone, del color de fondo de la paleta
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--bg').trim() || '#f2f1f7';
+  // Android: los iconos de la barra de estado y de navegación, claros sobre el tema oscuro y oscuros sobre el claro
+  if (NATIVO) { const osc = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); Nativo.SystemBars?.setStyle({ style: osc ? 'DARK' : 'LIGHT' }).catch(() => { }); }
 }
 
 /* ---------------- Sincronización con un repositorio privado de GitHub (copiado y adaptado de Savey) ----------------
@@ -2562,8 +2579,8 @@ function openPresentacion(completa = false) {
     ...(web ? [] : sync?.token ? !esInstalada() ? [] : [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
       'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Avisos.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
       'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (en Configuración): yo te lo recuerdo.'],
-      [`<div class="in-extra">${[[IC.sync, 'En la nube y en todos tus dispositivos'], [IC.notif, 'Notificaciones cada mañana'], [IC.whatsapp, 'Y hasta un WhatsApp']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
-        'Y si quieres más', 'Con algo de configuración extra (una cuenta gratis de GitHub) puedo guardar tus datos en la nube, tenerlos iguales en todos tus dispositivos y avisarte cada mañana. Tienes la guía en Configuración → Avanzado.']]),
+      ...(NATIVO ? [] : [[`<div class="in-extra">${[[IC.sync, 'En la nube y en todos tus dispositivos'], [IC.notif, 'Notificaciones cada mañana'], [IC.whatsapp, 'Y hasta un WhatsApp']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
+        'Y si quieres más', 'Con algo de configuración extra (una cuenta gratis de GitHub) puedo guardar tus datos en la nube, tenerlos iguales en todos tus dispositivos y avisarte cada mañana. Tienes la guía en Configuración → Avanzado.']])]),
     // Instalar, al final (antes de «Todo listo»): sin instalar, «Te aviso yo» no sale, porque desde el navegador no puedo avisar
     ...(esInstalada() || web ? [] : [[pasosInstalar(),
       'Por último, instálame', (esIOS() ? 'Desde la pantalla de inicio funciono como una app y tus datos se quedan guardados: en el navegador, si pasas una semana sin entrar, puede borrar lo que apuntes.' : 'Instalada, me abres desde mi icono como cualquier app, sin las barras del navegador.') + (sync?.token ? ' Y así, además, puedo avisarte cada mañana con una notificación.' : '')]]),
@@ -2842,6 +2859,15 @@ document.addEventListener('visibilitychange', () => {
   buscarVersionNueva();
 });
 window.addEventListener('online', () => syncNow());
+/* Android: el botón o gesto de «atrás» del sistema. Cierra la hoja de arriba, sale de la lista abierta, vuelve a Inicio
+   y, desde Inicio, deja Nora en segundo plano (como cualquier app). Con la presentación delante no hace nada. */
+if (NATIVO) Nativo.App?.addListener('backButton', () => {
+  if ($('#intro')) return;
+  if (sheets.length) return sheets[sheets.length - 1].close();
+  if (ui.tab === 'listas' && ui.lista) return mainActions.cerrarLista();
+  if (ui.tab !== 'home') return mainActions.tab({ dataset: { tab: 'home' } });
+  Nativo.App.minimizeApp();
+});
 Savey.onCambio(() => scheduleSync()); // un gasto nuevo se sube con lo demás
 Savey.migrarFinal().catch(() => { }).finally(() => syncNow());
 matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme);
@@ -2861,7 +2887,9 @@ function buscarVersionNueva() {
   if (recargarPendiente) return recargarSiSePuede();
   navigator.serviceWorker?.getRegistration().then(reg => reg?.update()).catch(() => { });
 }
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+// En Android no hace falta service worker (los ficheros ya van dentro de la app): si quedara uno, serviría una versión vieja
+if (NATIVO && navigator.serviceWorker?.controller) navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))).then(() => location.reload()).catch(() => { });
+if ('serviceWorker' in navigator && location.protocol !== 'file:' && !NATIVO) { // en Android, Nora va dentro de la app y se actualiza desde Google Play
   const habiaControl = !!navigator.serviceWorker.controller; // la primera instalación no necesita recargar
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (habiaControl) { recargarPendiente = true; recargarSiSePuede(); } });
   navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => reg.update()).catch(() => { });

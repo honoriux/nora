@@ -13,3 +13,9 @@ copias/
 
 # Ajustes locales de Claude
 .claude/settings.local.json
+
+# Android (Capacitor)
+node_modules/
+*.jks
+*.keystore
+keystore.properties

@@ -1,0 +1,8 @@
+{
+  "appId": "com.honoriux.nora",
+  "appName": "Nora",
+  "webDir": "app",
+  "android": {
+    "allowMixedContent": false
+  }
+}

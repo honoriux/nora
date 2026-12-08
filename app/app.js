@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.4';
+const APP_VERSION = 'panel-2026-12-08.5';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -80,7 +80,7 @@ function normalize() {
     ? { nacionales: true, autonomicos: true, sitio: 'sevilla', modo: 'bolsa' } : { nacionales: true, autonomicos: false, sitio: 'madrid', modo: 'fecha', empresa: false };
 }
 // Guarda un cambio hecho en este dispositivo: marca qué registros cambiaron (para sincronizar) y guarda.
-function save() { stamp(); saveRaw(); scheduleSync(); }
+function save() { stamp(); saveRaw(); scheduleSync(); reprogramarAvisos(); }
 function saveRaw() {
   try { localStorage.setItem(KEY, JSON.stringify({ ...db, gastos: undefined })); } // los gastos los guarda Savey
   catch (e) { alert('No se pudieron guardar los datos: ' + e.message); }
@@ -426,7 +426,7 @@ function openTareaForm(existing, preset = {}) {
         <button class="set-row" data-act="cumple"><span class="t">🎂 Es un cumpleaños</span><span class="switch ${f.tipo === 'cumple' ? 'on' : ''}"></span></button>
         <div class="frow"><span>Avisar</span><span class="v" data-aviso-v>${avisoX ? textoAvisoX() : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
         ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}" placeholder="Ej. 60"></div>` : ''}`
-        : `<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o ${sync?.token ? 'que te avise' : 'verla en Inicio'} con antelación.</div>`}
+        : `<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o ${avisaYa() ? 'que te avise' : 'verla en Inicio'} con antelación.</div>`}
       ${ambitosOn() && f.tipo !== 'cumple' ? `<div class="field"><label>Ámbito</label>${seg('ambito', AMBITOS)}</div>` : ''}
       <textarea class="note" rows="2" placeholder="Notas..." data-input="notas">${esc(f.notas)}</textarea>
       ${isEdit ? (existing.estado === 'hecha' ? '<button class="btn ghost" style="width:100%" data-act="toggle">Volver a marcar como pendiente</button>'
@@ -1619,6 +1619,8 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <button class="set-row" data-act="vacSetup"><span class="ic">${IC.vacaciones}</span><span class="t">Gestión de vacaciones<div class="small">Pedir días y ver cuántos te quedan</div></span><span class="switch ${vacOn() ? 'on' : ''}"></span></button>
       <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
       ${sync?.token && !NATIVO ? avanzado() : ''}
+      ${NATIVO ? `<div class="set-h">Avisos</div>
+      <button class="set-row" data-act="avisosSetup"><span class="ic">${IC.notif}</span><span class="t">Aviso diario<div class="small">${avisosNativos() ? `Cada día a las ${horaTxt(db.avisos.hora)}` : 'Desactivado'}</div></span>›</button>` : ''}
       <div class="set-h">Tus datos</div>
       ${NATIVO ? `<button class="set-row" data-act="driveSetup"><span class="ic">${IC.sync}</span><span class="t">Google Drive<div class="small">${esc(driveStatus())}</div></span>›</button>` : ''}
       <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Hacer una copia de seguridad<div class="small">Un archivo con todo${st.lastBackup ? ' · la última, ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
@@ -1715,13 +1717,14 @@ function openAvisos() {
     const actions = sync?.token ? `https://github.com/${encodeURIComponent(sync.owner)}/${encodeURIComponent(sync.repo)}/actions` : '';
     return `<div class="${e.nivel === 'ok' ? 'small' : 'banner'}" style="margin:10px 0">${e.nivel === 'ok' ? '' : '⚠️ '}<span>${esc(e.texto)}${e.nivel !== 'ok' && actions ? ` Mira el registro en <a href="${actions}" target="_blank" rel="noopener">Actions de ${esc(sync.repo)}</a>.` : ''}</span></div>`;
   };
-  openSheet({
+  const s = openSheet({
     cls: 'full',
     render: () => `${head('Aviso diario')}
-      <p class="small">Cada día, a la hora que elijas, te llega un aviso con lo que toca: como notificación y, si lo configuras, también por WhatsApp.</p>
-      ${estado()}
+      <p class="small">${NATIVO ? 'Cada día, a la hora que elijas, te aviso con una notificación de lo que toca. Si no hay nada, no te molesto.' : 'Cada día, a la hora que elijas, te llega un aviso con lo que toca: como notificación y, si lo configuras, también por WhatsApp.'}</p>
+      ${NATIVO ? `<button class="set-row" data-act="notifNativo"><span class="ic">${IC.notif}</span><span class="t">Notificaciones<div class="small">${permisoNotif === 'denied' ? '<span class="red">Bloqueadas: dales permiso en Ajustes del móvil → Aplicaciones → Nora → Notificaciones</span>' : avisosNativos() ? 'Activadas en este móvil' : 'Desactivadas'}</div></span><span class="switch ${avisosNativos() && permisoNotif === 'granted' ? 'on' : ''}"></span></button>
+        ${avisosNativos() && permisoNotif === 'granted' ? '<button class="set-row" data-act="probarNativo"><span class="t">Ver cómo se ve<div class="small">Te llega ahora el aviso de hoy</div></span>›</button>' : ''}` : estado()}
       <div class="frow"><span>Hora</span><span class="v">${horaTxt(f.hora)} ›</span><select class="overlay" data-on="hora">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === f.hora ? 'selected' : ''}>${horaTxt(h)}</option>`).join('')}</select></div>
-      <p class="small">GitHub suele lanzarlo con unos minutos de retraso. Si un intento falla, lo repite cada hora ese mismo día.</p>
+      <p class="small">${NATIVO ? 'Puede llegar con unos minutos de margen.' : 'GitHub suele lanzarlo con unos minutos de retraso. Si un intento falla, lo repite cada hora ese mismo día.'}</p>
       <div class="seg lg" style="margin:10px 0">${Object.entries(MODOS_AVISO).map(([k, m]) => `<button class="${f.modo === k ? 'on' : ''}" data-act="modo" data-m="${k}">${m.n}</button>`).join('')}</div>
       <p class="small">${MODOS_AVISO[f.modo].d}</p>
       ${f.modo === 'personalizado' ? `
@@ -1732,6 +1735,12 @@ function openAvisos() {
       <p class="small">${f.sinFecha === 'nunca' ? 'Las tareas sin fecha no salen en el mensaje.' : `Al final del mensaje, ${f.sinFecha === 'lunes' ? 'los lunes' : 'cada día'}, para que no se te olviden. Si las hay, ese día llega el mensaje aunque no haya nada más.`}</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
+      notifNativo: async (t, s) => {
+        try { if (avisosNativos() && permisoNotif === 'granted') { await desactivarAvisosNativos(); toast('Avisos desactivados'); } else { await activarAvisosNativos(); toast('Avisos activados'); } }
+        catch (e) { alert(e.message || String(e)); }
+        s.refresh(); render(); sheets.forEach(x => x.live && x.refreshLive());
+      },
+      probarNativo: () => probarAvisoNativo().catch(e => alert(e.message || String(e))),
       modo: (t, s) => { f.modo = t.dataset.m; s.refresh(); },
       sinFecha: (t, s) => { f.sinFecha = t.value; s.refresh(); },
       hitos: t => f.hitosTxt = t.value,
@@ -1746,6 +1755,7 @@ function openAvisos() {
       },
     },
   });
+  if (NATIVO) leerPermisoNotif().then(() => sheets.includes(s) && s.refresh());
 }
 
 /* ---------------- Notificaciones (Web Push) ----------------
@@ -2254,6 +2264,7 @@ function applyRemote(newDb) {
   if (newDb.gastos) Savey.aplicar(newDb.gastos);
   db = { ...newDb, settings: db.settings }; normalize(); conGastos(); saveRaw();
   if (actualizarNoLab()) save();
+  if (changed) reprogramarAvisos(); // lo que llega de otro dispositivo también cambia los avisos de este
   return changed;
 }
 /* Atajo de gastos (Atajos de iOS, sin Scriptable): lee categorias.txt del repositorio de datos (las categorías de gasto,
@@ -2533,6 +2544,59 @@ function openCopiasDrive() {
   buscarDrive("name contains 'copia-'").then(l => files = l.sort((a, b) => b.name.localeCompare(a.name))).catch(e => error = e.message).finally(() => sheets.includes(s) && s.refresh());
 }
 
+/* ---------------- Avisos en Android (notificaciones del propio móvil) ----------------
+   En la app de Android el aviso diario no lo manda GitHub: Nora deja programadas en el móvil las notificaciones de los
+   próximos DIAS_AVISOS días, cada una con lo que tocará ese día según los datos de ahora, con la misma lógica que la
+   Action (acciones/scripts/avisos-logica.mjs, notificacion()). Se rehacen cada vez que cambia algo (save), al abrir y
+   al volver a Nora. Sin hora exacta (Play solo da ese permiso a las apps de alarmas): pueden llegar con unos minutos de
+   margen. panel.avisos.nativo = 'si' | 'no' en este dispositivo (sin valor: aún no se ha preguntado). */
+// var (no const/let): save() y render() pueden llamar a esto al arrancar, antes de llegar a estas líneas
+var AVISOS_NATIVO_KEY = 'panel.avisos.nativo', DIAS_AVISOS = 30;
+function avisosNativos() { try { return NATIVO && localStorage.getItem(AVISOS_NATIVO_KEY) === 'si'; } catch (e) { return false; } }
+function avisaYa() { return !!sync?.token || avisosNativos(); } // ¿puede Nora avisar? (para los textos: «te aviso» o «lo verás en Inicio»)
+var permisoNotif = null, logicaAvisos = null, programarTimer = null;
+async function leerPermisoNotif() {
+  try { permisoNotif = (await Nativo.LocalNotifications.checkPermissions()).display; } catch (e) { permisoNotif = 'denied'; }
+  return permisoNotif;
+}
+async function activarAvisosNativos() {
+  try { permisoNotif = (await Nativo.LocalNotifications.requestPermissions()).display; } catch (e) { permisoNotif = 'denied'; }
+  if (permisoNotif !== 'granted') { localStorage.setItem(AVISOS_NATIVO_KEY, 'no'); throw new Error('Sin permiso no puedo avisarte. Puedes darlo en Ajustes del móvil → Aplicaciones → Nora → Notificaciones.'); }
+  localStorage.setItem(AVISOS_NATIVO_KEY, 'si');
+  await programarAvisos();
+}
+function desactivarAvisosNativos() { localStorage.setItem(AVISOS_NATIVO_KEY, 'no'); return programarAvisos(); }
+async function programarAvisos() {
+  if (!NATIVO) return;
+  const LN = Nativo.LocalNotifications;
+  try {
+    const pend = (await LN.getPending()).notifications || [];
+    if (pend.length) await LN.cancel({ notifications: pend.map(n => ({ id: n.id })) });
+    if (!avisosNativos() || await leerPermisoNotif() !== 'granted') return;
+    logicaAvisos = logicaAvisos || await import('./acciones/scripts/avisos-logica.mjs');
+    const datos = syncPayload(db), hora = db.avisos.hora ?? 7, ahora = new Date(), lista = [];
+    for (let i = 0; i < DIAS_AVISOS; i++) {
+      const at = new Date(ahora.getFullYear(), ahora.getMonth(), ahora.getDate() + i, hora, 0, 0);
+      if (at <= ahora) continue; // el de hoy, si ya pasó la hora, no se manda tarde
+      const n = logicaAvisos.notificacion(datos, dayKey(at));
+      // isExactNotification: false, o el plugin abre la pantalla de «Alarmas y recordatorios» para pedir la hora exacta
+      if (n) lista.push({ id: 100 + i, title: n.title, body: n.body, largeBody: n.body, channelId: 'avisos', isExactNotification: false, schedule: { at, allowWhileIdle: true } });
+    }
+    if (lista.length) await LN.schedule({ notifications: lista });
+  } catch (e) { console.warn('No se han podido programar los avisos', e); }
+}
+function reprogramarAvisos() { if (!NATIVO) return; clearTimeout(programarTimer); programarTimer = setTimeout(programarAvisos, 1500); }
+// «Ver cómo se ve»: el aviso de hoy, ya (aunque no haya nada)
+async function probarAvisoNativo() {
+  logicaAvisos = logicaAvisos || await import('./acciones/scripts/avisos-logica.mjs');
+  const n = logicaAvisos.notificacion(syncPayload(db), hoy(), { prueba: true });
+  await Nativo.LocalNotifications.schedule({ notifications: [{ id: 99, title: n.title, body: n.body, largeBody: n.body, channelId: 'avisos' }] }); // sin «schedule»: sale al momento
+}
+if (NATIVO) {
+  Nativo.LocalNotifications?.createChannel({ id: 'avisos', name: 'Aviso diario', description: 'Lo que toca cada día, a la hora que elijas', importance: 4 }).catch(() => { });
+  setTimeout(programarAvisos, 1000);
+}
+
 /* Buzón del atajo de gastos: al sincronizar, Nora lee ella misma lo que haya en entradas/ y lo apunta en el acto (la
    Action de panel-data tarda unos 15 s en arrancar). Usa el mismo id que la Action (Savey.desdeBuzon), así que cuando
    esta lo procese después no se duplica: solo borra el fichero. Lo que Nora no entiende se queda para la Action. */
@@ -2675,7 +2739,7 @@ function saludoInicio(lista) {
   else if (deHoy.length) { e = 'hola'; sub = `Hoy tienes ${plural(deHoy.length, 'cosa', 'cosas')}${resto ? ` y ${plural(resto, 'más se acerca', 'más se acercan')}` : ''}.`; }
   else if (resto) { e = 'hola'; sub = `Hoy no tienes nada; ${resto === 1 ? 'hay 1 cosa a la vista' : `hay ${resto} cosas a la vista`}.`; }
   else if (hechasHoy) { e = 'bien'; sub = '¡Todo hecho! Disfruta del día.'; }
-  else { e = 'zzz'; sub = sync?.token ? 'Nada pendiente. Te aviso si algo se acerca.' : 'Nada pendiente. Cuando algo se acerque, lo verás aquí.'; }
+  else { e = 'zzz'; sub = avisaYa() ? 'Nada pendiente. Te aviso si algo se acerca.' : 'Nada pendiente. Cuando algo se acerque, lo verás aquí.'; }
   const saludo = hora >= 6 && hora < 14 ? 'Buenos días' : hora >= 14 && hora < 21 ? 'Buenas tardes' : 'Buenas noches';
   return `<div class="saludo">${avatarNora(e)}<div><div class="serif st">${saludo}${nombre ? ', ' + esc(nombre) : ''}</div><div class="small">${sub}</div></div></div>`;
 }
@@ -2722,13 +2786,13 @@ function openPresentacion(completa = false) {
   for (let d = 1; d <= 31; d++) { const dw = (d + 1) % 7; calHtml += `<div class="d ${marca[d] || (dw === 6 || dw === 0 ? 'fin' : '')} ${d === 4 ? 'hoy' : ''} ${[10, 19].includes(d) ? 'conTareas' : ''}">${d}</div>`; }
   calHtml += [1, 2, 3].map((d, i) => `<div class="d otro ${i ? 'fin' : 'nac'}">${d}</div>`).join('');
   const S = [
-    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus notas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, web ? '' : `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`
+    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus notas, tus días libres y tus gastos, y ${sync?.token || NATIVO ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, web ? '' : `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`
       // Android: quien reinstala Nora o estrena móvil recupera lo suyo de Google Drive sin buscarlo en Configuración
       + (NATIVO && !drive?.activa ? '<button class="in-recuperar" data-in="recuperar">¿Ya usabas Nora? <b>Recupera tus datos de Google Drive</b></button>' : '')],
     ...(corta ? [] : [[`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
-      'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
+      'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token || NATIVO ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
     [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>')}</div>`,
-      'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token ? 'que te avise' : 'verla en Inicio'}.`],
+      'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token || NATIVO ? 'que te avise' : 'verla en Inicio'}.`],
     [`<div class="in-dos"><div class="in-mock in-nota"><div class="serif in-t">🍳 Lentejas</div><p>Para 4 personas</p><p>300 g de lentejas, 1 chorizo, 2 zanahorias y un pimiento</p><p class="in-link">recetas.es/lentejas</p></div>
       <div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}</div></div>`,
       'Notas y listas', 'Para lo que no es una tarea: una receta, en una nota, y la compra, en una lista.'],
@@ -2737,7 +2801,12 @@ function openPresentacion(completa = false) {
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
       'Y tus gastos', 'Lleva un control de tus gastos y verás de un vistazo cuánto ahorras y en qué se va.']]),
     ...(web ? [] : sync?.token ? !esInstalada() ? [] : [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
-      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Avisos.']] : [NATIVO ? [`<div class="in-extra">${[[IC.sync, 'En tu Google Drive'], [IC.perfil, 'Con tu cuenta de siempre'], [IC.copias, 'Y una copia cada mes']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
+      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Avisos.']] : [
+      // Android: los avisos son del propio móvil, para todos; el permiso se pide aquí, con su explicación delante
+      ...(NATIVO ? [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
+        'Te aviso yo', 'Cada mañana, una notificación con lo que toca. Si no hay nada, no te molesto.',
+        avisosNativos() ? '' : '<button class="btn navy in-avisar" data-in="avisar">Sí, avísame</button>']] : []),
+      NATIVO ? [`<div class="in-extra">${[[IC.sync, 'En tu Google Drive'], [IC.perfil, 'Con tu cuenta de siempre'], [IC.copias, 'Y una copia cada mes']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
       'Tus datos, a salvo', 'Lo que apuntas se queda en este móvil. Si quieres, lo guardo también en tu Google Drive, para que no lo pierdas si cambias de móvil. Se activa en Configuración → Tus datos.'] : [`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
       'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (en Configuración): yo te lo recuerdo.'],
       ...(NATIVO ? [] : [[`<div class="in-extra">${[[IC.sync, 'En la nube y en todos tus dispositivos'], [IC.notif, 'Notificaciones cada mañana'], [IC.whatsapp, 'Y hasta un WhatsApp']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
@@ -2783,6 +2852,11 @@ function openPresentacion(completa = false) {
         if (!recuperado) { b.remove(); return toast('No había nada guardado en tu Drive. Desde ahora, guardo ahí lo que apuntes'); }
         marcar('panel.presentacion'); el.remove(); render(); toast('Tus datos están de vuelta');
       }).catch(e => { b.disabled = false; b.innerHTML = '¿Ya usabas Nora? <b>Recupera tus datos de Google Drive</b>'; alert(e.message || String(e)); });
+      return;
+    }
+    if (b.dataset.in === 'avisar') {
+      activarAvisosNativos().then(() => { b.outerHTML = `<p class="small in-avisado">Hecho: te aviso cada día a las ${horaTxt(db.avisos.hora)}. La hora la cambias en Configuración → Avisos.</p>`; })
+        .catch(e => alert(e.message || String(e)));
       return;
     }
     if (b.dataset.in === 'saltar') ir(n - 1);
@@ -3024,6 +3098,7 @@ document.addEventListener('visibilitychange', () => {
   if (ocultaDesde && Date.now() - ocultaDesde > REINICIO_MIN * 60e3 && !sheets.length) reiniciarUi(); // mucho rato fuera: como recién abierta
   ocultaDesde = 0;
   render(); // al volver a la app, recalcula los días restantes
+  reprogramarAvisos(); // Android: los avisos de los próximos días, desde hoy
   syncNow();
   Savey.alVolver(); // apunta los recurrentes que tocan y sincroniza con savey-data
   buscarVersionNueva();

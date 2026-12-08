@@ -373,6 +373,8 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .in-saltar { color: var(--muted); font-weight: 600; padding: 12px 6px; min-height: 44px; }
 .in-recuperar { display: block; margin-top: 14px; padding: 8px 0; color: var(--muted); font-size: 15px; text-align: left; line-height: 1.4; }
 .in-recuperar b { color: var(--accent); font-weight: 600; }
+.in-avisar { flex: none; width: 100%; margin: 16px 0 8px; }
+.in-avisado { margin-top: 14px; }
 .in-sig { min-width: 128px; flex: none; width: auto; }
 .in-dots { display: flex; gap: 6px; }
 .in-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); transition: width .2s; }

@@ -4,5 +4,11 @@
   "webDir": "app",
   "android": {
     "allowMixedContent": false
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_stat_nora",
+      "iconColor": "#6C63D9"
+    }
   }
 }

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.3';
+const APP_VERSION = 'panel-2026-12-08.4';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -1562,7 +1562,10 @@ function pickList(title, items, current, onPick) {
 /* ---------------- Configuración ---------------- */
 // Versión publicada en la web (null mientras se comprueba, '' si no se puede). "?fresh" hace que el service worker no la sirva de caché.
 let nuevaVersion = null;
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.honoriux.nora';
 async function comprobarVersion() {
+  // Android: se pregunta a Google Play ('play' = hay una más nueva; '' = no se sabe, por ejemplo en las versiones de prueba)
+  if (NATIVO) { try { nuevaVersion = (await Nativo.NoraPlay.hayActualizacion()).hay ? 'play' : APP_VERSION; } catch (e) { nuevaVersion = ''; } return; }
   try {
     navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => { }); // que descargue ya la nueva si la hay
     const txt = await (await fetch('sw.js?fresh=1', { cache: 'no-store' })).text();
@@ -1617,6 +1620,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
       ${sync?.token && !NATIVO ? avanzado() : ''}
       <div class="set-h">Tus datos</div>
+      ${NATIVO ? `<button class="set-row" data-act="driveSetup"><span class="ic">${IC.sync}</span><span class="t">Google Drive<div class="small">${esc(driveStatus())}</div></span>›</button>` : ''}
       <button class="set-row" data-act="backup"><span class="ic">${IC.exportar}</span><span class="t">Hacer una copia de seguridad<div class="small">Un archivo con todo${st.lastBackup ? ' · la última, ' + longDate(new Date(st.lastBackup)) : ''}</div></span>›</button>
       <button class="set-row" data-act="restore"><span class="ic">${IC.importar}</span><span class="t">Restaurar una copia</span>›</button>
       <button class="set-row" data-act="reset"><span class="ic">${IC.borrar}</span><span class="t">Borrar todos los datos</span>›</button>
@@ -1629,11 +1633,11 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
           <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Paso a paso, desde cero</div></span>›</button>${avanzado()}`
           : '<p class="small" style="margin:0 2px">Nube, varios dispositivos y avisos.</p>'}`}
       <div class="set-h">Acerca de</div>
-      <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${NATIVO ? 'Se actualiza desde Google Play' : nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
+      <div class="set-row"><span class="ic">${IC.info}</span><span class="t">Versión de la app<div class="small">${NATIVO ? (nuevaVersion === null ? 'Comprobando…' : nuevaVersion === 'play' ? `<a href="${PLAY_URL}" target="_blank" rel="noopener">Actualización</a> disponible` : nuevaVersion ? 'Es la última versión' : '') : nuevaVersion === null ? 'Comprobando si hay una más nueva…' : nuevaVersion && nuevaVersion !== APP_VERSION
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
       <button class="set-row" data-act="compartir"><span class="ic">${IC.compartir}</span><span class="t">Compartir Nora<div class="small">Lleva Nora a más personas</div></span>›</button>
       <a class="set-row" href="mailto:alvarohn2037@gmail.com?subject=Nora"><span class="ic">${IC.correo}</span><span class="t">¿Algún problema o una idea?<div class="small">Escríbeme</div></span>›</a>
-      <p class="small" style="margin:14px 2px 0">Nora no tiene servidor ni cuentas: lo que apuntas se queda en tu dispositivo${sync?.token ? ' y en tu propio GitHub' : ''}. Nadie más lo ve, tampoco yo.</p>
+      <p class="small" style="margin:14px 2px 0">Nora no tiene servidor ni cuentas: lo que apuntas se queda en tu dispositivo${sync?.token ? ' y en tu propio GitHub' : drive?.activa ? ' y en tu propio Google Drive' : ''}. Nadie más lo ve, tampoco yo.</p>
       <p class="small creditos">Creada por <a href="https://www.linkedin.com/in/%C3%A1lvaro-honorio-nieto-aa8344238" target="_blank" rel="noopener">honoriux</a></p>
 `,
     actions: {
@@ -1645,6 +1649,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       atajoGasto: () => openGuia('7.'),
       widgets: () => openGuia('6.'),
       syncSetup: () => openSyncSetup(),
+      driveSetup: () => openDrive(),
       avisosSetup: () => openAvisos(),
       calSetup: () => openAjustesCal(),
       perfil: () => openPerfil(),
@@ -1673,7 +1678,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       backup: (t, s) => exportBackup().then(() => s.refresh()),
       restore: () => pickFile('.json,application/json', restoreBackup),
       reset: (t, s) => {
-        if (!confirm(sync?.token ? 'Se borrarán TODOS los datos, también en GitHub y en el resto de dispositivos sincronizados. ¿Seguro?' : 'Se borrarán TODOS los datos de este dispositivo. ¿Seguro?')) return;
+        if (!confirm(sync?.token || drive?.activa ? `Se borrarán TODOS los datos, también en ${drive?.activa ? 'Google Drive' : 'GitHub'} y en el resto de dispositivos sincronizados. ¿Seguro?` : 'Se borrarán TODOS los datos de este dispositivo. ¿Seguro?')) return;
         if (!confirm('Última confirmación: ¿has hecho una copia de seguridad? Esta acción no se puede deshacer.')) return;
         db = { ...defaultDB(), settings: db.settings }; save(); Savey.restablecer(); s.close(); render(); toast('Datos restablecidos');
       },
@@ -1923,8 +1928,14 @@ function backupBanner() {
     if (!ls && !sync.lastError) return '';
     return `<button class="banner" data-act="settings">⚠️ <span>${ls ? 'No se sincroniza con GitHub desde el ' + longDate(ls).toLowerCase() + '.' : 'No se ha podido sincronizar con GitHub.'}${sync.lastError ? ' ' + esc(sync.lastError) + '.' : ''} <b>Toca para revisarlo.</b></span></button>`;
   }
+  if (drive?.activa) { // Android con Google Drive: igual que con GitHub, solo si lleva días sin guardar
+    const ls = drive.lastSync ? new Date(drive.lastSync) : null;
+    if ((ls && Date.now() - ls.getTime() < 7 * 864e5) || (!ls && !drive.lastError)) return '';
+    return `<button class="banner" data-act="settings">⚠️ <span>${ls ? 'No se guarda en Google Drive desde el ' + longDate(ls).toLowerCase() + '.' : 'No se ha podido guardar en Google Drive.'}${drive.lastError ? ' ' + esc(drive.lastError.replace(/[.:]$/, '')) + '.' : ''} <b>Toca para revisarlo.</b></span></button>`;
+  }
   const lb = db.settings.lastBackup ? new Date(db.settings.lastBackup) : null;
   if (lb && Date.now() - lb.getTime() < 30 * 864e5) return '';
+  if (NATIVO) return `<button class="banner" data-act="driveSetup">💾 <span>Lo que apuntas solo está en este móvil. <b>Toca para guardarlo en tu Google Drive.</b></span></button>`;
   return `<button class="banner" data-act="backup">💾 <span>${lb ? 'Hace más de un mes de tu última copia de seguridad.' : 'Aún no has hecho ninguna copia de seguridad.'} <b>Toca para hacerla ahora.</b></span></button>`;
 }
 
@@ -1946,6 +1957,7 @@ const mainActions = {
   avisosSetup: () => openAvisos(),
   settings: () => openSettings({ tareas: 'Tareas', trabajo: 'Calendario', gastos: 'Gastos' }[ui.tab] || null), // el engranaje abre en el apartado de la pestaña
   backup: () => exportBackup(),
+  driveSetup: () => openDrive(),
   instalar: () => openInstalar(),
   filtroTareas: t => { ui.filtroTareas = t.dataset.f; render(); },
   nuevoGasto: () => Savey.nuevo(),
@@ -2112,6 +2124,10 @@ const BACKUP_DIR = 'copias';
 let sync = null;
 const noraSincronizada = () => !!sync?.token; // para savey.js, que tiene su propio «sync»
 try { sync = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (e) { }
+// En Android, Google Drive en vez de GitHub (más abajo, «Google Drive»): { activa, email, fileId, lastSync, lastError, lastSnapshot, gastosUnidos }
+const DRIVE_KEY = 'panel.drive';
+let drive = null;
+if (NATIVO) try { drive = JSON.parse(localStorage.getItem(DRIVE_KEY)); } catch (e) { }
 let syncing = false, syncAgain = false, syncTimer = null;
 const saveSyncCfg = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch (e) { } };
 const deviceName = /iPhone|iPad/.test(navigator.userAgent) ? 'iPhone' : /Windows/.test(navigator.userAgent) ? 'Windows' : 'navegador';
@@ -2157,7 +2173,7 @@ function mergeData(L, R) {
   const perfil = (R.perfil?.u || 0) > (L.perfil?.u || 0) ? R.perfil : L.perfil;
   // Gastos: registro a registro como en Savey; un dispositivo sin movimientos toma los de la nube tal cual (así no se
   // duplican la cuenta y las categorías por defecto)
-  const gastos = !R.gastos ? L.gastos || null : !L.gastos || (Savey.sinMovimientos() && !sync?.gastosUnidos) ? R.gastos : Savey.combinar(L.gastos, R.gastos);
+  const gastos = !R.gastos ? L.gastos || null : !L.gastos || (Savey.sinMovimientos() && !(NATIVO ? drive : sync)?.gastosUnidos) ? R.gastos : Savey.combinar(L.gastos, R.gastos);
   return { ...L, caducidades: mergeList(L.caducidades, R.caducidades), tareas: mergeList(L.tareas, R.tareas), listas: mergeList(L.listas, R.listas), elementos: mergeList(L.elementos, R.elementos), notas: mergeList(L.notas, R.notas), areas: mergeList(L.areas, R.areas), turnos: mergeList(L.turnos, R.turnos), trabajo: { ...cab, ausencias: mergeList(Lt.ausencias, Rt.ausencias) }, avisos, perfil, gastos, deleted: del };
 }
 
@@ -2252,7 +2268,7 @@ async function publicarCategorias() {
   if (res.ok) { sync.categoriasTxt = texto; saveSyncCfg(); }
 }
 function scheduleSync(delay = 1500) {
-  if (!sync?.token) return;
+  if (!sync?.token && !drive?.activa) return;
   clearTimeout(syncTimer); syncTimer = setTimeout(syncNow, delay);
 }
 /* «Sincronizar ahora» lanza también el workflow «Google Calendar» de panel-data (calendario.yml) para no esperar a la
@@ -2341,6 +2357,7 @@ function openAcciones() {
 }
 async function syncNow() {
   clearTimeout(syncTimer); syncTimer = null;
+  if (NATIVO) return syncDrive(); // Android: Google Drive en vez de GitHub
   if (!sync?.token || !navigator.onLine) return;
   if (syncing) { syncAgain = true; return; }
   syncing = true; let changed = false; const bannerAntes = avisosBanner();
@@ -2375,6 +2392,147 @@ async function syncNow() {
     if (syncAgain) { syncAgain = false; scheduleSync(300); }
   }
 }
+/* ---------------- Google Drive (solo en Android) ----------------
+   En la app de Android los datos se guardan en el Google Drive del usuario, en la carpeta oculta de la app (appDataFolder:
+   no se ve entre sus archivos y Nora no ve nada más de su Drive). Mismo datos.json y misma combinación registro a registro
+   que con GitHub (mergeData). El permiso lo da Google con NoraGooglePlugin (android/), que devuelve un token de una hora;
+   se pide otra vez cuando caduca, sin preguntar. Drive no tiene sha como GitHub: dos móviles guardando en el mismo segundo
+   podrían pisarse, pero la siguiente sincronización de cada uno vuelve a combinar lo suyo. Aparte, Android hace su copia
+   automática de la app (allowBackup) si el usuario tiene activada la copia de seguridad de Google. */
+const saveDriveCfg = () => { try { localStorage.setItem(DRIVE_KEY, JSON.stringify(drive)); } catch (e) { } };
+let driveToken = null;
+async function tokenDrive(interactivo = false) {
+  if (driveToken && !interactivo) return driveToken;
+  try { driveToken = (await Nativo.NoraGoogle.autorizar({ interactivo })).token; }
+  catch (e) { throw new Error(e?.code === 'PERMISO' ? 'Google pide permiso otra vez: toca para conectar' : e?.code === 'CANCELADO' ? 'No has dado permiso' : (e?.message || 'Google no ha dado acceso')); }
+  return driveToken;
+}
+async function gd(ruta, opts = {}, otraVez = true) {
+  const t = await tokenDrive();
+  const r = await fetch('https://www.googleapis.com' + ruta, { ...opts, cache: 'no-store', headers: { Authorization: 'Bearer ' + t, ...(opts.headers || {}) } });
+  if (r.status === 401 && otraVez) { await Nativo.NoraGoogle.olvidarToken({ token: t }).catch(() => { }); driveToken = null; return gd(ruta, opts, false); }
+  return r;
+}
+const gdError = r => r.status === 401 ? 'Google ha retirado el permiso: vuelve a conectar' : r.status === 403 ? 'Google Drive no deja guardar (puede que esté lleno)' : 'Error de Google Drive ' + r.status;
+async function buscarDrive(q) {
+  const r = await gd(`/drive/v3/files?spaces=appDataFolder&orderBy=modifiedTime desc&fields=files(id,name,size,modifiedTime)&q=${encodeURIComponent(q)}`);
+  if (!r.ok) throw new Error(gdError(r));
+  return (await r.json()).files || [];
+}
+async function leerDrive(id) {
+  const r = await gd(`/drive/v3/files/${id}?alt=media`);
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error(gdError(r));
+  return r.text();
+}
+async function escribirDrive(nombre, texto, id = null) {
+  let r;
+  if (id) r = await gd(`/upload/drive/v3/files/${id}?uploadType=media&fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: texto });
+  else {
+    const b = 'nora' + Date.now();
+    r = await gd('/upload/drive/v3/files?uploadType=multipart&fields=id', {
+      method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${b}` },
+      body: `--${b}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify({ name: nombre, parents: ['appDataFolder'] })}\r\n--${b}\r\nContent-Type: application/json\r\n\r\n${texto}\r\n--${b}--`,
+    });
+  }
+  if (!r.ok) throw new Error(gdError(r));
+  return (await r.json()).id;
+}
+async function syncDrive() {
+  if (!drive?.activa || !navigator.onLine) return;
+  if (syncing) { syncAgain = true; return; }
+  syncing = true; let changed = false;
+  sheets.forEach(s => s.live && s.refreshLive());
+  try {
+    let id = drive.fileId, texto = id ? await leerDrive(id) : null;
+    if (texto === null) { const f = (await buscarDrive(`name='${SYNC_FILE}'`))[0]; id = f?.id || null; texto = id ? await leerDrive(id) : null; }
+    const data = texto ? JSON.parse(texto) : null;
+    if (data && !esDePanel(data)) throw new Error('Lo guardado en Google Drive no es de Nora');
+    conGastos();
+    if (data) changed = applyRemote(mergeData(db, data));
+    if (!data || canon(data) !== canon(db)) id = await escribirDrive(SYNC_FILE, JSON.stringify(syncPayload(db)), id);
+    Object.assign(drive, { fileId: id, lastSync: new Date().toISOString(), lastError: null, gastosUnidos: true });
+    // Copia mensual: la primera sincronización de cada mes guarda una copia completa (copia-AAAA-MM.json); nunca se sobrescribe
+    const d = new Date(), mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    if (drive.lastSnapshot !== mes) {
+      if (!(await buscarDrive(`name='copia-${mes}.json'`)).length) await escribirDrive(`copia-${mes}.json`, backupJson());
+      drive.lastSnapshot = mes;
+    }
+  } catch (e) {
+    if (drive) drive.lastError = e.message || String(e);
+  } finally {
+    syncing = false; if (drive) saveDriveCfg();
+    if (changed) render(); else sheets.forEach(s => s.live && s.refreshLive());
+    if (syncAgain) { syncAgain = false; scheduleSync(300); }
+  }
+}
+function driveStatus() {
+  if (!drive?.activa) return 'Guarda tus datos y úsalos en otro móvil';
+  if (syncing) return 'Guardando…';
+  if (drive.lastError) return '⚠️ ' + drive.lastError;
+  if (!drive.lastSync) return 'Pendiente';
+  const m = Math.round((Date.now() - new Date(drive.lastSync)) / 60000);
+  return 'Guardado ' + (m < 1 ? 'ahora mismo' : m < 60 ? `hace ${m} min` : m < 1440 ? `hace ${Math.round(m / 60)} h` : longDate(new Date(drive.lastSync)));
+}
+// Pide el permiso a Google (con su pantalla), guarda la cuenta y sincroniza. Devuelve si ha llegado algo de Drive.
+async function conectarDrive() {
+  await tokenDrive(true);
+  const r = await gd('/drive/v3/about?fields=user(emailAddress)').catch(() => null);
+  drive = { activa: true, email: r?.ok ? (await r.json()).user?.emailAddress || '' : '', gastosUnidos: false };
+  saveDriveCfg();
+  const antes = canon(conGastos());
+  await syncDrive();
+  if (drive.lastError) throw new Error(drive.lastError);
+  return canon(conGastos()) !== antes;
+}
+function openDrive() {
+  let ocupado = false;
+  const s = openSheet({
+    cls: 'full',
+    render: () => `${head('Google Drive')}
+      <p class="small">Guardo una copia de tus datos en tu Google Drive, en una carpeta privada para Nora: no sale entre tus archivos y yo no veo nada más de tu Drive. Así no pierdes nada si cambias de móvil, y puedes usar Nora en otro Android con la misma cuenta.</p>
+      ${drive?.activa ? `<div class="set-row"><span class="ic">${IC.perfil}</span><span class="t">Cuenta<div class="small">${esc(drive.email || 'Tu cuenta de Google')}</div></span></div>
+        <button class="set-row" data-act="ahora" ${ocupado || syncing ? 'disabled' : ''}><span class="ic">${IC.ahora}</span><span class="t">Guardar ahora<div class="small">${esc(driveStatus())}</div></span></button>
+        <button class="set-row" data-act="copias"><span class="ic">${IC.copias}</span><span class="t">Copias mensuales<div class="small">Una copia completa cada mes, por si necesitas volver atrás</div></span>›</button>
+        <div class="form-foot"><button class="btn ghost" data-act="desconectar">Dejar de guardar en Drive</button></div>`
+      : `<p class="small">Además, si tienes activada la copia de seguridad de Google en tu móvil, Android guarda Nora con el resto de tus apps.</p>
+        <div class="form-foot"><button class="btn navy" data-act="conectar" ${ocupado ? 'disabled' : ''}>${ocupado ? 'Conectando…' : 'Conectar con Google'}</button></div>`}`,
+    actions: {
+      conectar: async (t, s) => {
+        ocupado = true; s.refresh();
+        try { await conectarDrive(); toast(drive.lastError ? 'Conectado, pero no se ha podido guardar' : 'Guardado en Google Drive'); }
+        catch (e) { alert(e.message || String(e)); }
+        ocupado = false; s.refresh(); render();
+      },
+      ahora: async (t, s) => { if (drive?.lastError) driveToken = null; const p = syncDrive(); s.refresh(); await p; toast(drive?.lastError ? 'No se ha podido guardar' : 'Guardado'); },
+      copias: () => openCopiasDrive(),
+      desconectar: (t, s) => {
+        if (!confirm('Dejaré de guardar en Google Drive. Lo que ya está allí y lo de este móvil se quedan como están. ¿Seguro?')) return;
+        drive = null; driveToken = null; try { localStorage.removeItem(DRIVE_KEY); } catch (e) { }
+        s.refresh(); render();
+      },
+    },
+  });
+}
+function openCopiasDrive() {
+  let files = null, error = null;
+  const nombreMes = n => { const m = n.match(/(\d{4})-(\d{2})/); return m ? `${mesNombre(+m[2] - 1)} ${m[1]}` : n; };
+  const s = openSheet({
+    cls: 'full',
+    render: () => `${head('Copias mensuales', 'En tu Google Drive')}
+      <p class="small">Cada mes, la primera vez que se guarda, hago una copia completa. Restaurar una copia reemplaza los datos actuales.</p>
+      ${error ? `<div class="empty-state">⚠️ ${esc(error)}</div>` : files === null ? '<div class="empty-state">Cargando…</div>' : !files.length ? '<div class="empty-state">Aún no hay copias mensuales.</div>' :
+        files.map(f => `<button class="row" data-act="restore" data-id="${esc(f.id)}"><span class="ico" style="background:var(--line)">🗓️</span><div class="main"><div class="name">${esc(nombreMes(f.name))}</div><div class="sub">${Math.max(1, Math.round((+f.size || 0) / 1024))} KB</div></div><span class="chev">›</span></button>`).join('')}`,
+    actions: {
+      restore: async t => {
+        try { toast('Descargando copia…'); const text = await leerDrive(t.dataset.id); if (text === null) throw new Error('La copia ya no existe'); restoreBackup(text); }
+        catch (e) { alert(e.message || String(e)); }
+      },
+    },
+  });
+  buscarDrive("name contains 'copia-'").then(l => files = l.sort((a, b) => b.name.localeCompare(a.name))).catch(e => error = e.message).finally(() => sheets.includes(s) && s.refresh());
+}
+
 /* Buzón del atajo de gastos: al sincronizar, Nora lee ella misma lo que haya en entradas/ y lo apunta en el acto (la
    Action de panel-data tarda unos 15 s en arrancar). Usa el mismo id que la Action (Savey.desdeBuzon), así que cuando
    esta lo procese después no se duplica: solo borra el fichero. Lo que Nora no entiende se queda para la Action. */
@@ -2564,7 +2722,9 @@ function openPresentacion(completa = false) {
   for (let d = 1; d <= 31; d++) { const dw = (d + 1) % 7; calHtml += `<div class="d ${marca[d] || (dw === 6 || dw === 0 ? 'fin' : '')} ${d === 4 ? 'hoy' : ''} ${[10, 19].includes(d) ? 'conTareas' : ''}">${d}</div>`; }
   calHtml += [1, 2, 3].map((d, i) => `<div class="d otro ${i ? 'fin' : 'nac'}">${d}</div>`).join('');
   const S = [
-    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus notas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, web ? '' : `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`],
+    [avatarNora('hola'), 'Hola, soy Nora', `Llevo tus tareas, tus notas, tus días libres y tus gastos, y ${sync?.token ? 'te aviso cuando algo se acerca' : 'te recuerdo lo que se acerca'}.`, web ? '' : `<div class="field" style="margin-top:16px"><label>¿Cómo te llamas?</label><input id="in-nombre" value="${esc(nom)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>`
+      // Android: quien reinstala Nora o estrena móvil recupera lo suyo de Google Drive sin buscarlo en Configuración
+      + (NATIVO && !drive?.activa ? '<button class="in-recuperar" data-in="recuperar">¿Ya usabas Nora? <b>Recupera tus datos de Google Drive</b></button>' : '')],
     ...(corta ? [] : [[`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
       'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
     [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>')}</div>`,
@@ -2577,7 +2737,8 @@ function openPresentacion(completa = false) {
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
       'Y tus gastos', 'Lleva un control de tus gastos y verás de un vistazo cuánto ahorras y en qué se va.']]),
     ...(web ? [] : sync?.token ? !esInstalada() ? [] : [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div class="in-ios-de">from Nora</div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
-      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Avisos.']] : [[`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
+      'Te aviso yo', 'Cada mañana, una notificación con lo que toca (y si quieres, también un WhatsApp). Si no hay nada, no te molesto. Se activa en Configuración → Avisos.']] : [NATIVO ? [`<div class="in-extra">${[[IC.sync, 'En tu Google Drive'], [IC.perfil, 'Con tu cuenta de siempre'], [IC.copias, 'Y una copia cada mes']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
+      'Tus datos, a salvo', 'Lo que apuntas se queda en este móvil. Si quieres, lo guardo también en tu Google Drive, para que no lo pierdas si cambias de móvil. Se activa en Configuración → Tus datos.'] : [`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
       'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (en Configuración): yo te lo recuerdo.'],
       ...(NATIVO ? [] : [[`<div class="in-extra">${[[IC.sync, 'En la nube y en todos tus dispositivos'], [IC.notif, 'Notificaciones cada mañana'], [IC.whatsapp, 'Y hasta un WhatsApp']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
         'Y si quieres más', 'Con algo de configuración extra (una cuenta gratis de GitHub) puedo guardar tus datos en la nube, tenerlos iguales en todos tus dispositivos y avisarte cada mañana. Tienes la guía en Configuración → Avanzado.']])]),
@@ -2615,6 +2776,15 @@ function openPresentacion(completa = false) {
   };
   el.addEventListener('click', ev => {
     const b = ev.target.closest('[data-in]'); if (!b) return;
+    if (b.dataset.in === 'recuperar') {
+      if (b.disabled) return;
+      b.disabled = true; b.textContent = 'Recuperando…';
+      conectarDrive().then(recuperado => {
+        if (!recuperado) { b.remove(); return toast('No había nada guardado en tu Drive. Desde ahora, guardo ahí lo que apuntes'); }
+        marcar('panel.presentacion'); el.remove(); render(); toast('Tus datos están de vuelta');
+      }).catch(e => { b.disabled = false; b.innerHTML = '¿Ya usabas Nora? <b>Recupera tus datos de Google Drive</b>'; alert(e.message || String(e)); });
+      return;
+    }
     if (b.dataset.in === 'saltar') ir(n - 1);
     else if (actual() >= n - 1) cerrar(); else { el.querySelector('#in-nombre')?.blur(); ir(actual() + 1); }
   });

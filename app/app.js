@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.1';
+const APP_VERSION = 'panel-2026-12-08.2';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1650,7 +1650,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       turnosSetup: () => openAjustesTurnos(),
       compartir: async () => {
         const url = 'https://honoriux.github.io/nora/';
-        if (navigator.share) { try { await navigator.share({ title: 'Nora', text: 'Nora: tus tareas, notas, calendario y gastos en una sola app. Ábrela y sigue los pasos para instalarla.', url }); } catch (e) { } return; }
+        if (navigator.share) { try { await navigator.share({ title: 'Nora', text: 'Nora: tus tareas, notas, calendario y gastos en una sola app.', url }); } catch (e) { } return; }
         try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch (e) { prompt('Copia el enlace:', url); }
       },
       ambitos: (t, s) => { db.perfil.ambitos = !ambitosOn(); if (!db.perfil.ambitos && AMBITOS[ui.filtroTareas]) ui.filtroTareas = 'todas'; save(); s.refresh(); render(); },

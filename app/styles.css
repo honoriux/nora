@@ -194,6 +194,9 @@ i.d.sw { width: 22px; height: 22px; border-radius: 7px; }
 }
 #fab:active { transform: scale(.94); }
 #fab[hidden] { display: none; }
+/* Android: el teclado encoge la pantalla; mientras está abierto, lo que va abajo no sube con él (en el iPhone lo
+   tapa): la barra de pestañas, el +, las pistas y el teclado numérico de Gastos */
+html.teclado-abierto #fab, html.teclado-abierto #tabbar, html.teclado-abierto .pista, html.teclado-abierto .keypad-wrap { display: none; }
 #tabbar {
   position: fixed; z-index: 6; bottom: 0; left: 0; right: 0; max-width: 560px; margin: 0 auto;
   background: var(--bg); border-top: 1px solid var(--line);

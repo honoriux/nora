@@ -1,5 +1,7 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Fondo de los iconos de los atajos (el fondo claro de Nora) -->
     <color name="atajo_fondo">#F2F1F7</color>
+    <!-- Acento de Nora en lo que dibuja Android (selectores de fecha y hora) -->
+    <color name="nora_acento">#6C63D9</color>
 </resources>

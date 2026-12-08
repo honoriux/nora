@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.8';
+const APP_VERSION = 'panel-2026-12-08.9';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -17,6 +17,16 @@ function vibrar(fuerte = false) {
   if (NATIVO) Nativo.Haptics?.impact({ style: fuerte ? 'MEDIUM' : 'LIGHT' }).catch(() => { });
   else navigator.vibrate?.(fuerte ? 15 : 8);
 }
+/* Teclado de Android: encoge la pantalla (en el iPhone se pone encima y tapa la barra de pestañas). Mientras está
+   abierto, en cualquier sitio, la barra de pestañas y el + se esconden (html.teclado-abierto): si no, suben con él.
+   Se compara con el alto sin teclado de ese mismo ancho (al girar el móvil cambia el ancho, con el teclado no). */
+const altosSinTeclado = {};
+function tecladoAndroid() {
+  if (!NATIVO) return false;
+  const a = altosSinTeclado[innerWidth] = Math.max(altosSinTeclado[innerWidth] || 0, innerHeight);
+  return innerHeight < a - 150;
+}
+if (NATIVO) addEventListener('resize', () => document.documentElement.classList.toggle('teclado-abierto', tecladoAndroid()));
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
 const $ = (s, r = document) => r.querySelector(s);
@@ -729,8 +739,7 @@ function openNota(id) {
   document.documentElement.classList.add('con-nota');
   document.documentElement.style.setProperty('--tabbar-h', ($('#tabbar')?.offsetHeight || 0) + 'px');
   function soltarPagina() {
-    Object.assign(B, { position: '', top: '', left: '', right: '' }); window.scrollTo(0, yPagina);
-    if (!sheets.some(x => x.wrap.classList.contains('nota-wrap'))) document.documentElement.classList.remove('con-nota');
+    Object.assign(B, { position: '', top: '', left: '', right: '' }); window.scrollTo(0, yPagina);    if (!sheets.some(x => x.wrap.classList.contains('nota-wrap'))) document.documentElement.classList.remove('con-nota');
   }
   /* Teclado del iPhone: no encoge la pantalla, se pone encima. La hoja se ajusta al trozo visible (visualViewport) y,
      escribiendo el texto, el campo ocupa justo ese espacio y hace scroll por dentro (el iPhone mantiene el cursor a la
@@ -740,8 +749,13 @@ function openNota(id) {
   let conTeclado = false;
   function ajustar() {
     const vv = window.visualViewport, w = s.wrap; if (!vv) return;
-    const teclado = innerHeight - vv.height > 80;
-    w.style.top = teclado ? vv.offsetTop + 'px' : ''; w.style.height = teclado ? vv.height + 'px' : ''; w.style.bottom = teclado ? 'auto' : '';
+    let teclado;
+    // En Android el teclado encoge la pantalla: la hoja ya acaba encima de él y solo tiene que llegar hasta abajo
+    if (NATIVO) teclado = tecladoAndroid();
+    else {
+      teclado = innerHeight - vv.height > 80;
+      w.style.top = teclado ? vv.offsetTop + 'px' : ''; w.style.height = teclado ? vv.height + 'px' : ''; w.style.bottom = teclado ? 'auto' : '';
+    }
     w.classList.toggle('teclado', teclado);
     if (s.el.classList.contains('escribiendo')) s.el.scrollTop = 0;
     if (teclado && !conTeclado) setTimeout(alaVista, 50);
@@ -1482,12 +1496,13 @@ function openSheet({ render, actions = {}, cls = '', onRender, onClose }) {
   };
   s.el.addEventListener('click', handle);
   // En el ordenador, el calendario de un campo de fecha solo se abre pulsando su icono (invisible aquí): se abre al pulsar cualquier parte de la fila.
-  // Solo con ratón: en el iPhone el selector ya se abre solo al tocar.
+  // Solo con ratón: en el iPhone el selector ya se abre solo al tocar. En la app de Android, también al tocar: su
+  // WebView no lo abre sola (ni la fecha ni la hora).
   let tipoPuntero = '';
   s.el.addEventListener('pointerdown', ev => { tipoPuntero = ev.pointerType; }, true);
   s.el.addEventListener('click', ev => {
-    const d = ev.target.closest('input[type=date]');
-    if (d && tipoPuntero === 'mouse' && d.showPicker) try { d.showPicker(); } catch (e) { }
+    const d = ev.target.closest('input[type=date], input[type=time]');
+    if (d && (tipoPuntero === 'mouse' || NATIVO) && d.showPicker) try { d.showPicker(); } catch (e) { }
   });
   s.el.addEventListener('change', handle);
   /* Al elegir un día, el calendario se cierra solo (quitando el foco al campo), sin tener que pulsar el ✓ ni fuera.

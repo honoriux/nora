@@ -13,5 +13,6 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(NoraWidgetPlugin.class); // lo que enseñan los widgets
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        bridge.getWebView().setWebChromeClient(new NoraChromeClient(bridge)); // confirmaciones en español
     }
 }

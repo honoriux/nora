@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-07.1';
+const APP_VERSION = 'panel-2026-12-08.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
 const KEY = 'panel.db.v1';
@@ -1650,7 +1650,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       turnosSetup: () => openAjustesTurnos(),
       compartir: async () => {
         const url = 'https://honoriux.github.io/nora/';
-        if (navigator.share) { try { await navigator.share({ title: 'Nora', text: 'Nora: tus tareas, notas, calendario y gastos en una app. Ábrela y sigue los pasos para instalarla.', url }); } catch (e) { } return; }
+        if (navigator.share) { try { await navigator.share({ title: 'Nora', text: 'Nora: tus tareas, notas, calendario y gastos en una sola app. Ábrela y sigue los pasos para instalarla.', url }); } catch (e) { } return; }
         try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch (e) { prompt('Copia el enlace:', url); }
       },
       ambitos: (t, s) => { db.perfil.ambitos = !ambitosOn(); if (!db.perfil.ambitos && AMBITOS[ui.filtroTareas]) ui.filtroTareas = 'todas'; save(); s.refresh(); render(); },
@@ -2624,6 +2624,7 @@ const PISTAS = {
   lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Y mantén pulsado algo para ordenarlo.'],
   editLista: ['toca', 'Toca aquí para cambiar la lista', 'Su nombre, su icono o si sale en Inicio. Y también para eliminarla.', '#view [data-act="editLista"]'],
   listaInicio: ['toca', '¿La quieres siempre a mano?', 'Actívalo y la verás en Inicio mientras tenga algo apuntado.', '.sheet [data-act="inicio"] .switch'],
+  tareasAjustes: ['toca', '¿Tareas de trabajo y personales?', 'En Configuración → Tareas puedes separarlas, con un filtro para cada una.', '#topbar [data-act="settings"]'],
   calAjustes: ['toca', 'Los ajustes del calendario, aquí', 'Los festivos de tu zona, las vacaciones y los turnos se eligen en Configuración → Calendario.', '#topbar [data-act="settings"]'],
   calendario: ['toca', 'Toca un día para ver sus tareas', 'Y desliza para cambiar de mes.', '#view [data-act="dia"].hoy | #view [data-act="dia"]:not(.otro)'],
   gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'Y toca el nombre del mes para volver al actual.'],
@@ -2636,7 +2637,7 @@ const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel
 // Las pistas de la pantalla, en orden: sale la primera que no se haya visto y, al pulsar «Entendido», la siguiente
 function pistasDe() {
   if (ui.tab === 'home') return db.tareas.some(t => t.estado !== 'hecha') ? ['inicio'] : [];
-  if (ui.tab === 'tareas') return ['tareas'];
+  if (ui.tab === 'tareas') return ['tareas', ambitosOn() ? null : 'tareasAjustes'];
   if (ui.tab === 'listas') return ui.lista ? ['editLista', 'lista'] : [ui.seccion !== 'listas' ? 'notas' : (db.listas.length > 1 ? 'listas' : null)];
   if (ui.tab === 'trabajo') return ['calAjustes', (ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : ui.vistaTrabajo === 'lista' ? 'calLista' : null];
   if (ui.tab === 'gastos') return ['gastos', 'gastosMenu'];

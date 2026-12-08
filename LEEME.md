@@ -51,7 +51,7 @@ Tus notas también se guardan en el repositorio, sin cifrar: no apuntes contrase
 
 ## 3. Gastos
 
-La pestaña **Gastos** abre en **Movimientos**, donde apuntas con el botón **+**. En el menú **☰** de arriba a la izquierda está el resto: Resumen, Gráfico, Recurrentes, Editar cuentas y Categorías.
+La pestaña **Gastos** abre en **Movimientos**, donde apuntas con el botón **+**. En el menú **☰** de arriba a la izquierda está el resto: Resumen, Gráfico, Recurrentes, Categorías y Cuentas.
 
 Los gastos van con el resto de tus datos de Nora: se guardan en el dispositivo, se sincronizan en tu repositorio de datos (si tienes la sincronización conectada) y entran en la misma copia de seguridad. En **Configuración → Opciones de Gastos**: moneda, saldo, exportar a CSV y borrar todos los gastos.
 
@@ -121,7 +121,7 @@ Un gasto en dos toques desde la pantalla de bloqueo, el botón de acción o el C
 2. Al añadirlo te pregunta tu token (sirve el mismo de Nora), tu usuario de GitHub y tu repositorio de datos (`nora-datos`).
 3. Ponlo donde quieras: pantalla de bloqueo, botón de acción o Centro de control.
 
-Cómo funciona: el atajo lee tus categorías de `categorias.txt` (Nora lo deja en tu repositorio, en el orden de **Gastos → ☰ → Categorías**, cada vez que sincroniza) y deja el gasto en un «buzón» (`entradas/`). Nora lo apunta en cuanto la abres, en la primera de tus cuentas de **Gastos → ☰ → Editar cuentas** (arrastra arriba la que quieras); si no la abres, una Action lo pasa a tus datos en menos de un minuto. Si un gasto no se entiende (por ejemplo, una categoría que ya no existe), no se pierde: queda en `entradas/errores/`.
+Cómo funciona: el atajo lee tus categorías de `categorias.txt` (Nora lo deja en tu repositorio, en el orden de **Gastos → ☰ → Categorías**, cada vez que sincroniza) y deja el gasto en un «buzón» (`entradas/`). Nora lo apunta en cuanto la abres, en la primera de tus cuentas de **Gastos → ☰ → Cuentas** (arrastra arriba la que quieras); si no la abres, una Action lo pasa a tus datos en menos de un minuto. Si un gasto no se entiende (por ejemplo, una categoría que ya no existe), no se pierde: queda en `entradas/errores/`.
 
 El token queda guardado dentro del atajo: si se lo pasas a alguien, que añada el del enlace de arriba (pregunta los datos de cada uno), nunca el tuyo.
 

@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacidad · Nora</title>
+  <meta name="description" content="Política de privacidad de Nora: qué datos guarda, dónde y quién los ve.">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <style>
+    /* Página suelta (no carga la app): los colores de Nora, en claro y oscuro */
+    :root { --bg: #f2f1f7; --card: #fbfaff; --text: #1d1b2e; --muted: #6f6c85; --line: #e2e0ec; --accent: #6c63d9; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #16151f; --card: #1f1d2c; --text: #ecebf5; --muted: #9b98b3; --line: #2e2b40; --accent: #7c74e6; } }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    main { max-width: 680px; margin: 0 auto; padding: 32px 20px 60px; }
+    header { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+    header img { width: 56px; height: 56px; border-radius: 14px; }
+    h1 { font-family: Georgia, "Noto Serif", serif; font-weight: 500; font-size: 30px; margin: 0; }
+    h2 { font-family: Georgia, "Noto Serif", serif; font-weight: 500; font-size: 21px; margin: 30px 0 6px; }
+    p, li { color: var(--text); }
+    .muted { color: var(--muted); font-size: 14px; }
+    .caja { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 4px 18px; margin: 18px 0; }
+    ul { padding-left: 20px; }
+    a { color: var(--accent); }
+  </style>
+</head>
+<body>
+<main>
+  <header><img src="icons/icon-192.png" alt=""><h1>Privacidad de Nora</h1></header>
+  <p class="muted">Última actualización: 08/12/2026</p>
+
+  <div class="caja">
+    <p><b>En resumen:</b> Nora no tiene servidor ni cuentas, no lleva anuncios ni analíticas y no vende ni comparte nada. Lo que apuntas se queda en tu móvil y, si tú lo activas, en tu propio Google Drive. Nadie más lo ve, tampoco yo.</p>
+  </div>
+
+  <h2>Qué guarda Nora</h2>
+  <p>Lo que tú escribes en ella: tareas, notas, listas, días libres y turnos, gastos (importes, categorías y cuentas) y tus ajustes, como tu nombre para saludarte o la hora del aviso diario.</p>
+
+  <h2>Dónde se guarda</h2>
+  <ul>
+    <li><b>En tu dispositivo.</b> Todo se guarda en el propio móvil u ordenador. En Android, además, entra en la copia de seguridad automática de tu cuenta de Google, como el resto de tus apps.</li>
+    <li><b>En tu Google Drive, si lo activas</b> (app de Android, Configuración → Tus datos → Google Drive). Nora guarda un archivo con tus datos y una copia al mes en una carpeta oculta de tu Drive que solo ve Nora: ni otras apps ni otras personas pueden leerla. Para eso pide un único permiso, el de esa carpeta (<i>drive.appdata</i>); no puede ver ni tocar el resto de tus archivos. Puedes desconectarlo cuando quieras y borrar esa carpeta desde los ajustes de Google Drive («Administrar aplicaciones»).</li>
+    <li><b>En tu propio GitHub, si lo configuras</b> (solo en la versión web, apartado Avanzado). Los datos van a un repositorio privado tuyo, con un token que se guarda solo en tu dispositivo.</li>
+  </ul>
+
+  <h2>Qué sale de tu dispositivo</h2>
+  <p>Nada, salvo lo que tú actives:</p>
+  <ul>
+    <li><b>Google Drive</b> (Android) o <b>GitHub</b> (web), como se explica arriba, para que tus datos estén a salvo y en tus dispositivos.</li>
+    <li><b>El aviso diario.</b> En Android lo programa el propio móvil: no pasa por ningún servidor. En la versión web, si lo configuras en tu GitHub, lo envía tu repositorio con el servicio de notificaciones del navegador (cifrado de extremo a extremo) y, si añades WhatsApp, con CallMeBot, que recibe solo los títulos y las fechas de las tareas, nunca las notas.</li>
+    <li><b>Enlaces que tocas</b> (por ejemplo, en una nota): se abren en tu navegador.</li>
+  </ul>
+
+  <h2>Permisos de la app de Android</h2>
+  <ul>
+    <li><b>Notificaciones:</b> para el aviso diario. Puedes quitarlo cuando quieras.</li>
+    <li><b>Internet:</b> solo para Google Drive y para preguntar a Google Play si hay una versión nueva.</li>
+    <li><b>Vibración</b> al marcar algo como hecho, y <b>arranque del móvil</b> para volver a programar los avisos.</li>
+  </ul>
+
+  <h2>Tus derechos</h2>
+  <p>Tus datos son tuyos y los controlas tú: puedes verlos, cambiarlos, exportarlos (Configuración → Tus datos → Hacer una copia de seguridad, o el CSV de los gastos) y borrarlos (Configuración → Tus datos → Borrar todos los datos). Desinstalar la app borra lo que hay en el móvil; lo de tu Drive, desde los ajustes de Google Drive.</p>
+
+  <h2>Menores</h2>
+  <p>Nora no está pensada para niños ni recoge datos de nadie.</p>
+
+  <h2>Contacto</h2>
+  <p>Nora la hace Álvaro Honorio (<a href="https://www.linkedin.com/in/%C3%A1lvaro-honorio-nieto-aa8344238">honoriux</a>), en España. Para cualquier duda sobre tus datos: <a href="mailto:alvarohn2037@gmail.com?subject=Nora%20-%20privacidad">alvarohn2037@gmail.com</a>.</p>
+  <p class="muted">Si esta política cambia, lo verás aquí con su fecha.</p>
+</main>
+</body>
+</html>

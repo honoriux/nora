@@ -22,8 +22,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    /* Clave de subida a Google Play (Play firma luego con la suya). Los datos van en android/keystore.properties,
+       fuera de git: storeFile, storePassword, keyAlias y keyPassword. Sin ese archivo, la versión de publicación
+       se firma con la clave de depuración de este PC, para probarla en el móvil (Play no la acepta). */
+    def propsClave = rootProject.file('keystore.properties')
+    signingConfigs {
+        if (propsClave.exists()) {
+            subida {
+                def p = new Properties(); propsClave.withInputStream { p.load(it) }
+                storeFile file(p['storeFile']); storePassword p['storePassword']
+                keyAlias p['keyAlias']; keyPassword p['keyPassword']
+            }
+        }
+    }
     buildTypes {
         release {
+            signingConfig propsClave.exists() ? signingConfigs.subida : signingConfigs.debug
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

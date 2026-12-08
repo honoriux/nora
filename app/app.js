@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-08.9';
+const APP_VERSION = 'panel-2026-12-09.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -1660,7 +1660,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
         ? `<span class="red">Hay una versión nueva (${esc(fmtVersion(nuevaVersion))}). Cierra la app del todo y vuelve a abrirla.</span>` : nuevaVersion ? 'Es la última publicada' : 'Sin conexión: no se puede comprobar'}</div></span><span class="v">${fmtVersion(APP_VERSION)}</span></div>
       <button class="set-row" data-act="compartir"><span class="ic">${IC.compartir}</span><span class="t">Compartir Nora<div class="small">Lleva Nora a más personas</div></span>›</button>
       <a class="set-row" href="mailto:alvarohn2037@gmail.com?subject=Nora"><span class="ic">${IC.correo}</span><span class="t">¿Algún problema o una idea?<div class="small">Escríbeme</div></span>›</a>
-      <p class="small" style="margin:14px 2px 0">Nora no tiene servidor ni cuentas: lo que apuntas se queda en tu dispositivo${sync?.token ? ' y en tu propio GitHub' : drive?.activa ? ' y en tu propio Google Drive' : ''}. Nadie más lo ve, tampoco yo.</p>
+      <p class="small" style="margin:14px 2px 0">Nora no tiene servidor ni cuentas: lo que apuntas se queda en tu dispositivo${sync?.token ? ' y en tu propio GitHub' : drive?.activa ? ' y en tu propio Google Drive' : ''}. Nadie más lo ve, tampoco yo. <a href="https://honoriux.github.io/nora/privacidad.html" target="_blank" rel="noopener">Privacidad</a></p>
       <p class="small creditos">Creada por <a href="https://www.linkedin.com/in/%C3%A1lvaro-honorio-nieto-aa8344238" target="_blank" rel="noopener">honoriux</a></p>
 `,
     actions: {
@@ -2830,6 +2830,21 @@ function bloquearInstalar() {
   document.body.appendChild(el);
   if (!pedirInstalar) setTimeout(() => { if (pedirInstalar && el.isConnected) pinta(); }, 1500); // Chrome lo ofrece un poco después de cargar
 }
+/* Nora en Google Play. Con EN_PLAY (cuando la ficha sea pública), abrir el enlace de Nora en el navegador de un Android
+   (por ejemplo, compartido por WhatsApp) no enseña la presentación ni «instálame»: dice que está en Google Play, con la
+   insignia oficial (icons/google-play.png), que abre la tienda. La versión ya instalada desde el navegador sigue igual. */
+const EN_PLAY = false;
+const verPlay = () => EN_PLAY && !NATIVO && !esInstalada() && /Android/.test(navigator.userAgent);
+function pantallaPlay() {
+  if ($('#intro')) return;
+  const el = document.createElement('div');
+  el.id = 'intro'; el.className = 'intro bloqueo';
+  el.innerHTML = `<div class="in-track"><section class="in-slide"><div class="in-pic">${avatarNora('hola')}</div>
+    <h2 class="serif">¡Nora está disponible para tu móvil en Google Play!</h2>
+    <p>Tus tareas, notas, calendario y gastos en una sola app, con avisos y widgets. Gratis y sin anuncios.</p>
+    <a class="play-insignia" href="${PLAY_URL}" rel="noopener"><img src="icons/google-play.png" alt="Disponible en Google Play"></a></section></div>`;
+  document.body.appendChild(el);
+}
 function openPresentacion(completa = false) {
   if ($('#intro')) return;
   const web = soloInstalada(), corta = !completa && !web && visto('panel.presentacion.web');
@@ -3029,7 +3044,7 @@ const TRUCOS = [
   ['Calendario', [['Toca un día', 'Ves sus tareas y puedes añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.'],
     ['¿No necesitas las vacaciones?', 'Apaga «Gestión de vacaciones» en Configuración → Calendario. ¿Trabajas por turnos? Ahí mismo, en Turnos.']]],
   ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Recurrentes', 'Al apuntar algo que se repite (el alquiler, una suscripción), elige en «Recurrente» cada cuánto: se apuntará solo. Los tienes en el menú ☰ → Recurrentes.'],
-    ['Toca una categoría', 'En Resumen o en Gráfico, ves todos sus movimientos.'], ['«Es mi dinero»', 'En Editar cuentas. Apágalo en una cuenta que no es tuya (un préstamo, un bote común): lo que pases a ella cuenta como gasto, y lo que te llegue, como ingreso.'],
+    ['Toca una categoría', 'En Resumen o en Gráfico, ves todos sus movimientos.'], ['«Es mi dinero»', 'En Cuentas, en el menú de Gastos. Apágalo en una cuenta que no es tuya (un préstamo, un bote común): lo que pases a ella cuenta como gasto, y lo que te llegue, como ingreso.'],
     ['Ordena categorías y cuentas arrastrándolas', 'Ese orden es el que ves al apuntar un gasto.']]],
 ];
 function openTrucos() {
@@ -3147,7 +3162,8 @@ navigator.storage?.persist?.().catch(() => { }); // pide al navegador que no bor
 load();
 if (!mantenerUi) reiniciarUi();
 // En el navegador del móvil, Nora no se usa: la presentación la primera vez y luego, siempre, la pantalla de instalar
-if (soloInstalada()) setTimeout(() => visto('panel.presentacion.web') || visto('panel.presentacion') ? bloquearInstalar() : openPresentacion(), 300);
+if (verPlay()) setTimeout(pantallaPlay, 300);
+else if (soloInstalada()) setTimeout(() => visto('panel.presentacion.web') || visto('panel.presentacion') ? bloquearInstalar() : openPresentacion(), 300);
 else if (!visto('panel.presentacion')) setTimeout(openPresentacion, 300); // la primera vez en este dispositivo
 // El antiguo resumen de gastos de solo lectura ya no existe (ahora Gastos es Savey): se borra su token y su caché
 try { localStorage.removeItem('panel.gastos'); localStorage.removeItem('panel.gastos.resumen'); } catch (e) { }

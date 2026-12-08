@@ -372,6 +372,9 @@ i.punto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; 
 .intro.bloqueo .in-pic { flex: none; min-height: 0; }
 .intro.bloqueo .in-pic > .avatar { width: 120px; height: 120px; }
 .intro.bloqueo .in-slide p { margin-bottom: 14px; }
+/* Insignia oficial de Google Play (pantallaPlay): tal cual, sin cambiarle colores ni proporciones */
+.play-insignia { display: block; width: 240px; max-width: 80%; margin: 6px auto 0; }
+.play-insignia img { display: block; width: 100%; height: auto; }
 .in-foot { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 24px calc(18px + var(--safe-b)); max-width: 560px; width: 100%; margin: 0 auto; }
 .in-saltar { color: var(--muted); font-weight: 600; padding: 12px 6px; min-height: 44px; }
 .in-recuperar { display: block; margin-top: 14px; padding: 8px 0; color: var(--muted); font-size: 15px; text-align: left; line-height: 1.4; }

@@ -127,7 +127,7 @@ const cat = id => db.categories.find(c => c.id === id);
 // Categorías de un tipo en su orden: «orden» (puesto al arrastrar en Categorías, se sincroniza como un cambio más)
 // y, si no lo tienen, su posición; las nuevas, al final
 const catsDe = tp => db.categories.map((c, i) => [c, i]).filter(([c]) => c.type === tp).sort((a, b) => (a[0].orden ?? 1000 + a[1]) - (b[0].orden ?? 1000 + b[1])).map(([c]) => c);
-// Cuentas en su orden (igual que las categorías: «orden» al arrastrar en Editar cuentas; sin él, su posición)
+// Cuentas en su orden (igual que las categorías: «orden» al arrastrar en Cuentas; sin él, su posición)
 const accsOrden = () => db.accounts.map((a, i) => [a, i]).sort((x, y) => (x[0].orden ?? 1000 + x[1]) - (y[0].orden ?? 1000 + y[1])).map(([a]) => a);
 function reordenarAccs(ids) { ids.forEach((id, i) => { const a = acc(id); if (a) a.orden = i; }); save(); render(); }
 function reordenarCats(ids) { ids.forEach((id, i) => { const c = cat(id); if (c) c.orden = i; }); save(); render(); }
@@ -862,7 +862,7 @@ function exportCsv() {
 }
 
 /* ---------------- Menú ☰: pantallas de Savey (siempre dentro de la pestaña Gastos) ---------------- */
-// Gastos se abre en Línea temporal; «Resumen» es el antiguo Inicio de Savey. Las cuentas se ven y editan en «Editar cuentas».
+// Gastos se abre en Línea temporal; «Resumen» es el antiguo Inicio de Savey. Las cuentas se ven y editan en «Cuentas».
 const PANTALLAS = { timeline: ['Movimientos', 'list'], home: ['Resumen', 'ideas'], ideas: ['Gráfico', 'budget'] };
 function openMenu() {
   openSheet({
@@ -871,7 +871,7 @@ function openMenu() {
       <div class="menu-sep"></div>
       <button data-act="rec"><span style="color:var(--accent);width:24px">${I.repeat}</span>Recurrentes</button>
       <button data-act="cats"><span style="color:var(--accent);width:24px">${I.shapes}</span>Categorías</button>
-      <button data-act="accs"><span style="color:var(--accent);width:24px">${I.wallet}</span>Editar cuentas</button></div>`,
+      <button data-act="accs"><span style="color:var(--accent);width:24px">${I.wallet}</span>Cuentas</button></div>`,
     actions: {
       ir: (t, s) => { s.close(); ui.tab = t.dataset.p; render(); window.scrollTo(0, 0); },
       rec: (t, s) => { s.close(); openRecurringList(); },

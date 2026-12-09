@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-09.3';
+const APP_VERSION = 'panel-2026-12-09.4';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -1169,16 +1169,20 @@ function openAusForm(existing, preset = {}) {
 // Días libres: vacaciones + libre disposición (igual todos los años) y, si los festivos van «como días de vacaciones»
 // (modo 'bolsa'), los que da la empresa el año que se está viendo. Si ese número coincide con el calculado para el sitio
 // elegido, no se guarda a mano: así sigue calculándose solo. La lista de cuáles son va plegada: es solo informativa.
-function openTotales() {
-  const y = añoLista(), c = cal(), bolsa = enBolsa(), auto = c.autonomicos && SITIOS[c.sitio], calc = festivosCalculo(y), lista = auto ? festivosSitio(c.sitio, y) : [];
+// Desde Calendario → Lista (Editar, el año que se ve) o desde Configuración → Calendario → «Gestión de vacaciones»
+// (ajustes: el año actual, con el interruptor arriba y los días debajo, como Turnos)
+function openTotales(y = añoLista(), ajustes = false) {
+  const c = cal(), bolsa = enBolsa(), auto = c.autonomicos && SITIOS[c.sitio], calc = festivosCalculo(y), lista = auto ? festivosSitio(c.sitio, y) : [];
   let v = String(db.trabajo.vacacionesTotales ?? ''), fv = String(festivosAño(y)), ver = false, ex = db.trabajo.extra?.[y] ? num(db.trabajo.extra[y]) : '';
   const explica = () => !auto ? 'Pon cuántos te da tu empresa ese año (lo ves en su resumen de vacaciones).'
     : c.sitio === 'sevilla' && FESTIVOS_DEFECTO[y] != null ? `En ${y} la empresa dio ${calc} por el cambio de sede (en Sevilla serían ${lista.length}).`
     : `Calculados para ${SITIOS[c.sitio]} en ${y}: <b>${lista.length}</b>. Cámbialo solo si tu empresa da otro número.`;
   openSheet({
     cls: 'full',
-    render: () => `${head('Días libres', String(y))}
-      <div class="field"><label>Vacaciones + libre disposición (cada año)</label><input data-input="v" inputmode="numeric" value="${esc(v)}" placeholder="Ej. 24"></div>
+    render: () => `${ajustes ? `${head('Vacaciones')}
+      <button class="set-row" data-act="vac"><span class="t">Gestión de vacaciones<div class="small">Pedir días y ver cuántos te quedan</div></span><span class="switch ${vacOn() ? 'on' : ''}"></span></button>
+      ${vacOn() ? `<div class="set-h">Días libres de ${y}</div>` : ''}` : head('Días libres', String(y))}
+      ${ajustes && !vacOn() ? '' : `<div class="field"><label>Vacaciones + libre disposición (cada año)</label><input data-input="v" inputmode="numeric" value="${esc(v)}" placeholder="Ej. 24"></div>
       ${bolsa ? `<div class="field"><label>Festivos autonómicos y locales que se suman en ${y}</label><input data-input="fv" inputmode="numeric" value="${esc(fv)}" placeholder="Ej. 5"></div>
         <p class="small">${explica()}</p>
         ${lista.length ? `<button class="fold" data-act="ver">${ver ? '▾' : '▸'} Cuáles son (${lista.length})</button>
@@ -1186,8 +1190,9 @@ function openTotales() {
       : `<p class="small">Los festivos se libran en su fecha: los ves en «No laborables».</p>`}
       <div class="field"><label>Días extra en ${y}</label><input data-input="ex" inputmode="decimal" value="${esc(ex)}" placeholder="0"></div>
       <p class="small">Los que te den ese año aparte, por ejemplo por horas extra. Admite medios días (5,5). Solo cuentan para ${y}.</p>
-      <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
+      <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`}`,
     actions: {
+      vac: (t, s) => { db.trabajo.cal = { ...cal(), vacaciones: !vacOn() }; save(); s.refresh(); render(); },
       v: t => v = t.value, fv: t => fv = t.value, ex: t => ex = t.value,
       ver: (t, s) => { ver = !ver; s.refresh(); },
       save: (t, s) => {
@@ -1667,7 +1672,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, saldo, exportar…</div></span>›</button>
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
-      <button class="set-row" data-act="vacSetup"><span class="ic">${IC.vacaciones}</span><span class="t">Gestión de vacaciones<div class="small">Pedir días y ver cuántos te quedan</div></span><span class="switch ${vacOn() ? 'on' : ''}"></span></button>
+      <button class="set-row" data-act="vacSetup"><span class="ic">${IC.vacaciones}</span><span class="t">Gestión de vacaciones<div class="small">${vacOn() ? `${plural(contadorDias(new Date().getFullYear()).total, 'día libre', 'días libres')} en ${new Date().getFullYear()}` : 'Desactivada'}</div></span>›</button>
       <button class="set-row" data-act="turnosSetup"><span class="ic">${IC.turnos}</span><span class="t">Turnos<div class="small">${cal().turnos ? esc(textoAreas()) : 'Desactivados'}</div></span>›</button>
       ${sync?.token && !NATIVO ? avanzado() : ''}
       ${NATIVO ? `<div class="set-h">Avisos</div>
@@ -1717,7 +1722,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
         try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch (e) { prompt('Copia el enlace:', url); }
       },
       ambitos: (t, s) => { db.perfil.ambitos = !ambitosOn(); if (!db.perfil.ambitos && AMBITOS[ui.filtroTareas]) ui.filtroTareas = 'todas'; save(); s.refresh(); render(); },
-      vacSetup: (t, s) => { db.trabajo.cal = { ...cal(), vacaciones: !vacOn() }; save(); s.refresh(); render(); },
+      vacSetup: () => openTotales(new Date().getFullYear(), true),
       notifSetup: () => openNotificaciones(),
       saveySetup: () => Savey.ajustes(),
       syncNow: (t, s) => {

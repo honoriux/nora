@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-09.2';
+const APP_VERSION = 'panel-2026-12-09.3';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -1091,7 +1091,17 @@ function viewTrabajo() {
 
 function openAusForm(existing, preset = {}) {
   const isEdit = !!existing, y0 = añoLista();
-  const f = existing ? { ...existing, 'año': añoDe(existing), medio: !!existing.medio } : { tipo: 'vacaciones', nombre: '', desde: '', hasta: '', estado: 'por_pedir', 'año': y0, medio: false, ...preset };
+  const f = existing ? { ...existing, 'año': añoDe(existing), medio: !!existing.medio } : { tipo: 'vacaciones', nombre: '', desde: '', hasta: '', estado: 'pedido', 'año': y0, medio: false, ...preset };
+  // «Cuenta para» se elige solo (al crear y mientras no se toque): los días del año anterior si aún quedan (y ese año
+  // tiene algo apuntado: si no, es que no se llevaba en Nora); si no, los del año de la fecha
+  let añoTocado = isEdit;
+  const añoAuto = () => {
+    if (añoTocado || !f.desde) return;
+    const y = +f.desde.slice(0, 4), c = contadorDias(y - 1);
+    const llevado = db.trabajo.ausencias.some(a => descuenta(a) && añoDe(a) === y - 1);
+    f['año'] = llevado && c.restantes - c.planificados > 0 ? y - 1 : y;
+  };
+  añoAuto();
   if (!TIPOS_AUS[f.tipo]) f.tipo = 'vacaciones';
   if (!existing && !vacOn() && tipoDescuenta(f.tipo)) f.tipo = 'festivo';
   if (f.estado === 'disfrutado') f.estado = 'aprobado'; // los antiguos «Disfrutado»: aprobado y ya pasado, que se ve igual
@@ -1123,12 +1133,14 @@ function openAusForm(existing, preset = {}) {
       nombre: t => f.nombre = t.value,
       tipo: (t, s) => { f.tipo = t.value; s.refresh(); },
       estado: (t, s) => { f.estado = t.value; s.refresh(); },
-      'año': (t, s) => { f['año'] = +t.value; s.refresh(); },
+      'año': (t, s) => { f['año'] = +t.value; añoTocado = true; s.refresh(); },
       medio: (t, s) => { f.medio = !f.medio; s.refresh(); },
       // «Hasta» no se rellena solo: si se guarda vacío, es un único día. Si queda antes de «Desde», se vacía.
       // Restablecer cualquiera de los dos los vacía ambos.
       desde: (t, s) => {
-        f.desde = t.value; fechaEnSitio(t, s);
+        f.desde = t.value; fechaEnSitio(t, s); añoAuto();
+        const ya = s.el.querySelector('[data-on="año"]'); // «Cuenta para» en su sitio, sin redibujar la hoja (como la fecha)
+        if (ya) { ya.value = f['año']; ya.closest('.frow').querySelector('.v').textContent = `Días de ${f['año']} ›`; }
         if (f.hasta && (!f.desde || f.hasta < f.desde)) { f.hasta = ''; const h = s.el.querySelector('[data-on=hasta]'); if (h) fechaEnSitio(h, s, ''); }
         const h = s.el.querySelector('[data-on=hasta]'); if (h && !f.hasta) h.value = f.desde || ''; // «Hasta» se abrirá en este día
       },

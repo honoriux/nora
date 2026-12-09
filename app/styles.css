@@ -202,9 +202,16 @@ html.teclado-abierto #fab, html.teclado-abierto #tabbar, html.teclado-abierto .p
   background: var(--bg); border-top: 1px solid var(--line);
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; padding: 6px 0 calc(6px + var(--safe-b));
 }
-#tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); padding: 2px 0; }
-#tabbar button svg { width: 22px; height: 22px; }
+#tabbar button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 10px; color: var(--muted); padding: 1px 0; }
+#tabbar button { position: relative; z-index: 1; transition: color .2s; }
+#tabbar button svg { width: 22px; height: 22px; box-sizing: content-box; padding: 3px 16px; }
+/* La pestaña activa no se marca solo con el color: pastilla detrás del icono (una sola, que se desliza de una pestaña
+   a otra: pintarTabbar/moverPildora) y el nombre en seminegrita */
 #tabbar button.on { color: var(--accent); }
+#tabbar button.on span { font-weight: 600; }
+#tabbar .pildora { position: absolute; left: 0; top: 0; border-radius: 14px; background: var(--accent-soft); pointer-events: none;
+  transition: transform .32s cubic-bezier(.3, .8, .25, 1), width .32s; }
+@media (prefers-reduced-motion: reduce) { #tabbar .pildora, #tabbar button { transition: none; } }
 
 /* ---------- Sheets ---------- */
 .sheet-wrap { position: fixed; inset: 0; z-index: 20; }

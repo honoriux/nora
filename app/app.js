@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-09.1';
+const APP_VERSION = 'panel-2026-12-09.2';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -258,13 +258,31 @@ const TABS = [
 ];
 const tabOf = k => TABS.find(t => t.k === (k === 'cad' ? 'tareas' : k)) || TABS[0]; // 'cad' era la antigua pestaña Caducidades
 
+/* Barra de pestañas: se dibuja una vez y luego solo cambia la activa, para que la pastilla se deslice de una a otra */
+function pintarTabbar(k) {
+  const nav = $('#tabbar'), nueva = !nav.querySelector('.pildora');
+  if (nueva) nav.innerHTML = '<span class="pildora" aria-hidden="true"></span>' + TABS.map(t => `<button data-act="tab" data-tab="${t.k}">${t.icon}<span>${t.label}</span></button>`).join('');
+  nav.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.tab === k));
+  moverPildora(nueva);
+}
+function moverPildora(sinAnimar) {
+  const nav = $('#tabbar'), p = nav?.querySelector('.pildora'), svg = nav?.querySelector('button.on svg');
+  if (!p || !svg || !svg.getBoundingClientRect().width) return; // oculta (teclado de Android): se coloca al volver
+  const r = svg.getBoundingClientRect(), n = nav.getBoundingClientRect();
+  sinAnimar = sinAnimar || !p.dataset.puesta; p.dataset.puesta = '1'; // la primera vez, sin venir de la esquina
+  if (sinAnimar) p.style.transition = 'none';
+  Object.assign(p.style, { width: r.width + 'px', height: r.height + 'px', transform: `translate(${r.left - n.left - nav.clientLeft}px, ${r.top - n.top - nav.clientTop}px)` });
+  if (sinAnimar) { p.getBoundingClientRect(); p.style.transition = ''; }
+}
+addEventListener('resize', () => moverPildora(true));
+
 /* ---------------- Render principal ---------------- */
 function render() {
   const tab = tabOf(ui.tab); ui.tab = tab.k;
   saveUi();
   applyTheme();
   $('#topbar').innerHTML = tab.top ? tab.top() : `<span></span><div class="pagetitle">${tab.title}</div><button class="iconbtn" data-act="settings" aria-label="Configuración">${I.gear}</button>`;
-  $('#tabbar').innerHTML = TABS.map(t => `<button class="${t.k === tab.k ? 'on' : ''}" data-act="tab" data-tab="${t.k}">${t.icon}<span>${t.label}</span></button>`).join('');
+  pintarTabbar(tab.k);
   $('#fab').hidden = !tab.fab || (tab.k === 'listas' && !!ui.lista); // dentro de una lista se apunta en el campo de arriba
   $('#view').innerHTML = tab.view();
   sheets.forEach(s => s.live && s.refreshLive());

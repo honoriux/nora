@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-11.1';
+const APP_VERSION = 'panel-2026-12-11.3';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -308,7 +308,8 @@ const TIPOS = {
 };
 const ICONOS_TAREA = ['🚗', '⛽', '🔧', '🪪', '🛡️', '🧾', '💳', '🏦', '💶', '📦', '📺', '📱', '💻', '🏠', '🔑', '🧹', '🛒', '🎁', '🎂', '🎉',
   '💊', '🩺', '🦷', '💇', '🏋️', '⚽', '🐶', '🐱', '🌱', '📚', '🎓', '💼', '📞', '✉️', '✈️', '🏖️', '🎬', '🎵', '🍽️', '👕', '🚲', '📅'];
-// Selectores de icono (tareas, notas, listas y, en Gastos, cuentas y categorías): solo 5 sugeridos, los últimos usados en
+// Iconos de tareas, notas, listas y, en Gastos, cuentas y categorías: todos igual, un cuadrado a la izquierda del título o
+// del nombre que abre la hoja común (openIcono). En ella, solo 5 sugeridos, los últimos usados en
 // ese tipo de cosa (por su «u»: lo último tocado, primero) y, mientras no haya tantos, los primeros de su catálogo (para
 // quien empieza); cualquier otro se escribe o pega en «Otro icono». Los sugeridos se calculan al abrir la hoja (no se
 // mueven mientras se elige) y el elegido siempre se ve marcado: si no está entre ellos, ocupa el último hueco.
@@ -319,10 +320,7 @@ const primerEmoji = txt => { const g = [...new Intl.Segmenter('es', { granularit
 const conPropio = (sug, actual) => actual && !sug.includes(actual) ? [...sug.slice(0, SUGERIDOS - 1), actual] : sug;
 // «Otro icono»: un recuadro más al final de la fila de sugeridos (va dentro de .iconos), con la carita con +; al tocarlo se
 // abre el teclado para escribir o pegar cualquier emoji
-const campoEmoji = accion => `<span class="ico-otro" title="Otro icono">${IC.emojiMas}<input data-input="${accion}" aria-label="Otro icono: escribe o pega cualquier emoji" value="" autocomplete="off" autocorrect="off" spellcheck="false"></span>`;
-// Acción para ese campo: llama a poner(emoji) con el primero que se escriba y vacía el campo
-const accionEmoji = poner => (t, s) => { const e = primerEmoji(t.value); if (e) { poner(e); t.value = ''; t.blur(); s.refresh(); } };
-const iconoTarea = t => t.icono || TIPOS[t.tipo]?.icon || '';
+const campoEmoji = accion => `<span class="ico-otro" title="Otro icono">${IC.emojiMas}<input data-input="${accion}" aria-label="Otro icono: escribe o pega cualquier emoji" value="" autocomplete="off" autocorrect="off" spellcheck="false"></span>`;const iconoTarea = t => t.icono || TIPOS[t.tipo]?.icon || '';
 const UNIDADES = { dias: ['día', 'días'], semanas: ['semana', 'semanas'], meses: ['mes', 'meses'], 'años': ['año', 'años'] };
 const CADA_UNO = { dias: 'Cada día', semanas: 'Cada semana', meses: 'Cada mes', 'años': 'Cada año' };
 const AVISOS = [1, 3, 7, 15, 30]; // y «X días antes», con el número que se quiera
@@ -471,7 +469,7 @@ function openTareaForm(existing, preset = {}) {
       ${ambitosOn() && f.tipo !== 'cumple' ? `<div class="field"><label>Ámbito</label>${seg('ambito', AMBITOS)}</div>` : ''}
       <textarea class="note" rows="2" placeholder="Notas..." data-input="notas">${esc(f.notas)}</textarea>
       ${isEdit ? (existing.estado === 'hecha' ? '<button class="btn ghost" style="width:100%" data-act="toggle">Volver a marcar como pendiente</button>'
-        : `<button class="btn green" style="width:100%" data-act="toggle">✓ Marcar como hecha</button>${existing.repite ? '<div class="small" style="text-align:center;margin-top:6px">Se creará la siguiente con la nueva fecha.</div>' : ''}`) : ''}
+        : `<button class="btn green" style="width:100%" data-act="toggle">Marcar como hecha</button>${existing.repite ? '<div class="small" style="text-align:center;margin-top:6px">Se creará la siguiente con la nueva fecha.</div>' : ''}`) : ''}
       <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">${isEdit ? 'Guardar' : 'Crear tarea'}</button></div>`;
     },
     actions: {
@@ -567,7 +565,7 @@ function viewListas() {
     const seg = `<div class="seg" style="margin:6px 0 4px">${[['notas', 'Notas'], ['listas', 'Listas']].map(([k, n]) => `<button class="${ui.seccion === k ? 'on' : ''}" data-act="seccion" data-s="${k}">${n}</button>`).join('')}</div>`;
     if (ui.seccion !== 'listas') return seg + viewNotas();
     const ls = listasOrden();
-    return seg + (ls.length ? `${ls.map(x => listaRow(x)).join('')}<button class="fold" data-act="nuevaLista" style="margin-top:6px">＋ Nueva lista</button>`
+    return seg + (ls.length ? `${ls.map(x => listaRow(x)).join('')}<button class="fold" data-act="nuevaLista" style="margin-top:6px">+ Añadir lista</button>`
       : `<div class="empty-state">Para lo que no es una tarea: la compra, ideas de regalos…<br>Pulsa <b>+</b> para crear tu primera lista.</div>`);
   }
   const items = db.elementos.filter(e => e.lista === l.id);
@@ -596,7 +594,7 @@ function abrirLista(id, enfocar = false) {
 function fabListas() {
   const ls = listasOrden();
   if (!ls.length) return openListaForm(null);
-  pickList('Apuntar en…', [...ls.map(l => [l.id, `${l.icono || '📝'} ${esc(l.nombre)}`]), ['__nueva', '＋ Nueva lista']], null, v => v === '__nueva' ? openListaForm(null) : abrirLista(v, true));
+  pickList('Apuntar en…', [...ls.map(l => [l.id, `${l.icono || '📝'} ${esc(l.nombre)}`]), ['__nueva', '+ Añadir lista']], null, v => v === '__nueva' ? openListaForm(null) : abrirLista(v, true));
 }
 
 function openListaForm(existing) {
@@ -606,15 +604,12 @@ function openListaForm(existing) {
   openSheet({
     cls: 'full',
     render: () => `${head(isEdit ? 'Editar lista' : 'Nueva lista')}
-      <div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Compra, AliExpress o Regalos Mamá"></div>
-      <div class="field"><label>Icono</label></div>
-      <div class="iconos">${conPropio(sug, f.icono).map(ic => `<button class="${f.icono === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}${campoEmoji('iconoLibre')}</div>
+      <div class="field"><label>Nombre</label><div class="tarea-tit"><button class="nota-ico" data-act="elegirIcono" aria-label="Icono de la lista">${esc(f.icono)}</button><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Compra, AliExpress o Regalos Mamá"></div></div>
       <button class="set-row" data-act="inicio"><span class="t">Mostrar en Inicio<div class="small">Sale en Inicio mientras tenga algo apuntado.</div></span><span class="switch ${f.inicio ? 'on' : ''}"></span></button>
       <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">${isEdit ? 'Guardar' : 'Crear lista'}</button></div>`,
     actions: {
       nombre: t => f.nombre = t.value,
-      icono: (t, s) => { f.icono = t.dataset.v; s.refresh(); },
-      iconoLibre: accionEmoji(e => f.icono = e),
+      elegirIcono: (t, s) => openIcono(f.icono, sug, e => { f.icono = e; s.refresh(); }, false),
       inicio: (t, s) => { f.inicio = !f.inicio; s.refresh(); },
       save: (t, s) => {
         if (!f.nombre.trim()) return toast('Ponle un nombre a la lista');
@@ -866,13 +861,16 @@ function openNota(id) {
     });
   }
 }
-// Hoja para elegir el icono (emoji) de una nota o una tarea: los sugeridos, «Otro icono» y «Sin icono»
-function openIcono(actual, sug, alElegir) {
+// Hoja para elegir el icono (emoji), común a tareas, notas, listas, cuentas y categorías (desde savey.js): los sugeridos,
+// «Otro icono» y, si puede quedarse sin él (tareas y notas; quitar = false en el resto), «Sin icono». Se abre desde el
+// cuadrado a la izquierda del título o del nombre (botón .nota-ico dentro de .tarea-tit).
+function openIcono(actual, sug, alElegir, quitar = true) {
   const poner = (e, s) => { alElegir(e); s.close(); };
+  $('#pista.en-hoja')?.remove(); // la pista de la hoja de debajo (p. ej. «Mostrar en Inicio» en una lista nueva) taparía esta
   openSheet({
     render: () => `${head('Icono')}
       <div class="iconos">${conPropio(sug, actual).map(ic => `<button class="${actual === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}${campoEmoji('iconoLibre')}</div>
-      ${actual ? '<div class="form-foot"><button class="btn ghost" data-act="quitar">Sin icono</button></div>' : ''}`,
+      ${actual && quitar ? '<div class="form-foot"><button class="btn ghost" data-act="quitar">Sin icono</button></div>' : ''}`,
     actions: {
       icono: (t, s) => poner(t.dataset.v, s),
       iconoLibre: (t, s) => { const e = primerEmoji(t.value); if (e) poner(e, s); },
@@ -1267,7 +1265,14 @@ const textoAreas = () => db.areas.length ? plural(db.areas.length, 'área', 'ár
    db.turnos = [{ id: 'tu' + fecha, u, fecha, area, turno, nombre, color, inicio, fin }]: uno por día (el id sale de la
    fecha, así dos dispositivos no lo duplican) y con copia del nombre, el color y las horas, para que cambiar un área
    el año que viene no cambie los ya apuntados. Con turnos, las vacaciones cuentan todos los días del tramo. */
-const TURNO_COLORES = ['#e8659b', '#5b9cf0', '#3fae8c', '#f08a3c', '#8e6ce0', '#43b5c9', '#e0605f', '#c9a227'];
+// Colores que se eligen (áreas de turnos y, en Gastos, cuentas y categorías): una sola paleta y un solo selector en toda la
+// app, en una fila (selectorColor, también desde savey.js). Si un registro tiene un color de antes que no está aquí, se
+// añade al final para que se vea marcado (sin cambiar el dato).
+const COLORES = ['#e5585a', '#f08a3c', '#f0b341', '#5daa62', '#43b5c9', '#5b9cf0', '#6b7cf0', '#8e6ce0', '#e6619a', '#7a7f8c'];
+const selectorColor = actual => {
+  const l = !actual || COLORES.includes(actual) ? COLORES : [...COLORES, actual];
+  return `<div class="colores" style="grid-template-columns:repeat(${l.length},1fr)">${l.map(c => `<button class="${c === actual ? 'on' : ''}" style="background:${c}" data-act="color" data-c="${c}" aria-label="Color"></button>`).join('')}</div>`;
+};
 const areasOrden = () => [...db.areas].sort((a, b) => (a.orden ?? 1e9) - (b.orden ?? 1e9) || a.nombre.localeCompare(b.nombre));
 const turnoDe = f => db.turnos.find(x => x.fecha === f) || null;
 // Tramos de un año: días seguidos con el mismo turno, para la lista (como los días pedidos) → [{ desde, hasta, dias: [fechas], x }]
@@ -1318,12 +1323,12 @@ function openAreas() {
 
 function openAreaForm(existing) {
   const isEdit = !!existing;
-  const f = { nombre: existing?.nombre || '', color: existing?.color || TURNO_COLORES[db.areas.length % TURNO_COLORES.length], turnos: (existing?.turnos || [{ id: uid(), inicio: '', fin: '' }]).map(x => ({ ...x })) };
+  const f = { nombre: existing?.nombre || '', color: existing?.color || COLORES[[8, 5, 3, 1, 7, 4, 2, 6][db.areas.length % 8]] /* ni rojo (festivos) ni gris para empezar */, turnos: (existing?.turnos || [{ id: uid(), inicio: '', fin: '' }]).map(x => ({ ...x })) };
   openSheet({
     cls: 'full',
     render: () => `${head(isEdit ? 'Editar área' : 'Nueva área')}
       <div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Urgencias"></div>
-      <div class="field"><label>Color</label><div class="colores">${TURNO_COLORES.map(c => `<button class="${c === f.color ? 'on' : ''}" style="background:${c}" data-act="color" data-c="${c}" aria-label="Color"></button>`).join('')}</div></div>
+      <div class="field"><label>Color</label>${selectorColor(f.color)}</div>
       <div class="field"><label>Turnos</label>
         ${f.turnos.map((x, i) => `<div class="turno-fila"><span>De</span><input type="time" data-input="ini" data-i="${i}" value="${esc(x.inicio)}"><span>a</span><input type="time" data-input="fin" data-i="${i}" value="${esc(x.fin)}"><button class="tag" data-act="quitar" data-i="${i}" aria-label="Quitar turno">✕</button></div>`).join('')}
         <button class="link" data-act="otro">+ Añadir turno</button></div>

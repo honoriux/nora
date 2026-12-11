@@ -35,7 +35,7 @@ const SAVEY_NAMES = {
   'Gifts': 'Regalos', 'Gas': 'Gasolina', 'Electricity': 'Electricidad', 'Water': 'Agua',
   'Subscription': 'Suscripción', 'Vacation': 'Vacaciones', 'Coffee': 'Cafe/Meriendas', 'Sport': 'Deporte',
 };
-const COLORS = ['#8e6ce0', '#6b7cf0', '#5b9cf0', '#43b5c9', '#3fb9a0', '#5daa62', '#f0b341', '#f08a3c', '#9c6b4e', '#e5585a', '#e6619a', '#e978a8', '#7a7f8c', '#2a2f3a'];
+// Colores: los de toda la app (COLORES y selectorColor, en app.js)
 const EMOJIS = ['🏠', '🚗', '🛵', '🛒', '🥐', '☕', '🍽️', '🍺', '⛽', '🔥', '⚡', '💧', '📺', '🏋️', '🛍️', '🎁', '🏖️', '🐱', '🐶', '📦', '📄', '💶', '📲', '💰', '💳', '💵', '🏦', '📈', '📊', '🤝', '🎮', '📚', '💊', '🩺', '✂️', '👕', '🚌', '✈️', '🎬', '🎵', '🍕', '🍷', '🧾', '📱', '💡', '🧸', '🌱', '🎓'];
 // Para quien aún no tiene cuentas con icono: los primeros que se sugieren (luego, los últimos usados; ver sugeridos en app.js)
 const EMOJIS_CUENTA = ['💳', '🏦', '💰', '💵', '🐷'];
@@ -367,7 +367,7 @@ function viewIdeas() {
   const type = ui.ideasType;
   const groups = groupByCat(monthTx(ui.y, ui.m)).filter(g => g.type === type);
   const total = groups.reduce((a, g) => a + g.total, 0);
-  const seg = `<div class="seg" style="flex:none"><button class="${type === 'income' ? 'on income' : ''}" data-act="ideasType" data-type="income">Ingresos</button><button class="${type === 'expense' ? 'on expense' : ''}" data-act="ideasType" data-type="expense">Gasto</button></div>`;
+  const seg = `<div class="seg" style="flex:none"><button class="${type === 'income' ? 'on income' : ''}" data-act="ideasType" data-type="income">Ingresos</button><button class="${type === 'expense' ? 'on expense' : ''}" data-act="ideasType" data-type="expense">Gastos</button></div>`;
   const yearBtn = `<button class="row" data-act="yearSummary" style="justify-content:center;border:0;color:var(--accent)">Ver resumen de ${ui.y} ›</button>`;
   return `${accRow(true, seg)}${groups.length ? donut(groups, total, ui.ideasSel) + groups.map(g => `<button class="row" data-act="catDetail" data-cat="${g.id}" style="${ui.ideasSel && ui.ideasSel !== g.id ? 'opacity:.45' : ''}">${ico(g.cat)}
       <div class="main"><div class="name">${esc(g.cat?.name)} <span class="muted">(${(g.total / total * 100).toFixed(1).replace('.', ',')}%)</span></div></div>
@@ -380,8 +380,7 @@ function viewAccounts() {
   return `<div class="networth"><div class="v">${money(netWorth())}</div><div class="small">Valor neto</div></div>
     ${accsOrden().map(a => `<button class="acard" data-act="editAcc" data-id="${a.id}"><div><div class="n">${esc(a.name)}${a.personal === false ? ' <span class="small">· no es tu dinero</span>' : ''}</div><div class="b">${money(b[a.id] || 0)}</div></div>
       <span class="sq" style="background:${soft(a.color, .65)}">${a.icon}</span></button>`).join('')}
-    <button class="addcard" data-act="newAcc">+ Toque para agregar una cuenta</button>
-    <div style="margin-top:16px"><button class="btn blue" style="width:100%" data-act="newTransfer">⇄ Realizar una transferencia</button></div>`;
+    <div class="form-foot"><button class="btn ghost" data-act="newTransfer">Transferencia</button><button class="btn navy" data-act="newAcc">+ Añadir cuenta</button></div>`;
 }
 
 /* ---------------- Hojas (sheets): las de Panel ---------------- */
@@ -448,7 +447,7 @@ function openTxForm(existing, mode = 'tx', preset = {}) {
       <select class="overlay" data-on="freq">${Object.entries(FREQS).filter(([k]) => mode !== 'rule' || k !== 'never').map(([k, l]) => `<option value="${k}" ${k === f.freq ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`);
     if (f.type === 'adjust') rows.push(`<button class="frow" data-act="toggleNeg"><span>Signo</span><span class="v">${f.neg ? '− Resta del saldo' : '+ Suma al saldo'}</span></button>`);
     const next = (f.type === 'income' || f.type === 'expense') && !c ? `<button data-act="kpNext">Categoría ›</button>` : `<button data-act="kpDone">Hecho</button>`;
-    const btnCls = f.type === 'income' ? 'green' : f.type === 'transfer' ? 'blue' : 'navy';
+    const btnCls = 'navy'; // como «Guardar» en toda la app; el tipo ya se ve arriba (Ingreso / Gasto / Transferencia)
     return `${head(title)}
       <div class="form-body">
         <div class="amount" data-act="showKeypad">${f.type === 'adjust' ? (f.neg ? '−' : '+') : ''}${amt} ${CURRENCIES[db.settings.currency] || ''}</div>
@@ -595,25 +594,22 @@ function openYearSummary() {
 function openAccountEdit(a) {
   const isNew = !a;
   const cur = isNew ? 0 : (balances()[a.id] || 0);
-  const f = { name: a?.name || '', icon: a?.icon || '💳', color: a?.color || COLORS[1], bal: centsToInput(cur), personal: a ? a.personal !== false : true };
+  const f = { name: a?.name || '', icon: a?.icon || '💳', color: a?.color || COLORES[6], bal: centsToInput(cur), personal: a ? a.personal !== false : true };
   const sug = sugeridos(usadosEn(db.accounts), EMOJIS_CUENTA); // de app.js
   openSheet({
     cls: 'full',
     render: () => `${head(isNew ? 'Nueva cuenta' : 'Editar cuenta')}
-      <div style="display:flex;justify-content:center;padding:10px"><span class="ico lg" style="background:${soft(f.color, .65)}">${f.icon}</span></div>
-      <div class="field"><label>Nombre</label><input data-input="name" value="${esc(f.name)}" placeholder="Ej. Cuenta principal"></div>
+      <div class="field"><label>Nombre</label><div class="tarea-tit"><button class="nota-ico" style="background:${soft(f.color, .22)}" data-act="elegirIcono" aria-label="Icono de la cuenta">${f.icon}</button><input data-input="name" value="${esc(f.name)}" placeholder="Ej. Cuenta principal"></div></div>
       <div class="field"><label>${isNew ? 'Saldo inicial' : 'Saldo actual'}</label><input data-input="bal" inputmode="decimal" value="${esc(f.bal)}"></div>
       ${isNew ? '' : '<div class="small" style="padding-top:6px">Si cambias el saldo actual se crea un movimiento de «Ajuste de saldo» por la diferencia (no cuenta como ingreso ni gasto).</div>'}
       <button class="set-row" data-act="personal"><span class="t">Es mi dinero<div class="small">${f.personal ? 'Apágalo si la cuenta no es tuya, como un préstamo o un bote común.' : 'Lo que pases a esta cuenta cuenta como gasto, y lo que te llegue de ella, como ingreso.'}</div></span><span class="switch ${f.personal ? 'on' : ''}"></span></button>
-      <div class="field"><label>Color</label><div class="swatches">${COLORS.map(c => `<button class="${c === f.color ? 'on' : ''}" style="background:${c}" data-act="color" data-c="${c}"></button>`).join('')}</div></div>
-      <div class="field"><label>Icono</label><div class="iconos">${conPropio(sug, f.icon).map(e => `<button class="${e === f.icon ? 'on' : ''}" data-act="emoji" data-e="${e}">${e}</button>`).join('')}${campoEmoji('emojiLibre')}</div></div>
+      <div class="field"><label>Color</label>${selectorColor(f.color)}</div>
       <div class="form-foot">${isNew ? '' : '<button class="btn ghost" data-act="del">Eliminar</button>'}<button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       name: t => f.name = t.value, bal: t => f.bal = t.value,
       personal: (t, s) => { f.personal = !f.personal; s.refresh(); },
       color: (t, s) => { f.color = t.dataset.c; s.refresh(); },
-      emoji: (t, s) => { f.icon = t.dataset.e; s.refresh(); },
-      emojiLibre: accionEmoji(e => f.icon = e), // de app.js (Panel)
+      elegirIcono: (t, s) => openIcono(f.icon, sug, e => { f.icon = e; s.refresh(); }, false), // hoja de icono común, de app.js
       del: (t, s) => {
         const used = db.transactions.some(x => x.acc === a.id || x.to === a.id);
         if (used) return alert('Esta cuenta tiene movimientos. Para no perder histórico no se puede eliminar.');
@@ -639,9 +635,8 @@ function openAccountsList() {
   openSheet({
     cls: 'full',
     render: () => { const b = balances(); return `${head('Cuentas')}<div class="small" style="margin:4px 0 10px">Mantén pulsada una cuenta y arrástrala para cambiar el orden.</div>
-      <div>${accsOrden().map(a => `<div data-oid="${a.id}" data-ogrp="accs" data-ocol="accs" style="border-radius:14px"><button class="acard" style="width:100%" data-act="edit" data-id="${a.id}"><div><div class="n">${esc(a.name)}</div><div class="b">${money(b[a.id] || 0)}</div></div><span class="sq" style="background:${soft(a.color, .65)}">${a.icon}</span></button></div>`).join('')}</div>
-      <button class="addcard" data-act="add">+ Toque para agregar una cuenta</button>
-      <div class="form-foot"><button class="btn blue" data-act="transfer">⇄ Realizar una transferencia</button></div>`; },
+      ${accsOrden().map(a => `<div class="row" data-oid="${a.id}" data-ogrp="accs" data-ocol="accs"><button class="rowmain" data-act="edit" data-id="${a.id}">${ico(a)}<div class="main"><div class="name">${esc(a.name)}</div>${a.personal === false ? '<div class="sub">No es tu dinero</div>' : ''}</div><div class="amt">${money(b[a.id] || 0)}</div><span class="chev">›</span></button></div>`).join('')}
+      <div class="form-foot"><button class="btn ghost" data-act="transfer">Transferencia</button><button class="btn navy" data-act="add">+ Añadir cuenta</button></div>`; },
     actions: {
       edit: (t, s) => openAccountEdit(acc(t.dataset.id)), add: () => openAccountEdit(null),
       transfer: () => openTxForm(null, 'tx', { type: 'transfer' }),
@@ -659,8 +654,8 @@ function openCategories(type = 'expense', onChange) {
       return `${head('Categorías')}
       <div class="seg lg"><button class="${tp === 'income' ? 'on income' : ''}" data-act="tp" data-t="income">Ingreso</button><button class="${tp === 'expense' ? 'on expense' : ''}" data-act="tp" data-t="expense">Gasto</button></div>
       <div class="small" style="margin:8px 0 2px">Mantén pulsada una categoría y arrástrala para ordenarlas.</div>
-      ${list.map(c => `<div class="row" data-oid="${c.id}" data-ogrp="${tp}" data-ocol="cats"><button class="rowmain" data-act="edit" data-id="${c.id}">${ico(c)}<div class="main"><div class="name">${esc(c.name)}${c.hidden ? ' <span class="small">(oculta)</span>' : ''}</div></div><span class="chev">≡</span></button></div>`).join('')}
-      <div class="form-foot"><button class="btn ${tp === 'income' ? 'green' : 'pink'}" data-act="add">+ Nueva categoría</button></div>`;
+      ${list.map(c => `<div class="row" data-oid="${c.id}" data-ogrp="${tp}" data-ocol="cats"><button class="rowmain" data-act="edit" data-id="${c.id}">${ico(c)}<div class="main"><div class="name">${esc(c.name)}${c.hidden ? ' <span class="small">(oculta)</span>' : ''}</div></div><span class="chev">›</span></button></div>`).join('')}
+      <div class="form-foot"><button class="btn navy" data-act="add">+ Añadir categoría</button></div>`;
     },
     actions: {
       tp: (t, s) => { tp = t.dataset.t; s.refresh(); },
@@ -671,22 +666,19 @@ function openCategories(type = 'expense', onChange) {
 }
 function openCategoryEdit(c, type, onDone) {
   const isNew = !c;
-  const f = { name: c?.name || '', icon: c?.icon || '📄', color: c?.color || COLORS[0], hidden: !!c?.hidden };
+  const f = { name: c?.name || '', icon: c?.icon || '📄', color: c?.color || COLORES[7], hidden: !!c?.hidden };
   const sug = sugeridos(usadosEn(db.categories), EMOJIS); // de app.js
   openSheet({
     cls: 'full',
     render: () => `${head(isNew ? 'Nueva categoría' : 'Editar categoría')}
-      <div style="display:flex;justify-content:center;padding:10px">${ico(f, 'lg')}</div>
-      <div class="field"><label>Nombre</label><input data-input="name" value="${esc(f.name)}"></div>
-      <div class="field"><label>Color</label><div class="swatches">${COLORS.map(x => `<button class="${x === f.color ? 'on' : ''}" style="background:${x}" data-act="color" data-c="${x}"></button>`).join('')}</div></div>
-      <div class="field"><label>Icono</label><div class="iconos">${conPropio(sug, f.icon).map(e => `<button class="${e === f.icon ? 'on' : ''}" data-act="emoji" data-e="${e}">${e}</button>`).join('')}${campoEmoji('emojiLibre')}</div></div>
+      <div class="field"><label>Nombre</label><div class="tarea-tit"><button class="nota-ico" style="background:${soft(f.color, .22)}" data-act="elegirIcono" aria-label="Icono de la categoría">${f.icon}</button><input data-input="name" value="${esc(f.name)}"></div></div>
+      <div class="field"><label>Color</label>${selectorColor(f.color)}</div>
       ${isNew ? '' : `<button class="set-row" data-act="hide"><span class="t">Ocultar al añadir movimientos</span><span class="switch ${f.hidden ? 'on' : ''}"></span></button>`}
       <div class="form-foot">${isNew ? '' : '<button class="btn ghost" data-act="del">Eliminar</button>'}<button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       name: t => f.name = t.value,
       color: (t, s) => { f.color = t.dataset.c; s.refresh(); },
-      emoji: (t, s) => { f.icon = t.dataset.e; s.refresh(); },
-      emojiLibre: accionEmoji(e => f.icon = e), // de app.js (Panel)
+      elegirIcono: (t, s) => openIcono(f.icon, sug, e => { f.icon = e; s.refresh(); }, false), // hoja de icono común, de app.js
       hide: (t, s) => { f.hidden = !f.hidden; s.refresh(); },
       del: (t, s) => {
         const n = db.transactions.filter(x => x.cat === c.id).length;
@@ -716,7 +708,7 @@ function openRecurringList() {
           const c = r.type === 'transfer' ? TRANSFER_ICON : cat(r.cat);
           return `<button class="row" data-act="edit" data-id="${r.id}">${ico(c)}<div class="main"><div class="name">${esc(r.type === 'transfer' ? 'Transferencia' : c?.name)}</div><div class="sub">${esc(r.note ? r.note + ' · ' : '')}próxima: ${longDate(new Date(r.next))}</div></div><div class="amt ${r.type === 'income' ? 'green' : ''}">${money(r.amount)}</div></button>`;
         }).join('')}`).join('') || '<div class="empty-state">No tienes movimientos recurrentes.<br>Al apuntar uno puedes elegir que se repita.</div>'}
-        <div class="form-foot"><button class="btn pink" data-act="add">+ Nueva recurrente</button></div>`;
+        <div class="form-foot"><button class="btn navy" data-act="add">+ Añadir recurrente</button></div>`;
     },
     actions: {
       edit: (t, s) => openTxForm(db.recurring.find(r => r.id === t.dataset.id), 'rule'),
@@ -823,14 +815,14 @@ function importSaveyCsv(text) {
   const getAcc = name => {
     if (!name) return null;
     if (!accByName[name]) {
-      const a = { id: uid(), name, icon: '💳', color: COLORS[Object.keys(accByName).length % COLORS.length], initial: 0 };
+      const a = { id: uid(), name, icon: '💳', color: COLORES[Object.keys(accByName).length % COLORES.length], initial: 0 };
       accByName[name] = a; nd.accounts.push(a);
     }
     return accByName[name].id;
   };
   const getCat = (raw, type) => {
     const name = SAVEY_NAMES[raw] || raw, k = type + '|' + name.toLowerCase();
-    if (!catByKey[k]) { const c = { id: uid(), name, type, icon: '📄', color: COLORS[12] }; catByKey[k] = c; nd.categories.push(c); }
+    if (!catByKey[k]) { const c = { id: uid(), name, type, icon: '📄', color: '#7a7f8c' }; catByKey[k] = c; nd.categories.push(c); }
     return catByKey[k].id;
   };
   let bad = 0;

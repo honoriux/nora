@@ -37,6 +37,8 @@ const SAVEY_NAMES = {
 };
 const COLORS = ['#8e6ce0', '#6b7cf0', '#5b9cf0', '#43b5c9', '#3fb9a0', '#5daa62', '#f0b341', '#f08a3c', '#9c6b4e', '#e5585a', '#e6619a', '#e978a8', '#7a7f8c', '#2a2f3a'];
 const EMOJIS = ['🏠', '🚗', '🛵', '🛒', '🥐', '☕', '🍽️', '🍺', '⛽', '🔥', '⚡', '💧', '📺', '🏋️', '🛍️', '🎁', '🏖️', '🐱', '🐶', '📦', '📄', '💶', '📲', '💰', '💳', '💵', '🏦', '📈', '📊', '🤝', '🎮', '📚', '💊', '🩺', '✂️', '👕', '🚌', '✈️', '🎬', '🎵', '🍕', '🍷', '🧾', '📱', '💡', '🧸', '🌱', '🎓'];
+// Para quien aún no tiene cuentas con icono: los primeros que se sugieren (luego, los últimos usados; ver sugeridos en app.js)
+const EMOJIS_CUENTA = ['💳', '🏦', '💰', '💵', '🐷'];
 
 function defaultDB() {
   return {
@@ -594,6 +596,7 @@ function openAccountEdit(a) {
   const isNew = !a;
   const cur = isNew ? 0 : (balances()[a.id] || 0);
   const f = { name: a?.name || '', icon: a?.icon || '💳', color: a?.color || COLORS[1], bal: centsToInput(cur), personal: a ? a.personal !== false : true };
+  const sug = sugeridos(usadosEn(db.accounts), EMOJIS_CUENTA); // de app.js
   openSheet({
     cls: 'full',
     render: () => `${head(isNew ? 'Nueva cuenta' : 'Editar cuenta')}
@@ -603,8 +606,7 @@ function openAccountEdit(a) {
       ${isNew ? '' : '<div class="small" style="padding-top:6px">Si cambias el saldo actual se crea un movimiento de «Ajuste de saldo» por la diferencia (no cuenta como ingreso ni gasto).</div>'}
       <button class="set-row" data-act="personal"><span class="t">Es mi dinero<div class="small">${f.personal ? 'Apágalo si la cuenta no es tuya, como un préstamo o un bote común.' : 'Lo que pases a esta cuenta cuenta como gasto, y lo que te llegue de ella, como ingreso.'}</div></span><span class="switch ${f.personal ? 'on' : ''}"></span></button>
       <div class="field"><label>Color</label><div class="swatches">${COLORS.map(c => `<button class="${c === f.color ? 'on' : ''}" style="background:${c}" data-act="color" data-c="${c}"></button>`).join('')}</div></div>
-      <div class="field"><label>Icono</label><div class="emojis">${conPropio(EMOJIS, f.icon).map(e => `<button class="${e === f.icon ? 'on' : ''}" data-act="emoji" data-e="${e}">${e}</button>`).join('')}</div></div>
-      ${campoEmoji('emojiLibre')}
+      <div class="field"><label>Icono</label><div class="iconos">${conPropio(sug, f.icon).map(e => `<button class="${e === f.icon ? 'on' : ''}" data-act="emoji" data-e="${e}">${e}</button>`).join('')}${campoEmoji('emojiLibre')}</div></div>
       <div class="form-foot">${isNew ? '' : '<button class="btn ghost" data-act="del">Eliminar</button>'}<button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       name: t => f.name = t.value, bal: t => f.bal = t.value,
@@ -670,14 +672,14 @@ function openCategories(type = 'expense', onChange) {
 function openCategoryEdit(c, type, onDone) {
   const isNew = !c;
   const f = { name: c?.name || '', icon: c?.icon || '📄', color: c?.color || COLORS[0], hidden: !!c?.hidden };
+  const sug = sugeridos(usadosEn(db.categories), EMOJIS); // de app.js
   openSheet({
     cls: 'full',
     render: () => `${head(isNew ? 'Nueva categoría' : 'Editar categoría')}
       <div style="display:flex;justify-content:center;padding:10px">${ico(f, 'lg')}</div>
       <div class="field"><label>Nombre</label><input data-input="name" value="${esc(f.name)}"></div>
       <div class="field"><label>Color</label><div class="swatches">${COLORS.map(x => `<button class="${x === f.color ? 'on' : ''}" style="background:${x}" data-act="color" data-c="${x}"></button>`).join('')}</div></div>
-      <div class="field"><label>Icono</label><div class="emojis">${conPropio(EMOJIS, f.icon).map(e => `<button class="${e === f.icon ? 'on' : ''}" data-act="emoji" data-e="${e}">${e}</button>`).join('')}</div></div>
-      ${campoEmoji('emojiLibre')}
+      <div class="field"><label>Icono</label><div class="iconos">${conPropio(sug, f.icon).map(e => `<button class="${e === f.icon ? 'on' : ''}" data-act="emoji" data-e="${e}">${e}</button>`).join('')}${campoEmoji('emojiLibre')}</div></div>
       ${isNew ? '' : `<button class="set-row" data-act="hide"><span class="t">Ocultar al añadir movimientos</span><span class="switch ${f.hidden ? 'on' : ''}"></span></button>`}
       <div class="form-foot">${isNew ? '' : '<button class="btn ghost" data-act="del">Eliminar</button>'}<button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {

@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-09.4';
+const APP_VERSION = 'panel-2026-12-11.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -308,11 +308,18 @@ const TIPOS = {
 };
 const ICONOS_TAREA = ['🚗', '⛽', '🔧', '🪪', '🛡️', '🧾', '💳', '🏦', '💶', '📦', '📺', '📱', '💻', '🏠', '🔑', '🧹', '🛒', '🎁', '🎂', '🎉',
   '💊', '🩺', '🦷', '💇', '🏋️', '⚽', '🐶', '🐱', '🌱', '📚', '🎓', '💼', '📞', '✉️', '✈️', '🏖️', '🎬', '🎵', '🍽️', '👕', '🚲', '📅'];
-// «Icono personalizado» (tareas, listas y, en Savey, cuentas y categorías): cualquier emoji escrito o pegado.
-// El elegido se añade al final de la cuadrícula si no está en el catálogo, para que se vea marcado.
+// Selectores de icono (tareas, notas, listas y, en Gastos, cuentas y categorías): solo 5 sugeridos, los últimos usados en
+// ese tipo de cosa (por su «u»: lo último tocado, primero) y, mientras no haya tantos, los primeros de su catálogo (para
+// quien empieza); cualquier otro se escribe o pega en «Otro icono». Los sugeridos se calculan al abrir la hoja (no se
+// mueven mientras se elige) y el elegido siempre se ve marcado: si no está entre ellos, ocupa el último hueco.
+const SUGERIDOS = 5;
+const usadosEn = registros => [...registros].filter(r => r.icono || r.icon).sort((a, b) => (b.u || 0) - (a.u || 0)).map(r => r.icono || r.icon);
+const sugeridos = (usados, catalogo) => [...new Set([...usados, ...catalogo])].slice(0, SUGERIDOS);
 const primerEmoji = txt => { const g = [...new Intl.Segmenter('es', { granularity: 'grapheme' }).segment((txt || '').trim())][0]?.segment; return g && /\p{Extended_Pictographic}/u.test(g) ? g : null; };
-const conPropio = (catalogo, actual) => actual && !catalogo.includes(actual) ? [...catalogo, actual] : catalogo;
-const campoEmoji = accion => `<div class="field"><label>Icono personalizado</label><input data-input="${accion}" placeholder="Escribe o pega cualquier emoji" value="" autocomplete="off"></div>`;
+const conPropio = (sug, actual) => actual && !sug.includes(actual) ? [...sug.slice(0, SUGERIDOS - 1), actual] : sug;
+// «Otro icono»: un recuadro más al final de la fila de sugeridos (va dentro de .iconos), con la carita con +; al tocarlo se
+// abre el teclado para escribir o pegar cualquier emoji
+const campoEmoji = accion => `<span class="ico-otro" title="Otro icono">${IC.emojiMas}<input data-input="${accion}" aria-label="Otro icono: escribe o pega cualquier emoji" value="" autocomplete="off" autocorrect="off" spellcheck="false"></span>`;
 // Acción para ese campo: llama a poner(emoji) con el primero que se escriba y vacía el campo
 const accionEmoji = poner => (t, s) => { const e = primerEmoji(t.value); if (e) { poner(e); t.value = ''; t.blur(); s.refresh(); } };
 const iconoTarea = t => t.icono || TIPOS[t.tipo]?.icon || '';
@@ -504,7 +511,7 @@ function openTareaForm(existing, preset = {}) {
         }
         s.refresh();
       },
-      elegirIcono: (t, s) => openIcono(f.icono, ICONOS_TAREA, e => { f.icono = e; s.refresh(); }),
+      elegirIcono: (t, s) => openIcono(f.icono, sugeridos(usadosEn(db.tareas), ICONOS_TAREA), e => { f.icono = e; s.refresh(); }),
       save: (t, s) => {
         if (!f.titulo.trim()) return toast('Escribe la tarea');
         let repite = null;
@@ -595,13 +602,13 @@ function fabListas() {
 function openListaForm(existing) {
   const isEdit = !!existing;
   const f = existing ? { nombre: existing.nombre, icono: existing.icono || '📝', inicio: !!existing.inicio } : { nombre: '', icono: '🛒', inicio: false };
+  const sug = sugeridos(usadosEn(db.listas), ICONOS_LISTA);
   openSheet({
     cls: 'full',
     render: () => `${head(isEdit ? 'Editar lista' : 'Nueva lista')}
       <div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Compra, AliExpress o Regalos Mamá"></div>
       <div class="field"><label>Icono</label></div>
-      <div class="iconos">${conPropio(ICONOS_LISTA, f.icono).map(ic => `<button class="${f.icono === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}</div>
-      ${campoEmoji('iconoLibre')}
+      <div class="iconos">${conPropio(sug, f.icono).map(ic => `<button class="${f.icono === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}${campoEmoji('iconoLibre')}</div>
       <button class="set-row" data-act="inicio"><span class="t">Mostrar en Inicio<div class="small">Sale en Inicio mientras tenga algo apuntado.</div></span><span class="switch ${f.inicio ? 'on' : ''}"></span></button>
       <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">${isEdit ? 'Guardar' : 'Crear lista'}</button></div>`,
     actions: {
@@ -729,7 +736,7 @@ function openNota(id) {
         cambia(s); crecer(t);
       },
       cuerpo: (t, s) => cambia(s),
-      icono: (t, s) => openIcono(n()?.icono || null, ICONOS_NOTA, e => { asegura().icono = e; guardar(true); s.refresh(); }),
+      icono: (t, s) => openIcono(n()?.icono || null, sugeridos(usadosEn(db.notas), ICONOS_NOTA), e => { asegura().icono = e; guardar(true); s.refresh(); }),
       menu: (t, s) => menuNota(s),
     },
     onRender: s => {
@@ -859,13 +866,12 @@ function openNota(id) {
     });
   }
 }
-// Hoja para elegir el icono (emoji) de una nota o una tarea: su catálogo, «Icono personalizado» y «Sin icono»
-function openIcono(actual, catalogo, alElegir) {
+// Hoja para elegir el icono (emoji) de una nota o una tarea: los sugeridos, «Otro icono» y «Sin icono»
+function openIcono(actual, sug, alElegir) {
   const poner = (e, s) => { alElegir(e); s.close(); };
   openSheet({
     render: () => `${head('Icono')}
-      <div class="iconos">${conPropio(catalogo, actual).map(ic => `<button class="${actual === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}</div>
-      ${campoEmoji('iconoLibre')}
+      <div class="iconos">${conPropio(sug, actual).map(ic => `<button class="${actual === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}${campoEmoji('iconoLibre')}</div>
       ${actual ? '<div class="form-foot"><button class="btn ghost" data-act="quitar">Sin icono</button></div>' : ''}`,
     actions: {
       icono: (t, s) => poner(t.dataset.v, s),

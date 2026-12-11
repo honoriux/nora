@@ -283,6 +283,14 @@ a.set-row { color: inherit; text-decoration: none; }
 .iconos { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 2px 0 14px; }
 .iconos button { font-size: 22px; padding: 8px 0; border-radius: 12px; background: var(--line); }
 .iconos button.on { box-shadow: 0 0 0 2px var(--accent); }
+/* «Otro icono»: el último recuadro de la fila, con borde discontinuo y la carita con +; al tocarlo, el campo (invisible
+   encima) recibe el foco y se ve el cursor en el centro */
+.ico-otro { position: relative; display: grid; place-items: center; min-height: 45px; border-radius: 12px; border: 1.5px dashed var(--muted); color: var(--muted); cursor: pointer; }
+.ico-otro svg { width: 22px; height: 22px; }
+.iconos .ico-otro input { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; background: transparent; padding: 0; text-align: center; font-size: 22px; color: transparent; caret-color: transparent; outline: none; cursor: pointer; }
+.ico-otro:focus-within { border-style: solid; border-color: var(--accent); color: var(--accent); }
+.ico-otro:focus-within svg { opacity: 0; }
+.iconos .ico-otro:focus-within input { caret-color: var(--accent); color: var(--text); }
 
 /* ---------------- Savey (pestaña Gastos y sus hojas, con la clase .sv) ----------------
    Copiado de SaveyCustom. Lo que en Panel tiene el mismo nombre pero otro aspecto (.bar, .bcard, .brow, .accsel) va bajo .sv. */

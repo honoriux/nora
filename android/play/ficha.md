@@ -48,7 +48,7 @@ Todo lo que pide Play Console, listo para copiar. Paquete: `com.honoriux.nora`.
 
 **Gráfico de funciones** (1024 × 500): `android/play/grafico.png`.
 
-**Capturas del teléfono** (entre 2 y 8; proporción de 2:1 como mucho): `android/play/captura-*.png`, en este orden: Inicio, Tareas, Calendario, Gastos, Gráfico y una lista (1080 × 2110, del Galaxy A25 sin barra de estado ni de navegación, con datos de ejemplo de «Lucía» que luego se quitaron). Para rehacerlas: cargar datos de ejemplo con ids `demo…` (y gastos `atdemo…`), capturar con `adb exec-out screencap -p`, recortar de y = 90 a 2200 y borrar los datos (marcados en `deleted`, para que no vuelvan desde Drive). El gráfico es un HTML (icono, «Nora», la frase y dos capturas inclinadas) renderizado con Chrome sin ventana a 1024 × 500.
+**Capturas del teléfono** (entre 2 y 8; proporción de 2:1 como mucho): `android/play/captura-*.png`, en este orden: Inicio, Tareas, Calendario, Gastos, Gráfico y una lista (1080 × 1920, 9:16, el formato que pide Play para poder destacar la app; del Galaxy A25 sin barra de estado ni de navegación, con datos de ejemplo de «Lucía» que luego se quitaron). Para rehacerlas: cargar datos de ejemplo con ids `demo…` (y gastos `atdemo…`), capturar con `adb exec-out screencap -p`, recortar de y = 90 a 2200 (1080 × 2110), reducir a 983 × 1920 y centrarla en 1080 × 1920 con el fondo de la app, y borrar los datos (marcados en `deleted`, para que no vuelvan desde Drive). El gráfico es un HTML (icono, «Nora», la frase y dos capturas inclinadas) renderizado con Chrome sin ventana a 1024 × 500.
 
 **Categoría:** Productividad. **Etiquetas:** Tareas, Calendario, Finanzas personales (si deja).
 

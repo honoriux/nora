@@ -178,7 +178,7 @@ function widgetTareas(datos, fam) {
     }
     w.addSpacer(3);
   }
-  if (!total) { w.addSpacer(); texto(w, 'Nada pendiente 🎉', { size: 13, color: COL.muted, lineas: 2 }); w.addSpacer(); return w; }
+  if (!total) { w.addSpacer(); texto(w, 'Nada pendiente.', { size: 13, color: COL.muted, lineas: 2 }); w.addSpacer(); return w; }
   const max = { small: 5, medium: 5, large: 13, extraLarge: 13 }[fam] || 5, size = peq ? 11.5 : grande ? 13 : 12;
   let puestas = 0;
   for (const [nombre, color, l] of grupos) {
@@ -301,7 +301,7 @@ function widgetMes(datos, fam) {
     const t = der.addStack(); texto(t, MESES[m], { size: 15, peso: 'bold' }); t.addSpacer(4); texto(t, String(y), { size: 15, peso: 'bold', color: COL.accent });
     der.addSpacer(6);
     const l = proximos(datos, y, m);
-    if (!l.length) texto(der, 'Nada más este mes', { size: 12, color: COL.muted });
+    if (!l.length) texto(der, 'Nada más este mes.', { size: 12, color: COL.muted });
     for (const x of l.slice(0, 5)) { filaProximo(der, x, 11, false); der.addSpacer(3); }
     if (l.length > 5) texto(der, `y ${l.length - 5} más`, { size: 10, color: COL.muted });
     der.addSpacer();
@@ -314,7 +314,7 @@ function widgetMes(datos, fam) {
   w.addSpacer(8);
   const l = proximos(datos, y, m);
   for (const x of l.slice(0, 3)) { filaProximo(w, x, 12, true); w.addSpacer(3); }
-  if (!l.length) texto(w, 'Nada más este mes', { size: 12, color: COL.muted });
+  if (!l.length) texto(w, 'Nada más este mes.', { size: 12, color: COL.muted });
   w.addSpacer();
   return w;
 }
@@ -353,7 +353,7 @@ h1{font:600 22px Georgia,serif;margin:0}h1 b{color:var(--accent);font-weight:600
 const D=${json};let y=D.y,m=D.m;const C={nac:'#e2555e',ok:'#3fae8c',pend:'#f0c541',plan:'#5b8def',aotro:'#a99ff0',tarea:'var(--accent)',vencida:'#e0161d'};
 function pinta(){const k=y+'-'+m,M=D.meses[k];if(!M)return;document.getElementById('t').innerHTML=M.t;
 document.getElementById('c').innerHTML=['L','M','X','J','V','S','D'].map(x=>'<div class="h">'+x+'</div>').join('')+M.dias.map(([n,o,c,me,ta,f,tc])=>'<div class="d '+c+(me?' medio':'')+(o?' o':'')+(f===D.hoy?' hoy':'')+(ta?' t':'')+'"'+(tc?' style="box-shadow:inset 0 -4px 0 '+tc+'"':'')+'>'+n+'</div>').join('');
-document.getElementById('l').innerHTML=M.l.length?M.l.map(x=>'<div class="r"><span class="p" style="background:'+C[x.k]+'"></span><span class="f">'+x.f.slice(8)+'/'+x.f.slice(5,7)+'</span><span>'+x.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></div>').join(''):'<div class="vacio">Nada este mes</div>';}
+document.getElementById('l').innerHTML=M.l.length?M.l.map(x=>'<div class="r"><span class="p" style="background:'+C[x.k]+'"></span><span class="f">'+x.f.slice(8)+'/'+x.f.slice(5,7)+'</span><span>'+x.t.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</span></div>').join(''):'<div class="vacio">Nada este mes.</div>';}
 function mover(n){const d=new Date(y,m+n,1);if(!D.meses[d.getFullYear()+'-'+d.getMonth()])return;y=d.getFullYear();m=d.getMonth();pinta();}
 document.getElementById('a').onclick=()=>mover(-1);document.getElementById('s').onclick=()=>mover(1);document.getElementById('t').onclick=()=>{y=D.y;m=D.m;pinta();};
 let sx=null;addEventListener('touchstart',e=>sx=e.touches[0].clientX,{passive:true});addEventListener('touchend',e=>{if(sx===null)return;const dx=e.changedTouches[0].clientX-sx;sx=null;if(Math.abs(dx)>60)mover(dx<0?1:-1);},{passive:true});
@@ -387,7 +387,7 @@ function widgetBloqueo(datos, fam) {
   if (fam === 'accessoryInline') { texto(w, l.length ? `${deHoy} hoy${venc ? ` · ${venc} vencida${venc > 1 ? 's' : ''}` : ''} · ${l[0].titulo}` : 'Nora: nada para hoy', { color: Color.white() }); return w; }
   texto(w, `Nora · ${deHoy} hoy${venc ? ` · ${venc} venc.` : ''}`, { size: 12, peso: 'semibold', color: Color.white() });
   for (const t of l.slice(0, 2)) texto(w, `• ${t.titulo}`, { size: 12, color: Color.white() });
-  if (!l.length) texto(w, 'Nada para esta semana', { size: 12, color: Color.white() });
+  if (!l.length) texto(w, 'Nada para esta semana.', { size: 12, color: Color.white() });
   return w;
 }
 
@@ -587,7 +587,7 @@ const G=${json};let cumples=false;
 function pinta(){let h='';for(const [n,l] of G){const x=l.filter(t=>!t.c||n.startsWith('🎂'));if(!x.length)continue;
  if(n.startsWith('🎂')){h+='<button class="pl" id="cu">'+(cumples?'▾':'▸')+' '+n+' ('+x.length+')</button>';if(!cumples)continue;}else h+='<div class="g">'+n+'</div>';
  h+=x.map(t=>'<div class="r"><span class="b" style="background:'+(t.h.includes('f v')?'var(--venc)':t.h.includes('f h')?'var(--accent)':'var(--muted)')+'"></span>'+t.h+'</div>').join('');}
- document.getElementById('l').innerHTML=h||'<div class="vacio">Nada pendiente 🎉</div>';const cu=document.getElementById('cu');if(cu)cu.onclick=()=>{cumples=!cumples;pinta();};}
+ document.getElementById('l').innerHTML=h||'<div class="vacio">Nada pendiente.</div>';const cu=document.getElementById('cu');if(cu)cu.onclick=()=>{cumples=!cumples;pinta();};}
 pinta();
 </script></body></html>`;
 }

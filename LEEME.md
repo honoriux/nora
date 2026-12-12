@@ -163,9 +163,9 @@ Las pestañas, de izquierda a derecha: Tareas, Notas, Inicio, Gastos y Calendari
 - **Inicio**: un saludo con lo más urgente, las tareas vencidas, las de hoy o de esta semana, las que ya han entrado en su aviso y las que no tienen fecha; las listas marcadas para Inicio que tienen algo apuntado, y lo gastado este mes.
 - **Tareas**: todas juntas, también las periódicas como renovaciones y caducidades. Cada una puede tener fecha, icono y notas, y si tiene fecha:
   - **Se repite** cada N días, semanas, meses o años: al marcarla como hecha se crea sola la siguiente. Sirve para la ITV, el DNI o los seguros, y también para recibos.
-  - **Avisar** con N días de antelación: desde entonces aparece en Inicio y en el aviso diario. Al ponerle fecha, el aviso se ajusta solo a lo que falta (mañana → 1 día antes; más de una semana → 7).
+  - **Avisar** el mismo día o con N días de antelación: desde entonces aparece en Inicio y en el aviso diario. Al ponerle fecha, el aviso se ajusta solo a lo que falta (mañana → 1 día antes; más de una semana → 7).
   - **Es un cumpleaños**: cada año, con su icono, plegado al final de Periódicas hasta que se acerca.
-  - Filtros: Todas y Periódicas (también deslizando). Las del mismo día se ordenan manteniendo pulsado y arrastrando. Toca el círculo para completarla; las completadas quedan plegadas.
+  - Filtros: Todas y Periódicas (también deslizando). Las del mismo día se ordenan arrastrando las tres rayitas (como las notas, las listas, las cuentas y las categorías). Toca el círculo para completarla; las completadas quedan plegadas.
 - **Notas**: dos apartados arriba.
   - **Notas**: texto libre, como las del iPhone. La primera línea es el título, en grande; se guardan solas, los enlaces se pueden tocar y cada una puede llevar un icono, fijarse arriba, duplicarse o convertirse en lista. Desde 4 notas, buscador.
   - **Listas**: para lo que no es una tarea (la compra, regalos, la maleta…). Con nombre, icono y **Mostrar en Inicio**. Dentro, escribe arriba y pulsa Intro para ir apuntando seguido; lo que tachas baja plegado y desaparece con **Quitar tachados**.

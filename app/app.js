@@ -5,7 +5,7 @@
 
 // Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-11.3';
+const APP_VERSION = 'panel-2026-12-12.1';
 // '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
@@ -93,13 +93,13 @@ function normalize() {
   // Ajustes del calendario: si no hay, los de antes (Sevilla, como días de vacaciones) a quien ya tenía días pedidos o
   // festivos puestos; si no, España y en su fecha. Sin tocar «u»: no cuenta como cambio y no pisa los de otro dispositivo.
   if (!db.trabajo.cal) db.trabajo.cal = db.trabajo.ausencias.length || Object.keys(db.trabajo.festivos || {}).length
-    ? { nacionales: true, autonomicos: true, sitio: 'sevilla', modo: 'bolsa' } : { nacionales: true, autonomicos: false, sitio: 'madrid', modo: 'fecha', empresa: false };
+    ? { nacionales: true, autonomicos: true, sitio: 'sevilla', modo: 'bolsa' } : { nacionales: true, autonomicos: false, sitio: 'badajoz', modo: 'fecha', empresa: false };
 }
 // Guarda un cambio hecho en este dispositivo: marca qué registros cambiaron (para sincronizar) y guarda.
 function save() { stamp(); saveRaw(); scheduleSync(); reprogramarAvisos(); }
 function saveRaw() {
   try { localStorage.setItem(KEY, JSON.stringify({ ...db, gastos: undefined })); } // los gastos los guarda Savey
-  catch (e) { alert('No se pudieron guardar los datos: ' + e.message); }
+  catch (e) { alert('No se han podido guardar los datos: ' + e.message); }
   takeSnap();
 }
 
@@ -245,6 +245,10 @@ const IC = {
   vacaciones: svg('<path d="M12 4.5a8 8 0 0 1 8 7.5H4a8 8 0 0 1 8-7.5z"/><path d="M12 4.5V3M12 12v7.5M7.5 19.5h9"/>'),
 };
 
+// Las tres rayitas de las filas que se pueden ordenar (también en savey.js): arrastrando de ellas, al momento; del resto
+// de la fila, manteniendo pulsado. Solo salen si hay más de una cosa que ordenar.
+const ASA = `<span class="asa" aria-hidden="true">${svg('<path d="M5 8h14M5 12h14M5 16h14"/>')}</span>`;
+
 /* ---------------- Pestañas ----------------
    "fab" es lo que hace el botón + en esa pestaña. Gastos es Savey (savey.js): pone su propia barra de arriba ("top"). */
 const TABS = [
@@ -323,8 +327,8 @@ const conPropio = (sug, actual) => actual && !sug.includes(actual) ? [...sug.sli
 const campoEmoji = accion => `<span class="ico-otro" title="Otro icono">${IC.emojiMas}<input data-input="${accion}" aria-label="Otro icono: escribe o pega cualquier emoji" value="" autocomplete="off" autocorrect="off" spellcheck="false"></span>`;const iconoTarea = t => t.icono || TIPOS[t.tipo]?.icon || '';
 const UNIDADES = { dias: ['día', 'días'], semanas: ['semana', 'semanas'], meses: ['mes', 'meses'], 'años': ['año', 'años'] };
 const CADA_UNO = { dias: 'Cada día', semanas: 'Cada semana', meses: 'Cada mes', 'años': 'Cada año' };
-const AVISOS = [1, 3, 7, 15, 30]; // y «X días antes», con el número que se quiera
-const diasAntes = n => n === 1 ? '1 día antes' : `${n} días antes`;
+const AVISOS = [0, 1, 3, 7, 15, 30]; // 0 = «El mismo día» (solo avisa ese día); y «X días antes», con el número que se quiera
+const diasAntes = n => n === 0 ? 'El mismo día' : n === 1 ? '1 día antes' : `${n} días antes`;
 // La prioridad se quitó el 06/12/2026: «prioridad» sigue en los datos (las nuevas, «media») pero ni se elige, ni se ve, ni ordena
 // Personal/Trabajo, solo con Configuración → General → «Separar personal y trabajo» (db.perfil.ambitos; por defecto, no):
 // entonces hay filtro en Tareas, campo «Ámbito» en el formulario y «Trabajo» en las de trabajo. Sin él, «ambito» se conserva pero no se ve
@@ -387,7 +391,7 @@ function tareaRow(t, ord = null) {
   const tag = conAviso ? `<span class="tag ${enAviso(t) ? 'red' : ''}">${n < 0 ? 'vencida ' : ''}${textoDias(n)}</span>` : '';
   const ic = iconoTarea(t) ? `<span class="tico">${esc(iconoTarea(t))}</span>` : '';
   return `<div class="row ${hecha ? 'done' : ''}" ${ord ? `data-oid="${t.id}" data-ogrp="${ord}"` : ''}><button class="check ${hecha ? 'on' : ''}" data-act="toggleTarea" data-id="${t.id}" aria-label="${hecha ? 'Marcar como pendiente' : 'Marcar como hecha'}"></button>
-    <button class="rowmain" data-act="editTarea" data-id="${t.id}"><div class="main"><div class="name">${ic}${esc(t.titulo)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${tag}</button></div>`;
+    <button class="rowmain" data-act="editTarea" data-id="${t.id}"><div class="main"><div class="name">${ic}${esc(t.titulo)}</div>${sub ? `<div class="sub">${sub}</div>` : ''}</div>${tag}</button>${ord ? ASA : ''}</div>`;
 }
 function gruposTareas(list, sinFechaArriba = false, ordenable = false) {
   const h = hoy(), fs = finSemana();
@@ -403,25 +407,27 @@ function viewTareas() {
   const seg = `<div class="seg" style="margin:6px 0 4px">${filtros().map(([k, l]) => `<button class="${filtro === k ? 'on' : ''}" data-act="filtroTareas" data-f="${k}">${l}</button>`).join('')}</div>`;
   const pend = pendientes(filtro);
   const hechas = db.tareas.filter(t => t.estado === 'hecha' && cumpleFiltro(t, filtro)).sort((a, b) => (b.u || 0) - (a.u || 0));
-  const vacio = filtro === 'repite' ? 'No tienes tareas periódicas.<br>ITV, DNI, seguros, garantías, recibos… ponles fecha y repetición.' : `No tienes tareas pendientes${AMBITOS[filtro] ? ' de ' + AMBITOS[filtro].toLowerCase() : ''}.`;
+  const vacio = { repite: 'No tienes tareas periódicas.', personal: 'No tienes tareas personales pendientes.', trabajo: 'No tienes tareas de trabajo pendientes.' }[filtro] || 'No tienes tareas pendientes.';
   // En Periódicas, los cumpleaños lejanos van plegados al final (por fecha); los que ya están dentro de su aviso salen con las demás
   const lejos = t => esCumple(t) && !enAviso(t);
   const cumples = filtro === 'repite' ? pend.filter(lejos) : [], resto = filtro === 'repite' ? pend.filter(t => !lejos(t)) : pend;
   const secCumples = cumples.length ? `<button class="fold" data-act="toggleCumples">${ui.verCumples ? '▾' : '▸'} 🎂 Cumpleaños (${cumples.length})</button>${ui.verCumples ? cumples.map(t => tareaRow(t)).join('') : ''}` : '';
-  return `${seg}${pend.length ? gruposTareas(resto, true, true) + secCumples : `<div class="empty-state">${vacio}<br>Pulsa <b>+</b> para añadir.</div>`}
+  return `${seg}${pend.length ? gruposTareas(resto, true, true) + secCumples : `<div class="empty-state">${vacio}<br>Pulsa <b>+</b> para añadir una tarea.</div>`}
     ${hechas.length ? `<button class="fold" data-act="toggleCompletadas">${ui.verCompletadas ? '▾' : '▸'} Completadas (${hechas.length})</button>${ui.verCompletadas ? hechas.map(t => tareaRow(t)).join('') : ''}` : ''}`;
 }
 
+// Configuración → Gastos → «Gastos en Inicio» (db.perfil.gastosInicio, se sincroniza; si falta, sí)
+const gastosEnInicio = () => db.perfil?.gastosInicio !== false;
 function viewHome() {
   // Tareas vencidas, de hoy o de esta semana (hasta el domingo), las que ya están dentro de su aviso
   // y los que no tienen fecha, que hay que tener en mente. El resto aparecerá cuando le llegue el momento.
   const fs = finSemana(), lista = pendientes().filter(t => !t.fecha || t.fecha <= fs || enAviso(t));
   const avisos = lista.filter(enAviso).length;
   const pend = `<h2 class="sec">Tareas${avisos ? ` <span class="tag red" style="vertical-align:middle">${plural(avisos, 'con aviso', 'con aviso')}</span>` : ''}</h2>
-    ${lista.length ? gruposTareas(lista) : `<div class="empty-state" style="padding:18px 10px">Pulsa <b>+</b> para añadir algo.</div>`}`;
+    ${lista.length ? gruposTareas(lista) : `<div class="empty-state" style="padding:18px 10px">${pendientes().length ? 'No tienes tareas para estos días.' : 'No tienes tareas pendientes.'}<br>Pulsa <b>+</b> para añadir una tarea.</div>`}`;
   // Al final, lo gastado este mes con su balance y el botón para apuntar un gasto sin ir a Gastos (los días libres, solo en Trabajo)
   const g = Savey.resumenMes(), pctG = g.inc ? Math.min(100, g.exp / g.inc * 100) : g.exp ? 100 : 0;
-  const gasto = `<h2 class="sec">Gastos</h2><div class="bcard gcard" data-act="irGastos" role="button">
+  const gasto = !gastosEnInicio() ? '' : `<h2 class="sec">Gastos</h2><div class="bcard gcard" data-act="irGastos" role="button">
       <div class="gmain"><div class="small">Gastado en ${g.mes}</div><div class="serif red gtot">${g.gastado}</div>
         <div class="bar gbar"><div style="width:${pctG}%;background:var(--red)"></div><div style="flex:1;background:${g.inc ? 'var(--income)' : 'transparent'}"></div></div>
         <div class="small" style="margin-top:6px">Balance <b class="${g.bal < 0 ? 'red' : 'green'}" style="font-weight:600">${g.balance}</b></div></div>
@@ -456,21 +462,21 @@ function openTareaForm(existing, preset = {}) {
   openSheet({
     cls: 'full',
     render: () => {
-      return `${head(isEdit ? 'Editar tarea' : 'Crear tarea')}
-      <div class="field"><label>Tarea</label><div class="tarea-tit"><button class="nota-ico ${f.icono ? '' : 'vacio'}" data-act="elegirIcono" aria-label="Icono de la tarea">${f.icono ? esc(f.icono) : IC.emojiMas}</button><input data-input="titulo" value="${esc(f.titulo)}" placeholder="Ej. Llamar al banco o renovar la ITV"></div></div>
+      return `${head(isEdit ? 'Editar tarea' : 'Nueva tarea')}
+      <div class="field"><label>Tarea</label><div class="tarea-tit"><button class="nota-ico ${f.icono ? '' : 'vacio'}" data-act="elegirIcono" aria-label="Icono de la tarea">${f.icono ? esc(f.icono) : IC.emojiMas}</button><input data-input="titulo" value="${esc(f.titulo)}"></div></div>
       <div class="frow"><span>Fecha</span><span class="v ${f.fecha ? '' : 'ph'}">${f.fecha ? `${fmtDia(f.fecha)} <span class="muted">· ${textoDias(diasHasta(f.fecha))}</span>` : 'Sin fecha ›'}</span><input type="date" data-valor="${f.fecha || ''}" data-on="fecha"></div>
       ${f.fecha ? `<button class="link" data-act="sinFecha">Quitar fecha</button>
         <div class="frow"><span>Se repite</span><span class="v">${f.repite ? textoRepite(f.repite) : 'No'} ›</span><select class="overlay" data-on="unidad">${opt('', 'No se repite', f.repite?.unidad)}${Object.entries(UNIDADES).map(([k, [, pl]]) => opt(k, 'Cada X ' + pl, f.repite?.unidad)).join('')}</select></div>
         ${f.repite ? `<div class="field"><label>Cada cuántos ${UNIDADES[f.repite.unidad][1]}</label><input data-input="cada" inputmode="numeric" value="${esc(cadaTxt)}"></div>` : ''}
         <button class="set-row" data-act="cumple"><span class="t">🎂 Es un cumpleaños</span><span class="switch ${f.tipo === 'cumple' ? 'on' : ''}"></span></button>
         <div class="frow"><span>Avisar</span><span class="v" data-aviso-v>${avisoX ? textoAvisoX() : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
-        ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}" placeholder="Ej. 60"></div>` : ''}`
+        ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}"></div>` : ''}`
         : `<div class="small" style="padding:6px 0">Ponle fecha si quieres que se repita o ${avisaYa() ? 'que te avise' : 'verla en Inicio'} con antelación.</div>`}
       ${ambitosOn() && f.tipo !== 'cumple' ? `<div class="field"><label>Ámbito</label>${seg('ambito', AMBITOS)}</div>` : ''}
-      <textarea class="note" rows="2" placeholder="Notas..." data-input="notas">${esc(f.notas)}</textarea>
+      <textarea class="note" rows="2" placeholder="Nota (opcional)" data-input="notas">${esc(f.notas)}</textarea>
       ${isEdit ? (existing.estado === 'hecha' ? '<button class="btn ghost" style="width:100%" data-act="toggle">Volver a marcar como pendiente</button>'
         : `<button class="btn green" style="width:100%" data-act="toggle">Marcar como hecha</button>${existing.repite ? '<div class="small" style="text-align:center;margin-top:6px">Se creará la siguiente con la nueva fecha.</div>' : ''}`) : ''}
-      <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">${isEdit ? 'Guardar' : 'Crear tarea'}</button></div>`;
+      <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">Guardar</button></div>`;
     },
     actions: {
       titulo: t => f.titulo = t.value, notas: t => f.notas = t.value, cada: t => cadaTxt = t.value, avisoTxt: (t, s) => { avisoTxt = t.value; const v = s.el.querySelector('[data-aviso-v]'); if (v) v.textContent = textoAvisoX() + ' ›'; },
@@ -515,12 +521,12 @@ function openTareaForm(existing, preset = {}) {
         let repite = null;
         if (f.fecha && f.repite) {
           const cada = parseInt(cadaTxt, 10);
-          if (!(cada >= 1 && cada <= 99)) return toast('Indica cada cuántos ' + UNIDADES[f.repite.unidad][1]);
+          if (!(cada >= 1 && cada <= 99)) return toast('Escribe cada cuántos ' + UNIDADES[f.repite.unidad][1]);
           repite = { cada, unidad: f.repite.unidad };
         }
         if (f.fecha && avisoX) {
           const n = parseInt(avisoTxt, 10);
-          if (!(n >= 1 && n <= 365)) return toast('Indica cuántos días antes avisar (de 1 a 365)');
+          if (!(n >= 1 && n <= 365)) return toast('Escribe cuántos días antes avisar (de 1 a 365)');
           f.avisoDias = n;
         }
         const d = { titulo: f.titulo.trim(), ambito: f.ambito, fecha: f.fecha || null, prioridad: f.prioridad || 'media', notas: f.notas.trim(), repite, avisoDias: f.fecha ? f.avisoDias : null,
@@ -554,9 +560,9 @@ const ordenDe = x => x.orden ?? x.creada ?? x.creado ?? 0;
 const listasOrden = () => [...db.listas].sort((a, b) => ordenDe(a) - ordenDe(b));
 const quedan = id => db.elementos.filter(e => e.lista === id && !e.hecho).length;
 const cosasTxt = n => n ? plural(n, 'cosa', 'cosas') : 'Vacía';
-const listaRow = (l, enInicio = false) => `<button class="row" data-act="abrirLista" data-id="${l.id}" ${enInicio ? '' : `data-oid="${l.id}"`}><span class="ico" style="background:var(--line)">${l.icono || '📝'}</span><div class="main"><div class="name">${esc(l.nombre)}</div><div class="sub">${cosasTxt(quedan(l.id))}${!enInicio && l.inicio ? ' · en Inicio' : ''}</div></div><span class="chev">›</span></button>`;
-const elementoRow = e => `<div class="row ${e.hecho ? 'done' : ''}" ${e.hecho ? '' : `data-oid="${e.id}"`}><button class="check ${e.hecho ? 'on' : ''}" data-act="toggleElemento" data-id="${e.id}" aria-label="${e.hecho ? 'Quitar el tachado' : 'Tachar'}"></button>
-  <button class="rowmain" data-act="editElemento" data-id="${e.id}"><div class="main"><div class="name">${esc(e.texto)}</div>${e.nota ? `<div class="sub">${esc(e.nota)}</div>` : ''}</div></button></div>`;
+const listaRow = (l, enInicio = false, ord = false) => `<button class="row" data-act="abrirLista" data-id="${l.id}" ${ord ? `data-oid="${l.id}"` : ''}><span class="ico" style="background:var(--line)">${l.icono || I.list}</span><div class="main"><div class="name">${esc(l.nombre)}</div><div class="sub">${cosasTxt(quedan(l.id))}${!enInicio && l.inicio ? ' · en Inicio' : ''}</div></div>${ord ? ASA : '<span class="chev">›</span>'}</button>`;
+const elementoRow = (e, ord = false) => `<div class="row ${e.hecho ? 'done' : ''}" ${ord ? `data-oid="${e.id}"` : ''}><button class="check ${e.hecho ? 'on' : ''}" data-act="toggleElemento" data-id="${e.id}" aria-label="${e.hecho ? 'Quitar el tachado' : 'Tachar'}"></button>
+  <button class="rowmain" data-act="editElemento" data-id="${e.id}"><div class="main"><div class="name">${esc(e.texto)}</div>${e.nota ? `<div class="sub">${esc(e.nota)}</div>` : ''}</div></button>${ord ? ASA : ''}</div>`;
 
 function viewListas() {
   const l = ui.lista && lista(ui.lista);
@@ -565,8 +571,8 @@ function viewListas() {
     const seg = `<div class="seg" style="margin:6px 0 4px">${[['notas', 'Notas'], ['listas', 'Listas']].map(([k, n]) => `<button class="${ui.seccion === k ? 'on' : ''}" data-act="seccion" data-s="${k}">${n}</button>`).join('')}</div>`;
     if (ui.seccion !== 'listas') return seg + viewNotas();
     const ls = listasOrden();
-    return seg + (ls.length ? `${ls.map(x => listaRow(x)).join('')}<button class="fold" data-act="nuevaLista" style="margin-top:6px">+ Añadir lista</button>`
-      : `<div class="empty-state">Para lo que no es una tarea: la compra, ideas de regalos…<br>Pulsa <b>+</b> para crear tu primera lista.</div>`);
+    return seg + (ls.length ? `${ls.map(x => listaRow(x, false, ls.length > 1)).join('')}<button class="fold" data-act="nuevaLista" style="margin-top:6px">+ Añadir lista</button>`
+      : `<div class="empty-state">No tienes listas.<br>Pulsa <b>+</b> para añadir una lista.</div>`);
   }
   const items = db.elementos.filter(e => e.lista === l.id);
   const pend = items.filter(e => !e.hecho).sort((a, b) => ordenDe(a) - ordenDe(b));
@@ -574,8 +580,8 @@ function viewListas() {
   const borrador = ui.borrador?.lista === l.id ? ui.borrador.texto : '';
   return `<div class="lista-cab"><button class="link" data-act="cerrarLista">‹ Listas</button><button class="link" data-act="editLista">Editar lista</button></div>
     <div class="field lista-add"><input id="addItem" data-lista="${l.id}" value="${esc(borrador)}" placeholder="Añadir a ${esc(l.nombre)}…" enterkeyhint="done" autocomplete="off" autocapitalize="sentences"><button class="add-ok" data-act="añadirItem" aria-label="Añadir">${I.tick}</button></div>
-    ${pend.length ? pend.map(elementoRow).join('') : `<div class="empty-state" style="padding:22px 10px">${hechos.length ? 'Todo tachado.' : 'No hay nada apuntado.'}<br>Escribe arriba y pulsa Intro para añadir.</div>`}
-    ${hechos.length ? `<button class="fold" data-act="toggleTachados">${ui.verTachados ? '▾' : '▸'} Tachados (${hechos.length})</button>${ui.verTachados ? hechos.map(elementoRow).join('') : ''}
+    ${pend.length ? pend.map(e => elementoRow(e, pend.length > 1)).join('') : `<div class="empty-state" style="padding:22px 10px">${hechos.length ? 'Todo tachado.' : 'No tienes nada apuntado.'}<br>Escribe arriba y pulsa Intro o ✓ para añadir.</div>`}
+    ${hechos.length ? `<button class="fold" data-act="toggleTachados">${ui.verTachados ? '▾' : '▸'} Tachados (${hechos.length})</button>${ui.verTachados ? hechos.map(e => elementoRow(e)).join('') : ''}
       <button class="link" data-act="quitarTachados">Quitar tachados</button>` : ''}`;
 }
 // Apunta lo escrito en el campo de arriba y deja el cursor ahí para seguir apuntando
@@ -594,22 +600,22 @@ function abrirLista(id, enfocar = false) {
 function fabListas() {
   const ls = listasOrden();
   if (!ls.length) return openListaForm(null);
-  pickList('Apuntar en…', [...ls.map(l => [l.id, `${l.icono || '📝'} ${esc(l.nombre)}`]), ['__nueva', '+ Añadir lista']], null, v => v === '__nueva' ? openListaForm(null) : abrirLista(v, true));
+  pickList('Apuntar en…', [...ls.map(l => [l.id, `${l.icono ? l.icono + ' ' : I.list}${esc(l.nombre)}`]), ['__nueva', '+ Añadir lista']], null, v => v === '__nueva' ? openListaForm(null) : abrirLista(v, true));
 }
 
 function openListaForm(existing) {
   const isEdit = !!existing;
-  const f = existing ? { nombre: existing.nombre, icono: existing.icono || '📝', inicio: !!existing.inicio } : { nombre: '', icono: '🛒', inicio: false };
+  const f = existing ? { nombre: existing.nombre, icono: existing.icono || null, inicio: !!existing.inicio } : { nombre: '', icono: null, inicio: false };
   const sug = sugeridos(usadosEn(db.listas), ICONOS_LISTA);
   openSheet({
     cls: 'full',
     render: () => `${head(isEdit ? 'Editar lista' : 'Nueva lista')}
-      <div class="field"><label>Nombre</label><div class="tarea-tit"><button class="nota-ico" data-act="elegirIcono" aria-label="Icono de la lista">${esc(f.icono)}</button><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Compra, AliExpress o Regalos Mamá"></div></div>
-      <button class="set-row" data-act="inicio"><span class="t">Mostrar en Inicio<div class="small">Sale en Inicio mientras tenga algo apuntado.</div></span><span class="switch ${f.inicio ? 'on' : ''}"></span></button>
-      <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">${isEdit ? 'Guardar' : 'Crear lista'}</button></div>`,
+      <div class="field"><label>Nombre</label><div class="tarea-tit"><button class="nota-ico ${f.icono ? '' : 'vacio'}" data-act="elegirIcono" aria-label="Icono de la lista">${f.icono ? esc(f.icono) : IC.emojiMas}</button><input data-input="nombre" value="${esc(f.nombre)}"></div></div>
+      <button class="set-row" data-act="inicio"><span class="t">Mostrar en Inicio<div class="small">Mientras tenga algo apuntado</div></span><span class="switch ${f.inicio ? 'on' : ''}"></span></button>
+      <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       nombre: t => f.nombre = t.value,
-      elegirIcono: (t, s) => openIcono(f.icono, sug, e => { f.icono = e; s.refresh(); }, false),
+      elegirIcono: (t, s) => openIcono(f.icono, sug, e => { f.icono = e; s.refresh(); }),
       inicio: (t, s) => { f.inicio = !f.inicio; s.refresh(); },
       save: (t, s) => {
         if (!f.nombre.trim()) return toast('Ponle un nombre a la lista');
@@ -627,8 +633,7 @@ function openListaForm(existing) {
         ui.lista = null; save(); s.close(); render(); toast('Lista eliminada');
       },
     },
-    onRender: s => { if (!isEdit && !s.enfocado) { s.enfocado = true; setTimeout(() => s.el.querySelector('[data-input=nombre]')?.focus(), 300); setTimeout(() => pistaEnHoja('listaInicio'), 600); } },
-    onClose: () => $('#pista.en-hoja')?.remove(),
+    onRender: s => { if (!isEdit && !s.enfocado) { s.enfocado = true; setTimeout(() => s.el.querySelector('[data-input=nombre]')?.focus(), 300); } },
   });
 }
 
@@ -637,8 +642,8 @@ function openElementoForm(e) {
   openSheet({
     render: () => `${head('Editar')}
       <div class="field"><label>Qué</label><input data-input="texto" value="${esc(f.texto)}"></div>
-      <textarea class="note" rows="2" placeholder="Nota (opcional)…" data-input="nota">${esc(f.nota)}</textarea>
-      ${db.listas.length > 1 ? `<div class="frow"><span>Lista</span><span class="v">${esc(lista(f.lista)?.nombre || '')} ›</span><select class="overlay" data-on="lista">${listasOrden().map(l => `<option value="${l.id}" ${l.id === f.lista ? 'selected' : ''}>${l.icono || '📝'} ${esc(l.nombre)}</option>`).join('')}</select></div>` : ''}
+      ${db.listas.length > 1 ? `<div class="frow"><span>Lista</span><span class="v">${esc(lista(f.lista)?.nombre || '')} ›</span><select class="overlay" data-on="lista">${listasOrden().map(l => `<option value="${l.id}" ${l.id === f.lista ? 'selected' : ''}>${l.icono ? l.icono + ' ' : ''}${esc(l.nombre)}</option>`).join('')}</select></div>` : ''}
+      <textarea class="note" rows="2" placeholder="Nota (opcional)" data-input="nota">${esc(f.nota)}</textarea>
       <div class="form-foot"><button class="btn ghost" data-act="del">Eliminar</button><button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       texto: t => f.texto = t.value, nota: t => f.nota = t.value,
@@ -673,17 +678,18 @@ function fechaNota(ms) {
   if (k === dayKey(ayer)) return 'ayer';
   return fmtDia(k);
 }
-const notaRow = (n, grp) => `<button class="row" data-act="abrirNota" data-id="${n.id}" ${grp ? `data-oid="${n.id}" data-ogrp="${grp}"` : ''}><span class="ico nota-ic">${n.icono || I.nota}</span><div class="main"><div class="name">${esc(tituloNota(n))}</div>${lineasNota(n.texto)[1] ? `<div class="sub">${esc(lineasNota(n.texto)[1])}</div>` : ''}</div><span class="chev">›</span></button>`;
+const notaRow = (n, grp) => `<button class="row" data-act="abrirNota" data-id="${n.id}" ${grp ? `data-oid="${n.id}" data-ogrp="${grp}"` : ''}><span class="ico nota-ic">${n.icono || I.nota}</span><div class="main"><div class="name">${esc(tituloNota(n))}</div>${lineasNota(n.texto)[1] ? `<div class="sub">${esc(lineasNota(n.texto)[1])}</div>` : ''}</div>${grp ? ASA : '<span class="chev">›</span>'}</button>`;
 const notaInicioRow = n => { const [, ...r] = lineasNota(n.texto), sub = r.slice(0, 2).join('\n');
   return `<button class="row" data-act="abrirNota" data-id="${n.id}"><span class="ico nota-ic">${n.icono || I.nota}</span><div class="main"><div class="name">${esc(tituloNota(n))}</div>${sub ? `<div class="sub dos">${esc(sub)}</div>` : ''}</div><span class="chev">›</span></button>`; };
 function notasRes() {
   const q = sinTildes(ui.buscaNota || '').trim(), todas = notasOrden();
-  if (q) { const ns = todas.filter(n => sinTildes(n.texto).includes(q)); return ns.length ? ns.map(n => notaRow(n)).join('') : '<div class="empty-state" style="padding:22px 10px">Ninguna nota tiene ese texto.</div>'; }
+  if (q) { const ns = todas.filter(n => sinTildes(n.texto).includes(q)); return ns.length ? ns.map(n => notaRow(n)).join('') : '<div class="empty-state" style="padding:22px 10px">No tienes notas con ese texto.</div>'; }
   const fij = todas.filter(n => n.fijada), resto = todas.filter(n => !n.fijada);
-  return fij.length ? `<h2 class="sec">Fijadas</h2>${fij.map(n => notaRow(n, 'fij')).join('')}${resto.length ? `<h2 class="sec">Notas</h2>${resto.map(n => notaRow(n, 'res')).join('')}` : ''}` : resto.map(n => notaRow(n, 'res')).join('');
+  const filas = (l, grp) => l.map(n => notaRow(n, l.length > 1 && grp)).join('');
+  return fij.length ? `<h2 class="sec">Fijadas</h2>${filas(fij, 'fij')}${resto.length ? `<h2 class="sec">Notas</h2>${filas(resto, 'res')}` : ''}` : filas(resto, 'res');
 }
 function viewNotas() {
-  if (!db.notas.length) { ui.buscaNota = ''; return `<div class="empty-state">Para todo lo demás: una receta, lo que te dijeron en una llamada, ideas sueltas…<br>Pulsa <b>+</b> para escribir tu primera nota.</div>`; }
+  if (!db.notas.length) { ui.buscaNota = ''; return `<div class="empty-state">No tienes notas.<br>Pulsa <b>+</b> para añadir una nota.</div>`; }
   return `${db.notas.length >= 4 ? `<div class="field busca"><input id="buscaNota" type="search" value="${esc(ui.buscaNota || '')}" placeholder="Buscar en tus notas" autocomplete="off" enterkeyhint="search"></div>` : ''}
     <div id="notasRes">${notasRes()}</div>
     ${sync?.token ? '<p class="small" style="margin-top:18px">Tus notas se guardan también en tu repositorio privado de GitHub, sin cifrar: no apuntes contraseñas ni números de tarjeta.</p>' : ''}`;
@@ -719,7 +725,7 @@ function openNota(id) {
   const partes = () => { const tx = n()?.texto || '', k = tx.indexOf('\n'); return k < 0 ? [tx, ''] : [tx.slice(0, k), tx.slice(k + 1)]; };
   const s = openSheet({
     cls: 'full nota-ed',
-    render: () => { const x = n(), [tit, cuerpo] = partes(); return `${head('', x?.u ? 'Editada ' + fechaNota(x.u) : 'Nota nueva', `<button class="iconbtn" data-act="menu" aria-label="Más opciones">${IC.mas}</button>`)}
+    render: () => { const x = n(), [tit, cuerpo] = partes(); return `${head('', x?.u ? 'Editada ' + fechaNota(x.u) : 'Nueva nota', `<button class="iconbtn" data-act="menu" aria-label="Más opciones">${IC.mas}</button>`)}
       <div class="nota-tit"><button class="nota-ico ${x?.icono ? '' : 'vacio'}" data-act="icono" aria-label="Icono de la nota">${x?.icono || IC.emojiMas}</button>
         <textarea id="notaTit" rows="1" data-input="titulo" placeholder="Título" autocapitalize="sentences" enterkeyhint="next">${esc(tit)}</textarea></div>
       <div id="notaVer" class="nota-ver ${cuerpo ? '' : 'ph'}">${cuerpo ? conEnlaces(cuerpo) : 'Escribe aquí…'}</div>
@@ -839,8 +845,8 @@ function openNota(id) {
     if (!x || !x.texto.trim()) return toast('Escribe algo primero');
     pickList('Nota', [['fijar', `${IC.fijar}${x.fijada ? 'Dejar de fijar' : 'Fijar'}`], ['inicio', `${I.home}${x.inicio ? 'Quitar de Inicio' : 'Mostrar en Inicio'}`], ['duplicar', `${IC.duplicar}Duplicar`], ['lista', `${I.list}Convertir en lista`], ['borrar', `${IC.borrar}Eliminar`]], null, v => {
       const y = n(); if (!y) return;
-      if (v === 'fijar') { y.fijada = !y.fijada; y.orden = null; guardar(true); s.refresh(); toast(y.fijada ? 'Fijada arriba' : 'Ya no está fijada'); }
-      if (v === 'inicio') { y.inicio = !y.inicio; guardar(true); s.refresh(); toast(y.inicio ? 'La verás en Inicio' : 'Ya no sale en Inicio'); }
+      if (v === 'fijar') { y.fijada = !y.fijada; y.orden = null; guardar(true); s.refresh(); toast(y.fijada ? 'Nota fijada' : 'Ya no está fijada'); }
+      if (v === 'inicio') { y.inicio = !y.inicio; guardar(true); s.refresh(); toast(y.inicio ? 'Ahora sale en Inicio' : 'Ya no sale en Inicio'); }
       if (v === 'duplicar') {
         const [tit, ...resto] = y.texto.split('\n'), copia = { id: uid(), texto: [`${tit} (copia)`, ...resto].join('\n'), icono: y.icono || null, fijada: false, creada: Date.now() };
         db.notas.push(copia); s.close(); openNota(copia.id); toast('Nota duplicada');
@@ -848,29 +854,29 @@ function openNota(id) {
       if (v === 'lista') {
         const [nombre, ...lineas] = lineasNota(y.texto), cosas = lineas.map(l => l.replace(/^([-*•·–]|\[[ xX]?\]|\d+[.)])\s*/, '').trim()).filter(Boolean);
         if (!cosas.length) return toast('Escribe debajo del título lo que irá en la lista, una cosa por línea');
-        if (!confirm(`Se creará la lista «${nombre}» con ${plural(cosas.length, 'cosa', 'cosas')} y se borrará esta nota. ¿Seguir?`)) return;
+        if (!confirm(`Se creará la lista «${nombre}» con ${plural(cosas.length, 'cosa', 'cosas')} y se borrará esta nota. ¿Continuar?`)) return;
         const lid = uid(), ahora = Date.now();
-        db.listas.push({ id: lid, nombre: nombre.slice(0, 60), icono: y.icono || '📝', inicio: false, creada: ahora });
+        db.listas.push({ id: lid, nombre: nombre.slice(0, 60), icono: y.icono || null, inicio: false, creada: ahora });
         cosas.forEach((c, i) => db.elementos.push({ id: uid(), lista: lid, texto: c, nota: '', hecho: false, creado: ahora + i }));
         db.notas = db.notas.filter(z => z.id !== y.id); nid = null; s.close(); abrirLista(lid); toast('Lista creada');
       }
       if (v === 'borrar') {
-        if (!confirm('¿Eliminar esta nota?')) return;
+        if (!confirm(`¿Eliminar la nota «${tituloNota(y)}»?`)) return;
         db.notas = db.notas.filter(z => z.id !== y.id); nid = null; s.close(); toast('Nota eliminada');
       }
     });
   }
 }
 // Hoja para elegir el icono (emoji), común a tareas, notas, listas, cuentas y categorías (desde savey.js): los sugeridos,
-// «Otro icono» y, si puede quedarse sin él (tareas y notas; quitar = false en el resto), «Sin icono». Se abre desde el
-// cuadrado a la izquierda del título o del nombre (botón .nota-ico dentro de .tarea-tit).
-function openIcono(actual, sug, alElegir, quitar = true) {
+// «Otro icono» y, si ya hay uno, «Sin icono». Se abre desde el cuadrado a la izquierda del título o del nombre (botón
+// .nota-ico dentro de .tarea-tit), que sin icono enseña la carita con + (IC.emojiMas): nada sale elegido al crear.
+function openIcono(actual, sug, alElegir) {
   const poner = (e, s) => { alElegir(e); s.close(); };
-  $('#pista.en-hoja')?.remove(); // la pista de la hoja de debajo (p. ej. «Mostrar en Inicio» en una lista nueva) taparía esta
+  $('#pista.en-hoja')?.remove(); // la pista de la hoja de debajo taparía esta
   openSheet({
     render: () => `${head('Icono')}
       <div class="iconos">${conPropio(sug, actual).map(ic => `<button class="${actual === ic ? 'on' : ''}" data-act="icono" data-v="${ic}">${ic}</button>`).join('')}${campoEmoji('iconoLibre')}</div>
-      ${actual && quitar ? '<div class="form-foot"><button class="btn ghost" data-act="quitar">Sin icono</button></div>' : ''}`,
+      ${actual ?'<div class="form-foot"><button class="btn ghost" data-act="quitar">Sin icono</button></div>' : ''}`,
     actions: {
       icono: (t, s) => poner(t.dataset.v, s),
       iconoLibre: (t, s) => { const e = primerEmoji(t.value); if (e) poner(e, s); },
@@ -1075,13 +1081,13 @@ function viewTrabajo() {
     const porMesT = l => Object.entries(l.reduce((g, b) => { (g[mesDe(b)] ||= []).push(b); return g; }, {})).map(([m, l]) => `<div class="grp">${mesNombre(+m.slice(5) - 1)}</div>${l.map(tramoRow).join('')}`).join('');
     turnosAño = `<h2 class="sec">Turnos de ${y}</h2>
       ${pasados.length ? `<button class="fold" data-act="toggleTurnosPasados">${ui.verTurnosPasados ? '▾' : '▸'} Meses pasados (${pasados.reduce((n, b) => n + b.dias.length, 0)} días)</button>${ui.verTurnosPasados ? porMesT(pasados) : ''}` : ''}
-      ${resto.length ? porMesT(resto) : `<div class="small" style="padding:4px 2px 8px">${pasados.length ? 'No hay más turnos apuntados este año.' : `No tienes turnos apuntados en ${y}.`}</div>`}`;
+      ${resto.length ? porMesT(resto) : `<div class="small" style="padding:4px 2px 8px">No tienes ${pasados.length ? 'más ' : ''}turnos en ${y}.</div>`}`;
   }
   return `${seg}<div class="accrow"><button class="accsel" data-act="pickAño"><span>${y}</span>${I.down}</button></div>
     ${vacOn() ? tarjetaDias(y) : ''}
     ${turnosAño}
     ${vacOn() ? `<h2 class="sec">Días pedidos</h2>
-    <div class="small" style="margin:-4px 0 6px">Los que cuentan para ${y}</div>` : ausencias.length || deAntes.length ? '<h2 class="sec">Días marcados</h2>' : ''}
+    <div class="small" style="${ausencias.length ? 'margin:-4px 0 6px' : 'padding:4px 2px 8px'}">${ausencias.length ? `Los que cuentan para ${y}` : `No tienes días pedidos para ${y}.`}</div>` : ausencias.length || deAntes.length ? '<h2 class="sec">Días marcados</h2>' : ''}
     ${ausencias.map(a => ausRow(a)).join('')}
     ${deAntes.length ? `<div class="grp">En ${y}, del año anterior</div>${deAntes.map(a => ausRow(a)).join('')}` : ''}
     <button class="fold" data-act="toggleNoLab">${ui.verNoLab ? '▾' : '▸'} No laborables de ${y} (${noLab.filter(({ x }) => !x || !quitado(x[0])).length})</button>
@@ -1113,14 +1119,15 @@ function openAusForm(existing, preset = {}) {
   const dateRow = (k, label) => `<div class="frow"><span>${label}</span><span class="v ${f[k] ? '' : 'ph'}">${f[k] ? `${DAYS[parseDia(f[k]).getDay()]}, ${fmtDia(f[k])}` : 'Seleccionar ›'}</span><input type="date" data-valor="${f[k] || (k === 'hasta' ? f.desde : '') || ''}" data-on="${k}"></div>`;
   // Medio día solo tiene sentido si es un único día
   const unDia = () => f.desde && (!f.hasta || f.hasta === f.desde);
+  const avisoTxt = (a, v) => a.tipo === 'festivo' ? 'Festivo ' + v : (a.hasta || a.desde) === a.desde ? 'Día ' + v : `Días ${v}s`; // «Días añadidos»
   openSheet({
     cls: 'full',
     render: () => {
       const t = TIPOS_AUS[f.tipo], fes = f.tipo === 'festivo', otro = f.tipo === 'otro', n = diasLaborables(f.desde, f.hasta || f.desde) * (unDia() && f.medio ? .5 : 1);
       const años = [...new Set([y0 - 1, y0, y0 + 1, f['año']])].sort();
-      return `${head(isEdit ? 'Editar' : fes ? 'Añadir festivo' : vacOn() ? 'Pedir días' : 'Añadir día')}
+      return `${head(isEdit ? (fes ? 'Editar festivo' : 'Editar días') : fes ? 'Nuevo festivo' : vacOn() ? 'Pedir días' : 'Añadir día')}
       <div class="frow"><span>Tipo</span><span class="v">${ico(t)} ${t.n} ›</span><select class="overlay" data-on="tipo">${Object.entries(TIPOS_AUS).filter(([k]) => (k !== 'asuntos_propios' && (vacOn() || !tipoDescuenta(k))) || k === f.tipo).map(([k, v]) => `<option value="${k}" ${k === f.tipo ? 'selected' : ''}>${v.icon} ${v.n}</option>`).join('')}</select></div>
-      <div class="field"><label>Nombre (opcional)</label><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Navidad en casa"></div>
+      <div class="field"><label>Nombre (opcional)</label><input data-input="nombre" value="${esc(f.nombre)}"></div>
       ${dateRow('desde', 'Desde')}
       ${dateRow('hasta', 'Hasta')}
       ${unDia() && !fes ? `<button class="set-row" data-act="medio"><span class="t">Medio día</span><span class="switch ${f.medio ? 'on' : ''}"></span></button>` : ''}
@@ -1128,8 +1135,8 @@ function openAusForm(existing, preset = {}) {
         : cal().turnos ? `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día' : plural(n, 'día', 'días')} (con turnos cuentan todos los días).`
         : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${n === .5 ? 'medio día laborable' : plural(n, 'día laborable', 'días laborables')} (sin fines de semana ni días no laborables).`}</div>` : ''}
       ${fes || otro ? '' : `<div class="frow"><span>Cuenta para</span><span class="v">Días de ${f['año']} ›</span><select class="overlay" data-on="año">${años.map(a => `<option value="${a}" ${a === f['año'] ? 'selected' : ''}>Días de ${a}</option>`).join('')}</select></div>`}
-      ${fes ? '<div class="small" style="padding:6px 0">Un día no laborable que no sale solo, como la fiesta de tu pueblo. No descuenta de nada.</div>'
-        : otro ? '<div class="small" style="padding:6px 0">No descuenta de tus días libres; en el calendario se ve en su propio color.</div>'
+      ${fes ? '<div class="small" style="padding:6px 0">Un día no laborable que no sale solo. No descuenta de tus días libres.</div>'
+        : otro ? '<div class="small" style="padding:6px 0">En el calendario se ve en su propio color. No descuenta de tus días libres.</div>'
         : `<div class="frow"><span>Estado</span><span class="v">${ESTADOS[f.estado]} ›</span><select class="overlay" data-on="estado">${Object.entries(ESTADOS_ELEGIR).map(([k, l]) => `<option value="${k}" ${k === f.estado ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`}
       <div class="form-foot">${isEdit ? '<button class="btn ghost" data-act="del">Eliminar</button>' : ''}<button class="btn navy" data-act="save">Guardar</button></div>`;
     },
@@ -1160,12 +1167,12 @@ function openAusForm(existing, preset = {}) {
         const d = { tipo: f.tipo, nombre: f.nombre.trim(), desde: f.desde, hasta, estado: sinBolsa ? 'aprobado' : f.estado, 'año': sinBolsa ? +f.desde.slice(0, 4) : f['año'], medio: !fes && hasta === f.desde && !!f.medio };
         if (isEdit) Object.assign(existing, d);
         else db.trabajo.ausencias.push({ id: uid(), ...d });
-        save(); s.close(); render(); toast(isEdit ? 'Guardado' : 'Añadido');
+        save(); s.close(); render(); toast(avisoTxt(d, isEdit ? 'guardado' : 'añadido'));
       },
       del: (t, s) => {
         if (!confirm(`¿Eliminar «${existing.nombre || TIPOS_AUS[existing.tipo]?.n}»?`)) return;
         db.trabajo.ausencias = db.trabajo.ausencias.filter(a => a.id !== existing.id);
-        save(); s.close(); render(); toast('Eliminado');
+        save(); s.close(); render(); toast(avisoTxt(existing, 'eliminado'));
       },
     },
   });
@@ -1186,14 +1193,14 @@ function openTotales(y = añoLista(), ajustes = false) {
     render: () => `${ajustes ? `${head('Vacaciones')}
       <button class="set-row" data-act="vac"><span class="t">Gestión de vacaciones<div class="small">Pedir días y ver cuántos te quedan</div></span><span class="switch ${vacOn() ? 'on' : ''}"></span></button>
       ${vacOn() ? `<div class="set-h">Días libres de ${y}</div>` : ''}` : head('Días libres', String(y))}
-      ${ajustes && !vacOn() ? '' : `<div class="field"><label>Vacaciones + libre disposición (cada año)</label><input data-input="v" inputmode="numeric" value="${esc(v)}" placeholder="Ej. 24"></div>
-      ${bolsa ? `<div class="field"><label>Festivos autonómicos y locales que se suman en ${y}</label><input data-input="fv" inputmode="numeric" value="${esc(fv)}" placeholder="Ej. 5"></div>
+      ${ajustes && !vacOn() ? '' : `<div class="field"><label>Vacaciones + libre disposición (cada año)</label><input data-input="v" inputmode="numeric" value="${esc(v)}"></div>
+      ${bolsa ? `<div class="field"><label>Festivos autonómicos y locales que se suman en ${y}</label><input data-input="fv" inputmode="numeric" value="${esc(fv)}"></div>
         <p class="small">${explica()}</p>
         ${lista.length ? `<button class="fold" data-act="ver">${ver ? '▾' : '▸'} Cuáles son (${lista.length})</button>
           ${ver ? lista.map(([f, n, k]) => `<div class="row"><div class="main"><div class="name">${esc(n)}</div><div class="sub">${DAYS[parseDia(f).getDay()]}, ${fmtDia(f)} · ${k}</div></div></div>`).join('') : ''}` : ''}`
       : `<p class="small">Los festivos se libran en su fecha: los ves en «No laborables».</p>`}
       <div class="field"><label>Días extra en ${y}</label><input data-input="ex" inputmode="decimal" value="${esc(ex)}" placeholder="0"></div>
-      <p class="small">Los que te den ese año aparte, por ejemplo por horas extra. Admite medios días (5,5). Solo cuentan para ${y}.</p>
+      <p class="small">Solo cuentan para ${y}. Admite medios días (5,5).</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`}`,
     actions: {
       vac: (t, s) => { db.trabajo.cal = { ...cal(), vacaciones: !vacOn() }; save(); s.refresh(); render(); },
@@ -1213,7 +1220,7 @@ function openTotales(y = añoLista(), ajustes = false) {
           if (nf === calc) delete fest[y]; else fest[y] = nf;
           db.trabajo.festivos = fest;
         }
-        save(); s.close(); render();
+        save(); s.close(); render(); toast('Días libres guardados');
       },
     },
   });
@@ -1224,12 +1231,12 @@ function openAjustesCal() {
   const cambia = (s, cambios) => { db.trabajo.cal = { ...cal(), ...cambios }; save(); s.refresh(); render(); };
   openSheet({
     cls: 'full',
-    render: () => { const c = cal(); return `${head('Calendario')}
-      <button class="set-row" data-act="nac"><span class="t">Fiestas nacionales<div class="small">Las de toda España, solas cada año.</div></span><span class="switch ${c.nacionales !== false ? 'on' : ''}"></span></button>
-      <button class="set-row" data-act="emp"><span class="t">Nochebuena y Nochevieja<div class="small">El 24 y el 31 de diciembre libres, como dan muchas empresas.</div></span><span class="switch ${c.empresa !== false ? 'on' : ''}"></span></button>
-      <button class="set-row" data-act="aut"><span class="t">Festivos autonómicos y locales<div class="small">Los de tu comunidad y tu ciudad, solos cada año.</div></span><span class="switch ${c.autonomicos ? 'on' : ''}"></span></button>
-      ${c.autonomicos ? `<div class="frow"><span>Dónde</span><span class="v">${SITIOS[c.sitio] || 'Elige'} ›</span><select class="overlay" data-on="sitio">${Object.entries(SITIOS).map(([k, l]) => `<option value="${k}" ${k === c.sitio ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`
-        : `<p class="small">Si tu ciudad no está, déjalo desactivado y añade cada festivo con + → Pedir días → Festivo${c.modo === 'bolsa' ? ', o pon cuántos son en Calendario → Lista → Días libres → Editar' : ''}.</p>`}
+    render: () => { const c = cal(); return `${head('Festivos')}
+      <button class="set-row" data-act="nac"><span class="t">Fiestas nacionales<div class="small">Las de toda España, solas cada año</div></span><span class="switch ${c.nacionales !== false ? 'on' : ''}"></span></button>
+      <button class="set-row" data-act="emp"><span class="t">Nochebuena y Nochevieja<div class="small">El 24 y el 31 de diciembre libres, como dan muchas empresas</div></span><span class="switch ${c.empresa !== false ? 'on' : ''}"></span></button>
+      <button class="set-row" data-act="aut"><span class="t">Festivos autonómicos y locales<div class="small">Los de tu comunidad y tu ciudad, solos cada año</div></span><span class="switch ${c.autonomicos ? 'on' : ''}"></span></button>
+      ${c.autonomicos ? `<div class="frow"><span>Dónde</span><span class="v">${SITIOS[c.sitio] || 'Seleccionar'} ›</span><select class="overlay" data-on="sitio">${Object.entries(SITIOS).map(([k, l]) => `<option value="${k}" ${k === c.sitio ? 'selected' : ''}>${l}</option>`).join('')}</select></div>`
+        : `<p class="small">Si tu ciudad no está, déjalo desactivado y añade cada festivo en Calendario con + → ${vacOn() ? 'Pedir días' : 'Añadir día'} → Tipo → Festivo${c.modo === 'bolsa' ? ', o pon cuántos son en Calendario → Lista → Días libres → Editar' : ''}.</p>`}
       <div class="small" style="margin:18px 2px 0"><b>Cómo cuentan los autonómicos y locales</b></div>
       <div class="seg lg" style="margin:6px 0">${[['fecha', 'En su fecha'], ['bolsa', 'Como días de vacaciones']].map(([k, l]) => `<button class="${c.modo === k ? 'on' : ''}" data-act="modo" data-m="${k}">${l}</button>`).join('')}</div>
       <p class="small">${c.modo === 'bolsa' ? 'Tu empresa te los da como días que pides cuando quieras: se suman a tus días libres del año y en su fecha se trabaja.' : 'Se libran el día que caen: salen en rojo en el calendario, con los no laborables.'}</p>
@@ -1237,7 +1244,7 @@ function openAjustesCal() {
     actions: {
       nac: (t, s) => cambia(s, { nacionales: cal().nacionales === false }),
       emp: (t, s) => cambia(s, { empresa: cal().empresa === false }),
-      aut: (t, s) => cambia(s, { autonomicos: !cal().autonomicos, sitio: cal().sitio || 'madrid' }),
+      aut: (t, s) => cambia(s, { autonomicos: !cal().autonomicos, sitio: cal().sitio || 'badajoz' }),
       sitio: (t, s) => cambia(s, { sitio: t.value }),
       modo: (t, s) => cambia(s, { modo: t.dataset.m }),
     },
@@ -1249,7 +1256,7 @@ function openAjustesTurnos() {
   openSheet({
     cls: 'full',
     render: () => `${head('Turnos')}
-      <button class="set-row" data-act="tur"><span class="t">Gestión de turnos<div class="small">Para quien trabaja por turnos: se apuntan en el calendario y las vacaciones cuentan todos los días.</div></span><span class="switch ${cal().turnos ? 'on' : ''}"></span></button>
+      <button class="set-row" data-act="tur"><span class="t">Gestión de turnos<div class="small">Para quien trabaja por turnos: se apuntan en el calendario y las vacaciones cuentan todos los días</div></span><span class="switch ${cal().turnos ? 'on' : ''}"></span></button>
       ${cal().turnos ? `<button class="set-row" data-act="areas"><span class="t">Áreas y turnos<div class="small">${textoAreas()}</div></span>›</button>` : ''}`,
     actions: {
       tur: (t, s) => { db.trabajo.cal = { ...cal(), turnos: !cal().turnos }; save(); s.refresh(); render(); sheets.forEach(x => x.live && x.refreshLive()); },
@@ -1257,7 +1264,7 @@ function openAjustesTurnos() {
     },
   });
 }
-const textoAreas = () => db.areas.length ? plural(db.areas.length, 'área', 'áreas') + ' · ' + plural(db.areas.reduce((n, a) => n + a.turnos.length, 0), 'turno', 'turnos') : 'Aún no hay ninguna';
+const textoAreas = () => db.areas.length ? plural(db.areas.length, 'área', 'áreas') + ' · ' + plural(db.areas.reduce((n, a) => n + a.turnos.length, 0), 'turno', 'turnos') : 'Sin áreas';
 
 /* ---------------- Turnos (Configuración → Calendario → Turnos) ----------------
    Para quien trabaja por turnos: áreas (Urgencias, Anestesia…) con su color y sus turnos (inicio y fin, HH:MM), en
@@ -1295,9 +1302,9 @@ function openTramo(b) {
     actions: {
       del: (t, s, ev) => {
         ev?.stopPropagation();
-        if (!confirm(`¿Quitar el turno de ${plural(b.dias.length, 'día', 'días')} (${rangoTxt(b)})?`)) return;
+        if (!confirm(`¿Eliminar el turno de ${plural(b.dias.length, 'día', 'días')} (${rangoTxt(b)})?`)) return;
         const q = new Set(b.dias); db.turnos = db.turnos.filter(x => !q.has(x.fecha));
-        save(); s.close(); render(); toast('Turnos quitados');
+        save(); s.close(); render(); toast('Turno eliminado');
       },
       cambiar: (t, s, ev) => { ev?.stopPropagation(); s.close(); openTurnoForm({ desde: b.desde, hasta: b.hasta, area: b.x.area, turno: b.x.turno, reemplaza: b.dias }); },
     },
@@ -1310,9 +1317,9 @@ function openAreas() {
   openSheet({
     cls: 'full',
     render: () => `${head('Áreas y turnos')}
-      <p class="small">Cada área (por ejemplo Urgencias o Anestesia) tiene su color y sus turnos. Al apuntar un turno se elige el área y luego el turno.</p>
+      <p class="small">Cada área tiene su color y sus turnos.</p>
       ${areasOrden().map(a => `<button class="row" data-act="editar" data-id="${a.id}"><span class="ico" style="background:${a.color}"></span><div class="main"><div class="name">${esc(a.nombre)}</div><div class="sub">${a.turnos.map(horasTurno).join(' · ') || 'Sin turnos'}</div></div><span class="chev">›</span></button>`).join('')
-        || '<div class="small" style="padding:8px 2px">Aún no hay ninguna.</div>'}
+        || '<div class="empty-state">No tienes áreas.</div>'}
       <div class="form-foot"><button class="btn navy" data-act="nueva">+ Añadir área</button></div>`,
     actions: {
       editar: t => openAreaForm(db.areas.find(a => a.id === t.dataset.id)),
@@ -1327,7 +1334,7 @@ function openAreaForm(existing) {
   openSheet({
     cls: 'full',
     render: () => `${head(isEdit ? 'Editar área' : 'Nueva área')}
-      <div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(f.nombre)}" placeholder="Ej. Urgencias"></div>
+      <div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(f.nombre)}"></div>
       <div class="field"><label>Color</label>${selectorColor(f.color)}</div>
       <div class="field"><label>Turnos</label>
         ${f.turnos.map((x, i) => `<div class="turno-fila"><span>De</span><input type="time" data-input="ini" data-i="${i}" value="${esc(x.inicio)}"><span>a</span><input type="time" data-input="fin" data-i="${i}" value="${esc(x.fin)}"><button class="tag" data-act="quitar" data-i="${i}" aria-label="Quitar turno">✕</button></div>`).join('')}
@@ -1342,7 +1349,7 @@ function openAreaForm(existing) {
       otro: (t, s) => { f.turnos.push({ id: uid(), inicio: '', fin: '' }); s.refresh(); },
       quitar: (t, s) => { f.turnos.splice(+t.dataset.i, 1); s.refresh(); },
       save: (t, s) => {
-        if (!f.nombre.trim()) return toast('Ponle nombre al área');
+        if (!f.nombre.trim()) return toast('Ponle un nombre al área');
         const turnos = f.turnos.filter(x => x.inicio || x.fin);
         if (!turnos.length) return toast('Añade al menos un turno');
         if (turnos.some(x => !x.inicio || !x.fin || x.inicio === x.fin)) return toast('Cada turno necesita hora de inicio y de fin');
@@ -1375,14 +1382,14 @@ function openTurnoForm(preset = {}) {
       const a = area(), tu = a?.turnos.find(x => x.id === f.turno), hasta = f.hasta || f.desde;
       const n = f.desde && hasta >= f.desde ? Math.round((parseDia(hasta) - parseDia(f.desde)) / 864e5) + 1 : 0;
       const ya = n ? db.turnos.filter(x => x.fecha >= f.desde && x.fecha <= hasta).length : 0;
-      return `${head(preset.reemplaza ? 'Cambiar turno' : 'Turno')}
-      ${areas.length > 1 ? `<div class="frow"><span>Área</span><span class="v ${a ? '' : 'ph'}">${a ? `<i class="punto" style="background:${a.color}"></i>${esc(a.nombre)}` : 'Elegir'} ›</span><select class="overlay" data-on="area"><option value="" disabled ${a ? '' : 'selected'}>Elige el área</option>${areas.map(x => `<option value="${x.id}" ${x.id === f.area ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`
+      return `${head(preset.reemplaza || preset.turno ? 'Editar turno' : 'Nuevo turno')}
+      ${areas.length > 1 ? `<div class="frow"><span>Área</span><span class="v ${a ? '' : 'ph'}">${a ? `<i class="punto" style="background:${a.color}"></i>${esc(a.nombre)}` : 'Seleccionar'} ›</span><select class="overlay" data-on="area"><option value="" disabled ${a ? '' : 'selected'}>Elige el área</option>${areas.map(x => `<option value="${x.id}" ${x.id === f.area ? 'selected' : ''}>${esc(x.nombre)}</option>`).join('')}</select></div>`
         : `<div class="frow"><span>Área</span><span class="v"><i class="punto" style="background:${a.color}"></i>${esc(a.nombre)}</span></div>`}
-      ${a ? (a.turnos.length > 1 ? `<div class="frow"><span>Turno</span><span class="v ${tu ? '' : 'ph'}">${tu ? horasTurno(tu) : 'Elegir'} ›</span><select class="overlay" data-on="turno"><option value="" disabled ${tu ? '' : 'selected'}>Elige el turno</option>${a.turnos.map(x => `<option value="${x.id}" ${x.id === f.turno ? 'selected' : ''}>${horasTurno(x)}</option>`).join('')}</select></div>`
+      ${a ? (a.turnos.length > 1 ? `<div class="frow"><span>Turno</span><span class="v ${tu ? '' : 'ph'}">${tu ? horasTurno(tu) : 'Seleccionar'} ›</span><select class="overlay" data-on="turno"><option value="" disabled ${tu ? '' : 'selected'}>Elige el turno</option>${a.turnos.map(x => `<option value="${x.id}" ${x.id === f.turno ? 'selected' : ''}>${horasTurno(x)}</option>`).join('')}</select></div>`
         : `<div class="frow"><span>Turno</span><span class="v">${horasTurno(tu)}</span></div>`) : ''}
       ${dateRow('desde', 'Desde')}
       ${dateRow('hasta', 'Hasta')}
-      ${f.desde ? `<div class="small" style="padding:8px 0">${hasta < f.desde ? '<span class="red">La fecha final es anterior a la inicial.</span>' : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día. '}${plural(n, 'día', 'días')}${ya ? ` · ${ya === 1 ? 'uno ya tenía turno y se cambia' : `${ya} ya tenían turno y se cambian`}` : ''}. Los días libres de en medio se quitan luego tocándolos en el calendario.`}</div>` : ''}
+      ${f.desde ? `<div class="small" style="padding:8px 0">${hasta < f.desde ? '<span class="red">La fecha final es anterior a la inicial.</span>' : `${f.hasta ? '' : 'Sin «Hasta», será solo ese día: '}${plural(n, 'día', 'días')}${ya ? ` · ${ya === 1 ? 'uno ya tenía turno y se cambia' : `${ya} ya tenían turno y se cambian`}` : ''}.${n > 1 ? ' Los días libres de en medio se quitan luego tocándolos en el calendario.' : ''}`}</div>` : ''}
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`;
     },
     actions: {
@@ -1471,7 +1478,7 @@ function viewMes() {
       <button class="serif" data-act="calHoy" style="font-size:21px">${mesNombre(m)} <span style="color:var(--accent)">${y}</span></button>
       <button class="iconbtn" data-act="calNext" aria-label="Mes siguiente">${I.right}</button></div>
     ${gridMes(y, m)}
-    <div class="small" style="text-align:center;margin:8px 0 4px">${resumen || 'Sin días libres este mes'}</div>
+    ${resumen || vacOn() ? `<div class="small" style="text-align:center;margin:8px 0 4px">${resumen || 'Sin días libres este mes'}</div>` : ''}
     ${leyenda()}`;
 }
 function viewAñoCal() {
@@ -1498,7 +1505,7 @@ function openDia(f) {
       const tareas = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha === f).sort(porTarea);
       const tu = cal().turnos ? turnoDe(f) : null;
       return `${head(longDate(info.d), fmtDia(f))}${tu ? `<div class="row"><i class="d sw" style="background:${tu.color}"></i><div class="main"><div class="name">${esc(tu.nombre)}</div><div class="sub">${horasTurno(tu)}</div></div><button class="tag" data-act="cambiarTurno">Cambiar</button><button class="tag" data-act="quitarTurno">Quitar</button></div>`
-        : cal().turnos ? '<button class="set-row" data-act="ponerTurno"><span class="t">🕒 Poner turno</span>›</button>' : ''}${lineas.join('')}
+        : cal().turnos ? `<button class="set-row" data-act="ponerTurno"><span class="ic">${IC.turnos}</span><span class="t">Poner turno</span>›</button>` : ''}${lineas.join('')}
       ${tareas.length ? `<h2 class="sec" style="margin-top:14px">Tareas</h2>${tareas.map(t => tareaRow(t)).join('')}` : ''}
       <div class="form-foot">${puedePedir ? '<button class="btn ghost" style="flex:1 1 0;padding:15px 8px" data-act="pedir">Pedir este día</button>' : ''}<button class="btn navy" style="flex:1 1 0;padding:15px 8px" data-act="nuevaTarea">Añadir tarea</button></div>`;
     },
@@ -1669,9 +1676,6 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
   const sel = (key, opts) => `<select data-on="set" data-k="${key}">${Object.entries(opts).map(([k, l]) => `<option value="${k}" ${st[key] === k ? 'selected' : ''}>${l}</option>`).join('')}</select>`;
   const s = openSheet({
     cls: 'full',
-    // La primera vez, una pista que explica qué hay aquí (y que en Ayuda están los trucos)
-    onRender: s => { if (!s.pistaVista) { s.pistaVista = true; setTimeout(() => sheets.includes(s) && pistaEnHoja('ajustes'), 600); } },
-    onClose: () => { const p = $('#pista.en-hoja'); if (p) p.remove(); },
     render: () => `${head('Configuración')}
       <div class="set-h">General</div>
       <button class="set-row" data-act="perfil"><span class="ic">${IC.perfil}</span><span class="t">Tu nombre<div class="small">${db.perfil.nombre ? esc(db.perfil.nombre) : 'Sin poner'}</div></span>›</button>
@@ -1680,7 +1684,8 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <div class="set-h">Tareas</div>
       <button class="set-row" data-act="ambitos"><span class="ic">${IC.tarea}</span><span class="t">Separar tareas<div class="small">Distinguir qué tareas son personales y cuáles son de trabajo</div></span><span class="switch ${ambitosOn() ? 'on' : ''}"></span></button>
       <div class="set-h">Gastos</div>
-      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Moneda, saldo, exportar…</div></span>›</button>
+      <button class="set-row" data-act="gastosInicio"><span class="ic">${I.home}</span><span class="t">Gastos en Inicio<div class="small">Ver lo gastado este mes al final de Inicio</div></span><span class="switch ${gastosEnInicio() ? 'on' : ''}"></span></button>
+      <button class="set-row" data-act="saveySetup"><span class="ic">${IC.euro}</span><span class="t">Opciones de Gastos<div class="small">Categorías, moneda, exportar…</div></span>›</button>
       <div class="set-h">Calendario</div>
       <button class="set-row" data-act="calSetup"><span class="ic">${IC.festivos}</span><span class="t">Festivos<div class="small">${esc(textoCal())}</div></span>›</button>
       <button class="set-row" data-act="vacSetup"><span class="ic">${IC.vacaciones}</span><span class="t">Gestión de vacaciones<div class="small">${vacOn() ? `${plural(contadorDias(new Date().getFullYear()).total, 'día libre', 'días libres')} en ${new Date().getFullYear()}` : 'Desactivada'}</div></span>›</button>
@@ -1696,7 +1701,7 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       <div class="set-h">Ayuda</div>
       <button class="set-row" data-act="presentacion"><span class="ic">${IC.presentacion}</span><span class="t">Ver la presentación</span>›</button>
       <button class="set-row" data-act="trucos"><span class="ic">${IC.trucos}</span><span class="t">Trucos<div class="small">Lo que no se ve a simple vista</div></span>›</button>
-      <button class="set-row" data-act="pistas"><span class="ic">${IC.pistas}</span><span class="t">Volver a ver las pistas<div class="small">Salen otra vez la primera vez que entres en cada pantalla</div></span></button>
+      <button class="set-row" data-act="pistas"><span class="ic">${IC.pistas}</span><span class="t">Volver a ver las pistas<div class="small">Salen de nuevo al entrar en cada pantalla</div></span></button>
       ${sync?.token || NATIVO ? '' : `<button class="set-h set-fold ${verAvanzado ? 'open' : ''}" data-act="verAvanzado">Avanzado${I.down}</button>
         ${verAvanzado ? `<p class="small" style="margin:0 2px 6px">Para guardar tus datos en la nube, usarlos en varios dispositivos y recibir avisos hace falta una cuenta gratis de GitHub. Sin ella, Nora funciona igual en este dispositivo.</p>
           <button class="set-row" data-act="guia"><span class="ic">${IC.guia}</span><span class="t">Guía de configuración<div class="small">Paso a paso, desde cero</div></span>›</button>${avanzado()}`
@@ -1733,13 +1738,14 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
         try { await navigator.clipboard.writeText(url); toast('Enlace copiado'); } catch (e) { prompt('Copia el enlace:', url); }
       },
       ambitos: (t, s) => { db.perfil.ambitos = !ambitosOn(); if (!db.perfil.ambitos && AMBITOS[ui.filtroTareas]) ui.filtroTareas = 'todas'; save(); s.refresh(); render(); },
+      gastosInicio: (t, s) => { db.perfil.gastosInicio = !gastosEnInicio(); save(); s.refresh(); render(); },
       vacSetup: () => openTotales(new Date().getFullYear(), true),
       notifSetup: () => openNotificaciones(),
       saveySetup: () => Savey.ajustes(),
       syncNow: (t, s) => {
         const p = syncNow(); s.refresh();
         p.then(async () => {
-          if (sync?.lastError) return toast('Error al sincronizar');
+          if (sync?.lastError) return toast('No se ha podido sincronizar');
           toast((await lanzarCalendario()) ? 'Sincronizado · Google Calendar, en un par de minutos' : 'Sincronizado (Google Calendar no: el token necesita el permiso Actions)');
         });
       },
@@ -1747,9 +1753,9 @@ function openSettings(apartado = null) { // apartado: la cabecera a la que ir (e
       backup: (t, s) => exportBackup().then(() => s.refresh()),
       restore: () => pickFile('.json,application/json', restoreBackup),
       reset: (t, s) => {
-        if (!confirm(sync?.token || drive?.activa ? `Se borrarán TODOS los datos, también en ${drive?.activa ? 'Google Drive' : 'GitHub'} y en el resto de dispositivos sincronizados. ¿Seguro?` : 'Se borrarán TODOS los datos de este dispositivo. ¿Seguro?')) return;
+        if (!confirm(sync?.token || drive?.activa ? `Se borrarán TODOS los datos, también en ${drive?.activa ? 'Google Drive' : 'GitHub'} y en el resto de dispositivos sincronizados. ¿Continuar?` : 'Se borrarán TODOS los datos de este dispositivo. ¿Continuar?')) return;
         if (!confirm('Última confirmación: ¿has hecho una copia de seguridad? Esta acción no se puede deshacer.')) return;
-        db = { ...defaultDB(), settings: db.settings }; save(); Savey.restablecer(); s.close(); render(); toast('Datos restablecidos');
+        db = { ...defaultDB(), settings: db.settings }; save(); Savey.restablecer(); s.close(); render(); toast('Datos borrados');
       },
     },
   });
@@ -1770,8 +1776,8 @@ function irApartado(s, prefijo) {
    Los envía cada día, a la hora elegida (avisos.hora), una GitHub Action en panel-data (scripts/avisos.mjs) con CallMeBot.
    Aquí solo se elige cuándo salen las tareas con aviso y las vencidas; las de hoy salen siempre. */
 const MODOS_AVISO = {
-  diario: { n: 'Todos los días', d: 'Las vencidas, las que están dentro de su aviso y las de esta semana («Solo la semana que toca») salen en el mensaje de cada día.' },
-  hitos: { n: 'Hitos', d: 'Las que se acercan salen el día que entran en su aviso (las de «Solo la semana que toca», el lunes de esa semana), a 7 días y a 1 día. Las vencidas, el día siguiente a vencer y luego cada lunes.' },
+  diario: { n: 'Todos los días', d: 'Las vencidas, las que están dentro de su aviso y las de esta semana («Solo la semana que toca») salen en el aviso de cada día.' },
+  hitos: { n: 'Hitos', d: 'Las que se acercan salen el día que entran en su aviso (las de «Solo la semana que toca», el lunes de esa semana), 7 días antes y 1 día antes. Las vencidas, el día siguiente y luego cada lunes.' },
   personalizado: { n: 'Personalizado', d: 'Tú eliges en qué días antes avisar y cada cuánto recordar las vencidas.' },
 };
 const VENCIDAS_AVISO = { diario: 'Cada día', lunes: 'El día siguiente y cada lunes', primer_dia: 'Solo el día siguiente' };
@@ -1799,7 +1805,7 @@ function openAvisos() {
         <button class="set-row" data-act="entrar"><span class="t">Avisar también el día que entra en su aviso</span><span class="switch ${f.entrar ? 'on' : ''}"></span></button>
         <div class="frow"><span>Vencidas</span><span class="v">${VENCIDAS_AVISO[f.vencidas]} ›</span><select class="overlay" data-on="vencidas">${Object.entries(VENCIDAS_AVISO).map(([k, l]) => `<option value="${k}" ${k === f.vencidas ? 'selected' : ''}>${l}</option>`).join('')}</select></div>` : ''}
       <div class="frow" style="margin-top:14px"><span>Tareas sin fecha</span><span class="v">${SIN_FECHA_AVISO[f.sinFecha]} ›</span><select class="overlay" data-on="sinFecha">${Object.entries(SIN_FECHA_AVISO).map(([k, l]) => `<option value="${k}" ${k === f.sinFecha ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
-      <p class="small">${f.sinFecha === 'nunca' ? 'Las tareas sin fecha no salen en el mensaje.' : `Al final del mensaje, ${f.sinFecha === 'lunes' ? 'los lunes' : 'cada día'}, para que no se te olviden. Si las hay, ese día llega el mensaje aunque no haya nada más.`}</p>
+      <p class="small">${f.sinFecha === 'nunca' ? 'Las tareas sin fecha no salen en el aviso.' : `Al final del aviso, ${f.sinFecha === 'lunes' ? 'los lunes' : 'cada día'}, para que no se te olviden. Si las hay, ese día llega el aviso aunque no haya nada más.`}</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
     actions: {
       notifNativo: async (t, s) => {
@@ -1896,7 +1902,7 @@ async function escribirNotif(cambiar, mensaje) {
 async function activarNotif() {
   if (!sync?.token) throw new Error('Primero conecta la sincronización (Configuración → Sincronización).');
   // El permiso se pide lo primero, en el mismo toque (el iPhone lo exige)
-  if (await Notification.requestPermission() !== 'granted') throw new Error('No has dado permiso. Puedes darlo en Ajustes del iPhone → Notificaciones → Nora.');
+  if (await Notification.requestPermission() !== 'granted') throw new Error('No has dado permiso. Puedes darlo en ' + (esIOS() ? 'Ajustes del iPhone → Notificaciones → Nora.' : 'los ajustes de notificaciones del navegador.'));
   const reg = await navigator.serviceWorker.ready;
   await escribirNotif(async d => {
     if (!d.vapid) {
@@ -1944,7 +1950,7 @@ function openNotificaciones() {
       },
       probar: async () => {
         const reg = await navigator.serviceWorker.ready;
-        reg.showNotification('2 para hoy · 1 se acerca', { body: 'Hoy\n• Llamar al banco\n• Recoger el paquete\n\nSe acerca\n• ITV coche (02/12, en 4 días)', icon: 'icons/icon-192.png', tag: 'nora-ejemplo' });
+        reg.showNotification('3 tareas · 1 vencida', { body: '• Llamar al dentista — hoy\n• Pagar el seguro del coche — hace 2 días (02/12)\n• Pasar la ITV — en 6 días (10/12)', icon: 'icons/icon-192.png', tag: 'nora-ejemplo' });
       },
     },
   });
@@ -2117,7 +2123,7 @@ document.addEventListener('change', ev => {
 // - Dentro de una lista: hacia la derecha vuelve al resumen de Listas (como «‹ Listas»).
 // - Gastos: cambia de mes, como en Savey (salvo en Cuentas).
 let sx = null, sy = null;
-$('#view').addEventListener('touchstart', e => { sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
+$('#view').addEventListener('touchstart', e => { if (reordenando) { sx = null; return; } sx = e.touches[0].clientX; sy = e.touches[0].clientY; }, { passive: true });
 $('#view').addEventListener('touchend', e => {
   if (sx === null || reordenando) return;
   const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
@@ -2132,8 +2138,8 @@ $('#view').addEventListener('touchend', e => {
   else if (ui.tab === 'gastos') Savey.swipe(dx);
 }, { passive: true });
 
-/* Reordenar listas (en el resumen), lo apuntado dentro de una lista y, en Tareas, las sin fecha o del mismo día: mantener pulsado medio segundo y arrastrar,
-   como en las apps del móvil. Si el dedo se mueve antes, es un desplazamiento normal. Al soltar se guarda el nuevo
+/* Reordenar listas (en el resumen), lo apuntado dentro de una lista y, en Tareas, las sin fecha o del mismo día: arrastrar de las rayitas (ASA) o mantener pulsado
+   medio segundo y arrastrar, como en las apps del móvil. Si el dedo se mueve antes, es un desplazamiento normal. Al soltar se guarda el nuevo
    orden («orden» = posición) de todo el grupo. */
 let reordenando = null;
 // (también en hojas: filas con data-ocol, como las categorías de Savey)
@@ -2142,6 +2148,8 @@ document.addEventListener('pointerdown', ev => {
   if (!row || ev.button > 0) return;
   if (!row.dataset.ocol && !($('#view').contains(row) && ['listas', 'tareas'].includes(ui.tab))) return;
   const x0 = ev.clientX, y0 = ev.clientY;
+  if (reordenando) return;
+  if (ev.target.closest('.asa')) return empezarArrastre(row, y0); // de las rayitas, sin esperar
   const cancelar = () => { clearTimeout(timer); window.removeEventListener('pointermove', previo); window.removeEventListener('pointerup', cancelar); window.removeEventListener('pointercancel', cancelar); };
   const previo = e => { if (Math.hypot(e.clientX - x0, e.clientY - y0) > 8) cancelar(); };
   const timer = setTimeout(() => { cancelar(); empezarArrastre(row, y0); }, 450);
@@ -2149,6 +2157,7 @@ document.addEventListener('pointerdown', ev => {
 });
 function empezarArrastre(row, y0) {
   const filas = () => [...row.parentNode.children].filter(n => n.dataset?.oid && n.dataset.ogrp === row.dataset.ogrp);
+  const antes = filas().map(n => n.dataset.oid).join();
   reordenando = { row, y: y0 }; sx = null;
   row.classList.add('arrastrando'); vibrar(true);
   const mover = e => {
@@ -2163,7 +2172,8 @@ function empezarArrastre(row, y0) {
     window.removeEventListener('pointermove', mover); window.removeEventListener('pointerup', soltar); window.removeEventListener('pointercancel', soltar);
     const ids = filas().map(n => n.dataset.oid);
     row.classList.remove('arrastrando'); row.style.transform = '';
-    if (row.dataset.ocol === 'cats') Savey.reordenarCats(ids);
+    if (ids.join() === antes) { /* se soltó donde estaba: nada que guardar */ }
+    else if (row.dataset.ocol === 'cats') Savey.reordenarCats(ids);
     else if (row.dataset.ocol === 'accs') Savey.reordenarAccs(ids);
     else {
       const coleccion = ui.tab === 'tareas' ? db.tareas : ui.lista ? db.elementos : ui.seccion === 'notas' ? db.notas : db.listas;
@@ -2182,6 +2192,7 @@ document.addEventListener('contextmenu', e => { if (e.target.closest?.('[data-oi
 // Paletas de color (Configuración → General → Color), en este dispositivo como el tema. Los colores, en styles.css
 // (data-paleta en <html>); aquí solo el nombre y el color de la muestra
 const PALETAS = { indigo: ['Índigo', '#6c63d9'], violeta: ['Violeta', '#8b4fd8'], ciruela: ['Ciruela', '#7d3f77'], medianoche: ['Medianoche', '#2c3f94'], grafito: ['Grafito', '#3d4451'] };
+const oscuroAhora = () => db.settings.theme === 'dark' || (db.settings.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
 function applyTheme() {
   const th = db.settings.theme, pal = PALETAS[db.settings.paleta] ? db.settings.paleta : 'indigo', html = document.documentElement;
   if (th === 'auto') delete html.dataset.theme; else html.dataset.theme = th;
@@ -2189,7 +2200,7 @@ function applyTheme() {
   // La barra del navegador / del iPhone, del color de fondo de la paleta
   document.querySelector('meta[name=theme-color]').content = getComputedStyle(html).getPropertyValue('--bg').trim() || '#f2f1f7';
   // Android: los iconos de la barra de estado y de navegación, claros sobre el tema oscuro y oscuros sobre el claro
-  if (NATIVO) { const osc = th === 'dark' || (th === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches); Nativo.SystemBars?.setStyle({ style: osc ? 'DARK' : 'LIGHT' }).catch(() => { }); }
+  if (NATIVO) { const osc = oscuroAhora(); Nativo.SystemBars?.setStyle({ style: osc ? 'DARK' : 'LIGHT' }).catch(() => { }); }
 }
 
 /* ---------------- Sincronización con un repositorio privado de GitHub (copiado y adaptado de Savey) ----------------
@@ -2200,6 +2211,7 @@ const SYNC_FILE = 'datos.json';
 const BACKUP_DIR = 'copias';
 let sync = null;
 const noraSincronizada = () => !!sync?.token; // para savey.js, que tiene su propio «sync»
+const gastosEnNube = () => !!(sync?.token || drive?.activa); // ídem, también con Google Drive (Android)
 try { sync = JSON.parse(localStorage.getItem(SYNC_KEY)); } catch (e) { }
 // En Android, Google Drive en vez de GitHub (más abajo, «Google Drive»): { activa, email, fileId, lastSync, lastError, lastSnapshot, gastosUnidos }
 const DRIVE_KEY = 'panel.drive';
@@ -2298,7 +2310,7 @@ async function monthlySnapshot() {
   });
   // 422 = ya existe (la hizo otro dispositivo este mes): también vale
   if (res.ok || res.status === 422) sync.lastSnapshot = key;
-  else throw new Error('No se pudo guardar la copia mensual: ' + ghError(res));
+  else throw new Error('No se ha podido guardar la copia mensual: ' + ghError(res));
 }
 function openMonthlyBackups() {
   let files = null, error = null;
@@ -2307,7 +2319,7 @@ function openMonthlyBackups() {
     cls: 'full',
     render: () => `${head('Copias mensuales', 'En GitHub · ' + esc(sync.repo) + '/' + BACKUP_DIR)}
       <p class="small">Cada mes, la primera vez que se sincroniza, se guarda una copia completa. Restaurar una copia reemplaza los datos actuales en todos tus dispositivos.</p>
-      ${error ? `<div class="empty-state">⚠️ ${esc(error)}</div>` : files === null ? '<div class="empty-state">Cargando…</div>' : !files.length ? '<div class="empty-state">Aún no hay copias mensuales.</div>' :
+      ${error ? `<div class="empty-state">⚠️ ${esc(error)}</div>` : files === null ? '<div class="empty-state">Cargando…</div>' : !files.length ? '<div class="empty-state">No tienes copias mensuales.</div>' :
         files.map(f => `<button class="row" data-act="restore" data-path="${esc(f.path)}"><span class="ico" style="background:var(--line)">🗓️</span><div class="main"><div class="name">${esc(monthName(f.name))}</div><div class="sub">${Math.max(1, Math.round(f.size / 1024))} KB</div></div><span class="chev">›</span></button>`).join('')}`,
     actions: {
       restore: async t => {
@@ -2585,7 +2597,7 @@ function openDrive() {
       ahora: async (t, s) => { if (drive?.lastError) driveToken = null; const p = syncDrive(); s.refresh(); await p; toast(drive?.lastError ? 'No se ha podido guardar' : 'Guardado'); },
       copias: () => openCopiasDrive(),
       desconectar: (t, s) => {
-        if (!confirm('Dejaré de guardar en Google Drive. Lo que ya está allí y lo de este móvil se quedan como están. ¿Seguro?')) return;
+        if (!confirm('Dejaré de guardar en Google Drive. Lo que ya está allí y lo de este móvil se quedan como están. ¿Continuar?')) return;
         drive = null; driveToken = null; try { localStorage.removeItem(DRIVE_KEY); } catch (e) { }
         s.refresh(); render();
       },
@@ -2599,7 +2611,7 @@ function openCopiasDrive() {
     cls: 'full',
     render: () => `${head('Copias mensuales', 'En tu Google Drive')}
       <p class="small">Cada mes, la primera vez que se guarda, hago una copia completa. Restaurar una copia reemplaza los datos actuales.</p>
-      ${error ? `<div class="empty-state">⚠️ ${esc(error)}</div>` : files === null ? '<div class="empty-state">Cargando…</div>' : !files.length ? '<div class="empty-state">Aún no hay copias mensuales.</div>' :
+      ${error ? `<div class="empty-state">⚠️ ${esc(error)}</div>` : files === null ? '<div class="empty-state">Cargando…</div>' : !files.length ? '<div class="empty-state">No tienes copias mensuales.</div>' :
         files.map(f => `<button class="row" data-act="restore" data-id="${esc(f.id)}"><span class="ico" style="background:var(--line)">🗓️</span><div class="main"><div class="name">${esc(nombreMes(f.name))}</div><div class="sub">${Math.max(1, Math.round((+f.size || 0) / 1024))} KB</div></div><span class="chev">›</span></button>`).join('')}`,
     actions: {
       restore: async t => {
@@ -2800,7 +2812,7 @@ function openSyncSetup() {
           sync = { ...cfg, lastSync: null, lastError: null }; saveSyncCfg();
           busy = false; s.close();
           await syncNow(); render();
-          toast(sync.lastError ? 'Error al sincronizar' : 'Sincronización activada');
+          toast(sync.lastError ? 'No se ha podido sincronizar' : 'Sincronización activada');
         } catch (e) {
           busy = false; s.refresh(); alert(e.message || String(e));
         }
@@ -2836,9 +2848,9 @@ function saludoInicio(lista) {
   const venc = lista.filter(t => t.fecha && t.fecha < h), deHoy = lista.filter(t => t.fecha === h), resto = lista.length - venc.length - deHoy.length;
   const hechasHoy = db.tareas.some(t => t.estado === 'hecha' && t.u && dayKey(new Date(t.u)) === h);
   let e, sub;
-  if (venc.length) { e = 'ojo'; sub = venc.length === 1 ? `Se te ha pasado «${esc(venc[0].titulo)}».` : `Tienes ${venc.length} cosas vencidas.`; }
-  else if (deHoy.length) { e = 'hola'; sub = `Hoy tienes ${plural(deHoy.length, 'cosa', 'cosas')}${resto ? ` y ${plural(resto, 'más se acerca', 'más se acercan')}` : ''}.`; }
-  else if (resto) { e = 'hola'; sub = `Hoy no tienes nada; ${resto === 1 ? 'hay 1 cosa a la vista' : `hay ${resto} cosas a la vista`}.`; }
+  if (venc.length) { e = 'ojo'; sub = venc.length === 1 ? `Se te ha pasado «${esc(venc[0].titulo)}».` : `Tienes ${venc.length} tareas vencidas.`; }
+  else if (deHoy.length) { e = 'hola'; sub = `Hoy tienes ${plural(deHoy.length, 'tarea', 'tareas')}${resto ? ` y ${resto} más a la vista` : ''}.`; }
+  else if (resto) { e = 'hola'; sub = `Hoy no tienes nada; hay ${plural(resto, 'tarea', 'tareas')} a la vista.`; }
   else if (hechasHoy) { e = 'bien'; sub = '¡Todo hecho! Disfruta del día.'; }
   else { e = 'zzz'; sub = avisaYa() ? 'Nada pendiente. Te aviso si algo se acerca.' : 'Nada pendiente. Cuando algo se acerque, lo verás aquí.'; }
   const saludo = hora >= 6 && hora < 14 ? 'Buenos días' : hora >= 14 && hora < 21 ? 'Buenas tardes' : 'Buenas noches';
@@ -2908,10 +2920,10 @@ function openPresentacion(completa = false) {
     ...(corta ? [] : [[`<div class="in-mock"><div class="serif in-t">Buenos días<span class="in-coma">${coma}</span></div><div class="in-grp">Vencidas</div>${fila('Pagar el seguro del coche', '', '<span class="tag red">hace 2 días</span>', 'var(--red)')}<div class="in-grp">Hoy</div>${fila('Llamar al dentista', '', '<span class="tag">hoy</span>', 'var(--warn)')}<div class="in-grp">Se acerca</div>${fila('🚗 Pasar la ITV', '', '<span class="tag">en 6 días</span>', 'var(--warn)')}</div>`,
       'Lo que toca, de un vistazo', `En Inicio tienes lo vencido, lo de hoy y lo que se acerca. No hace falta que me mires a diario: ${sync?.token || NATIVO ? 'ya te aviso yo' : 'cuando algo se acerque, lo verás aquí'}.`],
     [`<div class="in-mock"><div class="serif in-t">Tareas</div>${fila('🪪 Renovar el DNI', '12/03/2027 · 🔁 cada 10 años', '')}${fila('🛡️ Seguro de la casa', '01/02/2027 · 🔁 cada año')}${fila('🎂 Cumpleaños de mamá', '19/12/2026 · 🔁 cada año', '<span class="tag">en 15 días</span>')}</div>`,
-      'Tareas, también las que se repiten', `La ITV, el DNI, un seguro o un cumpleaños: ponle fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token || NATIVO ? 'que te avise' : 'verla en Inicio'}.`],
+      'Tareas, también las que se repiten', `Elige la fecha, cada cuánto se repite y con cuánta antelación quieres ${sync?.token || NATIVO ? 'que te avise' : 'verla en Inicio'}.`],
     [`<div class="in-dos"><div class="in-mock in-nota"><div class="serif in-t">🍳 Lentejas</div><p>Para 4 personas</p><p>300 g de lentejas, 1 chorizo, 2 zanahorias y un pimiento</p><p class="in-link">recetas.es/lentejas</p></div>
       <div class="in-mock"><div class="serif in-t">🛒 Compra</div>${fila('Leche')}${fila('Pan', 'el de semillas')}${fila('Tomates')}</div></div>`,
-      'Notas y listas', 'Para lo que no es una tarea: una receta, en una nota, y la compra, en una lista.'],
+      'Notas y listas', 'Las dos, en la pestaña Notas.'],
     [`<div class="in-calbox"><div class="calnav"><span class="iconbtn">${I.left}</span><span class="serif" style="font-size:21px">Diciembre <span style="color:var(--accent)">2026</span></span><span class="iconbtn">${I.right}</span></div><div class="cal">${calHtml}</div><div class="small" style="text-align:center;margin-top:8px">10 de diciembre: Pasar la ITV</div></div>`,
       'Tu mes, de un vistazo', 'Toca un día y ves sus tareas; los festivos ya salen marcados. Y si lo necesitas, también llevo tus turnos y tus vacaciones.'],
     [`<div class="in-mock"><div class="serif in-t">Gastos · diciembre</div>${['🛒 Supermercado|−38,40 €', '☕ Café con Marta|−3,20 €', '⛽ Gasolina|−52,00 €', '💶 Nómina|+1.640,00 €'].map(x => { const [a, b] = x.split('|'); return `<div class="in-row"><div class="in-nm">${a}</div><b class="${b.startsWith('+') ? 'green' : 'red'}" style="font-weight:500">${b}</b></div>`; }).join('')}</div>`,
@@ -2921,7 +2933,11 @@ function openPresentacion(completa = false) {
       // Android: los avisos son del propio móvil, para todos; el permiso se pide aquí, con su explicación delante
       ...(NATIVO ? [[`<div class="in-bloqueo"><div class="in-hora">7:02</div><div class="in-ios"><img src="icons/icon-180.png" alt=""><div class="in-ios-tx"><div class="in-ios-top"><b>3 tareas · 1 vencida</b><span>ahora</span></div><div>• Llamar al dentista — hoy<br>• Pagar el seguro del coche — hace 2 días (02/12)<br>• Pasar la ITV — en 6 días (10/12)</div></div></div></div>`,
         'Te aviso yo', 'Cada mañana, una notificación con lo que toca. Si no hay nada, no te molesto.',
-        avisosNativos() ? '' : '<button class="btn navy in-avisar" data-in="avisar">Sí, avísame</button>']] : []),
+        avisosNativos() ? '' : '<button class="btn navy in-avisar" data-in="avisar">Sí, avísame</button>'],
+        // Los widgets y el gasto rápido: si nadie los enseña, casi nadie los descubre (capturas reales, como en el menú de widgets)
+        [(() => { const t = oscuroAhora() ? 'oscuro' : 'claro'; return `<div class="in-widgets"><img src="icons/widget-tareas-${t}.png" alt="Widget de tareas"><img src="icons/widget-mes-${t}.png" alt="Widget del calendario"></div>`; })(),
+        'También fuera de la app', 'Pon mis widgets en tu pantalla de inicio: tus tareas y tu mes sin abrirme, y un botón para apuntar un gasto al momento. Mantén pulsado un hueco libre y toca «Widgets».',
+        '<div class="small in-widgets-mas">Para apuntar un gasto, también puedes mantener pulsado mi icono o añadir mi botón a los ajustes rápidos.</div>']] : []),
       NATIVO ? [`<div class="in-extra">${[[IC.sync, 'En tu Google Drive'], [IC.perfil, 'Con tu cuenta de siempre'], [IC.copias, 'Y una copia cada mes']].map(([i, x]) => `<div><span>${i}</span>${x}</div>`).join('')}</div>`,
       'Tus datos, a salvo', 'Lo que apuntas se queda en este móvil. Si quieres, lo guardo también en tu Google Drive, para que no lo pierdas si cambias de móvil. Se activa en Configuración → Tus datos.'] : [`<div class="in-copia"><button class="banner" tabindex="-1">💾 <span>Hace más de un mes de tu última copia de seguridad. <b>Toca para hacerla ahora.</b></span></button></div>`,
       'Tus datos, aquí', 'Todo lo que apuntas se guarda en este dispositivo, sin cuentas ni contraseñas. De vez en cuando haz una copia de seguridad (en Configuración): yo te lo recuerdo.'],
@@ -2989,35 +3005,27 @@ function openPresentacion(completa = false) {
   pinta();
 }
 
-/* Pistas: la primera vez que se entra en una pantalla con un gesto oculto, un globo abajo con el gesto animado.
+/* Pistas: la primera vez que se entra en una pantalla, un globo abajo y una mano que señala un botón fácil de pasar por alto.
+   Pocas y solo de botones (12/12/2026, revisadas por Álvaro): los gestos están en Trucos y ordenar se ve en las rayitas (ASA).
    Una sola a la vez, nunca con hojas abiertas ni con la presentación. Las vistas, en panel.pistas (este dispositivo). */
 const PISTAS = {
-  // [gesto, título, texto, (solo «toca») a qué apunta el dedo: el elemento real, para que caiga justo encima; «a | b» = a o, si no está, b]
-  inicio: ['toca', 'Toca el círculo para marcar una tarea como hecha', 'Y toca la tarea para abrirla.', '#view .check'],
-  tareas: ['desliza', 'Desliza a los lados para cambiar de filtro', 'Y mantén pulsada una tarea para ordenarla.'],
+  // [gesto, título, texto, (solo «toca») a qué apunta el dedo: el elemento real, para que caiga justo encima; «a | b» = a o, si no está, b, (opcional) otro elemento que se resalta a la vez (el aro, en styles.css)]
+  gastoInicio: ['toca', 'Apunta un gasto sin salir de Inicio', '¿No quieres verlo? Quítalo en Configuración → Gastos.', '#topbar [data-act="settings"] | #view .gbtn', '#view .gbtn'],
   nota: ['toca', 'Toca los tres puntos para más opciones', 'Fijarla, mostrarla en Inicio, duplicarla o convertirla en lista.', '.nota-ed [data-act="menu"]'],
-  notas: ['desliza', 'Desliza a los lados para cambiar entre Notas y Listas', 'Y mantén pulsada una nota para ordenarla.'],
-  listas: ['mantener', 'Mantén pulsada una lista y arrástrala', 'Así las ordenas a tu gusto.'],
-  lista: ['derecha', 'Desliza a la derecha para volver a tus listas', 'Y mantén pulsado algo para ordenarlo.'],
-  editLista: ['toca', 'Toca aquí para cambiar la lista', 'Su nombre, su icono o si sale en Inicio. Y también para eliminarla.', '#view [data-act="editLista"]'],
-  listaInicio: ['toca', '¿La quieres siempre a mano?', 'Actívalo y la verás en Inicio mientras tenga algo apuntado.', '.sheet [data-act="inicio"] .switch'],
+  editLista: ['toca', 'Toca aquí para modificar la lista', 'Su nombre, su icono o si sale en Inicio. Y también para eliminarla.', '#view [data-act="editLista"]'],
   tareasAjustes: ['toca', '¿Tareas de trabajo y personales?', 'En Configuración → Tareas puedes separarlas, con un filtro para cada una.', '#topbar [data-act="settings"]'],
   calAjustes: ['toca', 'Los ajustes del calendario, aquí', 'Los festivos de tu zona, las vacaciones y los turnos se eligen en Configuración → Calendario.', '#topbar [data-act="settings"]'],
-  calendario: ['toca', 'Toca un día para ver sus tareas', 'Y desliza para cambiar de mes.', '#view [data-act="dia"].hoy | #view [data-act="dia"]:not(.otro)'],
-  gastos: ['desliza', 'Desliza a los lados para cambiar de mes', 'Y toca el nombre del mes para volver al actual.'],
   gastosMenu: ['toca', 'Toca aquí para ver más', 'El resumen del mes, el gráfico, los gastos que se repiten, tus cuentas y las categorías.', '[aria-label="Pantallas de Gastos"]'],
-  calLista: ['nada', 'Tu año, de un vistazo', 'Lo que tienes apuntado, los festivos y las tareas de todo el año. Arriba cambias de año.'],
   categorias: ['toca', 'Toca el engranaje para editar las categorías', 'Ahí puedes crear nuevas y ordenarlas.', '.sheet [data-act="manage"]'],
-  ajustes: ['nada', 'Aquí lo ajustas todo', 'Tu nombre, el calendario, los gastos y tus copias de seguridad. Y abajo, en Ayuda, unos cuantos trucos.'],
 };
 const pistasVistas = () => { try { return JSON.parse(localStorage.getItem('panel.pistas')) || []; } catch (e) { return []; } };
 // Las pistas de la pantalla, en orden: sale la primera que no se haya visto y, al pulsar «Entendido», la siguiente
 function pistasDe() {
-  if (ui.tab === 'home') return db.tareas.some(t => t.estado !== 'hecha') ? ['inicio'] : [];
-  if (ui.tab === 'tareas') return ['tareas', ambitosOn() ? null : 'tareasAjustes'];
-  if (ui.tab === 'listas') return ui.lista ? ['editLista', 'lista'] : [ui.seccion !== 'listas' ? 'notas' : (db.listas.length > 1 ? 'listas' : null)];
-  if (ui.tab === 'trabajo') return ['calAjustes', (ui.vistaTrabajo || 'mes') === 'mes' ? 'calendario' : ui.vistaTrabajo === 'lista' ? 'calLista' : null];
-  if (ui.tab === 'gastos') return ['gastos', 'gastosMenu'];
+  if (ui.tab === 'home') return gastosEnInicio() ? ['gastoInicio'] : [];
+  if (ui.tab === 'tareas') return ambitosOn() ? [] : ['tareasAjustes'];
+  if (ui.tab === 'listas') return ui.lista ? ['editLista'] : [];
+  if (ui.tab === 'trabajo') return ['calAjustes'];
+  if (ui.tab === 'gastos') return ['gastosMenu'];
   return [];
 }
 const pistaDe = () => { const v = pistasVistas(); return pistasDe().find(k => k && !v.includes(k)) || null; };
@@ -3033,7 +3041,8 @@ function pistaEnHoja(k) {
   pintarPista(k, true);
 }
 function pintarPista(k, enHoja = false) {
-  const [gesto, t, s, sel] = PISTAS[k];
+  const [gesto, t, s, sel, resaltado] = PISTAS[k];
+  let subido = false; // si hubo que desplazar la página para que el globo no tape lo resaltado
   const el = document.createElement('div');
   el.id = 'pista'; el.className = 'pista' + (enHoja ? ' en-hoja' : ''); el.dataset.k = k;
   // Cada pista sale como mucho 5 veces: a la quinta ya cuenta como vista, aunque no se pulse «Entendido»
@@ -3058,16 +3067,31 @@ function pintarPista(k, enHoja = false) {
     <div class="globo" role="status"><div><b>${t}</b><div class="small">${s}</div></div><button class="btn navy" data-pista="ok">Entendido</button></div>`;
   el.querySelector('[data-pista]').addEventListener('click', () => {
     vista();
+    if (subido) window.scrollTo({ top: 0, behavior: suave });
     el.remove();
     if (!enHoja) setTimeout(mostrarPista, 350); // la siguiente de esta pantalla, si la hay
   });
   document.body.appendChild(el);
+  const suave = matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', marcado = resaltado && $(resaltado);
+  if (marcado) {
+    const bajar = como => {
+      const b = $(resaltado); if (!b || !el.isConnected) return;
+      const tapa = b.getBoundingClientRect().bottom + 24 - el.querySelector('.globo').getBoundingClientRect().top;
+      if (tapa > 1) { subido = true; window.scrollBy({ top: tapa, behavior: como }); }
+    };
+    bajar(suave);
+    // Si algo cortó el desplazamiento suave (un redibujado), se termina; si fue el dedo, se respeta
+    let tocado = false; const toque = () => { tocado = true; };
+    window.addEventListener('pointerdown', toque, { once: true, capture: true });
+    setTimeout(() => { window.removeEventListener('pointerdown', toque, true); if (!tocado) bajar('auto'); }, 1000);
+  }
   // Con un elemento al que apuntar, la punta del dedo (x 18,75 e y 11,25 de los 50 px de la mano) va a su centro
   // Se recoloca cada 0,3 s mientras está la pista: así sigue al elemento si la hoja aún estaba subiendo o se hace scroll
-  const blanco = sel && sel.split('|').map(x => $(x.trim())).find(Boolean); // «a | b»: a si existe; si no, b
-  if (blanco) {
+  // (se busca cada vez: si la vista se redibuja, por ejemplo al sincronizar, el elemento es otro)
+  const buscar = () => sel && sel.split('|').map(x => $(x.trim())).find(Boolean); // «a | b»: a si existe; si no, b
+  if (buscar()) {
     const m = el.querySelector('.mano');
-    const colocar = () => { if (!el.isConnected) return clearInterval(cada); if (!blanco.isConnected) return; const r = blanco.getBoundingClientRect(); Object.assign(m.style, { left: r.left + r.width / 2 - 18.75 + 'px', top: r.top + r.height / 2 - 11.25 + 'px' }); };
+    const colocar = () => { if (!el.isConnected) return clearInterval(cada); const r = buscar()?.getBoundingClientRect(); if (!r) return; Object.assign(m.style, { left: r.left + r.width / 2 - 18.75 + 'px', top: r.top + r.height / 2 - 11.25 + 'px' }); };
     m.className = 'mano apunta';
     const cada = setInterval(colocar, 300); colocar();
   }
@@ -3078,20 +3102,20 @@ const TRUCOS = [
   ['En todas partes', [['Vuelve a tocar la pestaña en la que estás', 'Te lleva a su principio: Tareas a «Todas», Notas al resumen y Calendario y Gastos al mes actual.'],
     ['Si me dejas un rato, vuelvo a Inicio', 'Tras 15 minutos fuera empiezo de cero, como las apps del móvil.']]],
   // Solo en Android: los widgets y los atajos del icono
-  ...(NATIVO ? [['En tu móvil', [['Widgets en la pantalla de inicio', 'Mantén pulsada la pantalla de inicio → Widgets → Nora: tus tareas, el calendario del mes (con flechas para cambiar de mes) y «Apuntar gasto», con lo gastado este mes.'],
+  ...(NATIVO ? [['En tu móvil', [['Widgets en la pantalla de inicio', 'Mantén pulsado un hueco libre de la pantalla de inicio → Widgets → Nora: tus tareas, el calendario del mes (con flechas para cambiar de mes) y «Apuntar gasto», con lo gastado este mes.'],
     ['Apunta un gasto con el móvil bloqueado', 'Baja el panel de arriba, toca el lápiz y añade «Apuntar gasto» de Nora a tus botones: un toque y estás en el gasto.'],
     ['Mantén pulsado mi icono', 'Para crear una tarea, apuntar un gasto o ir al calendario sin pasar por Inicio.']]]] : []),
   ['Inicio', [['«+ Gasto» en la tarjeta de Gastos', 'Apuntas un gasto sin salir de Inicio.'], ['Notas y listas en Inicio', '«Mostrar en Inicio», en los tres puntos de una nota o al editar una lista.']]],
-  ['Tareas', [['Desliza a los lados', 'Cambias entre Todas y Periódicas.'], ['Mantén pulsada una tarea y arrástrala', 'Para ordenar las que no tienen fecha o las que caen el mismo día.'],
-    ['Cumpleaños', 'Marca «Es un cumpleaños»: se repite cada año y te avisa una semana antes.'], ['«Avisar»', 'Eliges con cuántos días de antelación sale en Inicio.']]],
-  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas.'], ['Se guarda sola mientras escribes', 'Una nota que dejas vacía desaparece al cerrarla.'], ['Los tres puntos de una nota', 'Fijarla, mostrarla en Inicio, duplicarla (como plantilla) o convertirla en lista: cada línea, una cosa.'],
-    ['Los enlaces se pueden tocar', 'Una dirección web en una nota se abre al tocarla.'], ['Mantén pulsada una nota y arrástrala', 'Así las ordenas a tu gusto.']]],
-  ['Listas', [['Intro o ✓ para apuntar seguido', 'El teclado no se cierra: escribe, Intro, y la siguiente.'], ['Desliza a la derecha dentro de una lista', 'Vuelves a todas tus listas.'], ['Mantén pulsado y arrastra', 'Ordena las listas, y lo apuntado dentro de cada una.']]],
-  ['Calendario', [['Toca un día', 'Ves sus tareas y puedes añadir una tarea con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.'],
+  ['Tareas', [['Desliza a los lados', 'Cambias entre Todas y Periódicas.'], ['Arrastra las tres rayitas', 'Para ordenar las que no tienen fecha o las que caen el mismo día.'],
+    ['Cumpleaños', 'Ponle fecha a la tarea y marca «Es un cumpleaños»: se repite cada año.'], ['«Avisar»', 'Eliges con cuántos días de antelación sale en Inicio.']]],
+  ['Notas', [['Desliza a los lados', 'Cambias entre Notas y Listas.'], ['Se guarda sola mientras escribes', 'Una nota que dejas vacía desaparece al cerrarla.'], ['Los tres puntos de una nota', 'Fijarla, mostrarla en Inicio, duplicarla o convertirla en lista: cada línea, una cosa.'],
+    ['Los enlaces se pueden tocar', 'Una dirección web en una nota se abre al tocarla.'], ['Arrastra las tres rayitas', 'Así ordenas las notas a tu gusto.']]],
+  ['Listas', [['Intro o ✓ para apuntar seguido', 'El teclado no se cierra: escribe, Intro, y la siguiente.'], ['Desliza a la derecha dentro de una lista', 'Vuelves a todas tus listas.'], ['Arrastra las tres rayitas', 'Ordenas las listas, y lo apuntado dentro de cada una.']]],
+  ['Calendario', [['Toca un día', 'Ves sus tareas y puedes añadir otra con esa fecha.'], ['Desliza o toca el nombre del mes', 'Cambias de mes; tocando el nombre vuelves al actual.'], ['¿Te toca trabajar un festivo?', 'En Lista → No laborables, «Quitar»: ese día cuenta como laborable.'],
     ['¿No necesitas las vacaciones?', 'Apaga «Gestión de vacaciones» en Configuración → Calendario. ¿Trabajas por turnos? Ahí mismo, en Turnos.']]],
-  ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Recurrentes', 'Al apuntar algo que se repite (el alquiler, una suscripción), elige en «Recurrente» cada cuánto: se apuntará solo. Los tienes en el menú ☰ → Recurrentes.'],
-    ['Toca una categoría', 'En Resumen o en Gráfico, ves todos sus movimientos.'], ['«Es mi dinero»', 'En Cuentas, en el menú de Gastos. Apágalo en una cuenta que no es tuya (un préstamo, un bote común): lo que pases a ella cuenta como gasto, y lo que te llegue, como ingreso.'],
-    ['Ordena categorías y cuentas arrastrándolas', 'Ese orden es el que ves al apuntar un gasto.']]],
+  ['Gastos', [['Desliza a los lados', 'Cambias de mes; tocando el mes vuelves al actual.'], ['Recurrentes', 'Al apuntar algo que se repite, elige en «Recurrente» cada cuánto: se apuntará solo. Los tienes en el menú ☰ → Recurrentes.'],
+    ['Toca una categoría', 'En Resumen o en Gráfico, ves todos sus movimientos.'], ['«Es mi dinero»', 'En Cuentas, en el menú de Gastos. Apágalo en una cuenta que no es tuya: lo que pases a ella cuenta como gasto, y lo que te llegue, como ingreso.'],
+    ['Ordena categorías y cuentas con las tres rayitas', 'Ese orden es el que ves al apuntar un gasto.']]],
 ];
 function openTrucos() {
   openSheet({ cls: 'full', render: () => `${head('Trucos')}${TRUCOS.map(([g, l]) => `<div class="set-h">${g}</div>${l.map(([t, s]) => `<div class="truco"><b>${t}</b><div class="small">${s}</div></div>`).join('')}`).join('')}` });
@@ -3196,10 +3220,10 @@ function openGuia(apartado = null) { // apartado: el principio del título al qu
 function openPerfil() {
   let nombre = db.perfil.nombre || '';
   openSheet({
-    render: () => `${head('Perfil')}<div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(nombre)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>
+    render: () => `${head('Tu nombre')}<div class="field"><label>Nombre</label><input data-input="nombre" value="${esc(nombre)}" placeholder="Tu nombre" maxlength="30" autocomplete="given-name"></div>
       <p class="small">Lo uso para saludarte en Inicio. Se guarda con tus datos y lo ven todos tus dispositivos.</p>
       <div class="form-foot"><button class="btn navy" data-act="save">Guardar</button></div>`,
-    actions: { nombre: t => nombre = t.value, save: (t, s) => { db.perfil.nombre = nombre.trim().slice(0, 30); save(); s.close(); render(); sheets.forEach(x => x.live && x.refreshLive()); toast('Guardado'); } },
+    actions: { nombre: t => nombre = t.value, save: (t, s) => { db.perfil.nombre = nombre.trim().slice(0, 30); save(); s.close(); render(); sheets.forEach(x => x.live && x.refreshLive()); toast('Nombre guardado'); } },
   });
 }
 

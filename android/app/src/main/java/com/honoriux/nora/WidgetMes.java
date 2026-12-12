@@ -167,7 +167,7 @@ public class WidgetMes extends AppWidgetProvider {
             }
             v.setPendingIntentTemplate(R.id.lista, WidgetDatos.plantilla(ctx, 5));
             RemoteViewsCompat.setRemoteAdapter(ctx, v, widgetId, R.id.lista, items.build());
-            v.setTextViewText(R.id.vacio, desplazado == 0 ? "Nada más este mes" : "Nada este mes");
+            v.setTextViewText(R.id.vacio, desplazado == 0 ? "Nada más este mes." : "Nada este mes.");
             v.setTextColor(R.id.vacio, c.muted);
             v.setViewVisibility(R.id.vacio, l.isEmpty() ? View.VISIBLE : View.GONE);
             v.setViewVisibility(R.id.lista, l.isEmpty() ? View.GONE : View.VISIBLE);

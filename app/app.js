@@ -5,7 +5,7 @@
 
 // Versión de la app ('panel-1.0.3'; se ve sin «panel-»). Sube en cada publicación, sea de la web o de Android, y es la misma en todas.
 // Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas. El versionName de Android se lee de sw.js.
-const APP_VERSION = 'panel-1.0.3';
+const APP_VERSION = 'panel-1.0.4';
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
 const NATIVO = !!window.Capacitor?.isNativePlatform?.();
@@ -2453,7 +2453,7 @@ async function shaGit(texto) { // sha de git de un fichero (blob): así se sabe 
 }
 async function revisarAcciones() {
   try {
-    const pub = await Promise.all(ACCIONES.map(async ruta => { const x = await fetch(urlAccion(ruta), { cache: 'no-store' }); if (!x.ok) throw new Error('No se han podido descargar los avisos de Nora. Comprueba la conexión.'); return x.text(); }));
+    const pub = await Promise.all(ACCIONES.map(async ruta => { const x = await fetch(urlAccion(ruta), { cache: 'no-store' }); if (!x.ok) throw new Error('No se han podido descargar los avisos de Nora. Comprueba la conexión.'); const txt = await x.text(); if (!txt.trim()) throw new Error('Los avisos de Nora han llegado vacíos. Prueba más tarde.'); return txt; })); // vacíos no se instalan: dejarían el repositorio sin avisos
     const repo = {};
     for (const d of ['scripts', '.github/workflows']) {
       const x = await gh(`/contents/${d}`);

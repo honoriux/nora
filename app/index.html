@@ -25,5 +25,18 @@
   <input type="file" id="filepick" hidden>
   <script src="savey.js"></script>
   <script src="app.js"></script>
+  <!-- Si app.js o savey.js no han llegado (el servidor los ha mandado vacíos), se borra la copia guardada de la app y se vuelve
+       a pedir, hasta 3 veces; si no, un mensaje en vez de una pantalla en blanco. Los datos no se tocan. -->
+  <script>
+    (function () {
+      var bien = typeof APP_VERSION === 'string' && typeof Savey === 'object', k = 'panel.recarga', n = 0;
+      try { n = +sessionStorage.getItem(k) || 0; if (bien) sessionStorage.removeItem(k); else sessionStorage.setItem(k, n + 1); } catch (e) { n = 3; }
+      if (bien) return;
+      var otra = function () { var f = function () { location.reload(); }; if (window.caches && navigator.onLine) caches.keys().then(function (l) { return Promise.all(l.map(function (c) { return caches.delete(c); })); }).then(f, f); else f(); };
+      if (n < 3) return setTimeout(otra, 800 * (n + 1));
+      document.getElementById('view').innerHTML = '<p style="text-align:center;margin:40vh 24px 16px">Nora no se ha podido cargar. Tus datos siguen aquí.</p><button class="btn navy" style="display:block;margin:0 auto">Volver a intentarlo</button>';
+      document.querySelector('#view button').onclick = otra;
+    })();
+  </script>
 </body>
 </html>

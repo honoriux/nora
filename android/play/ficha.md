@@ -91,7 +91,7 @@ Haz una copia del `.jks` fuera del PC (por ejemplo, en tu Drive).
 
 ## Compilar una versión para Play
 
-1. En `android/app/build.gradle`, sube `versionCode` en 1 (cada subida necesita uno nuevo) y pon `versionName` (lo que ve la gente).
+1. En `android/app/build.gradle`, sube `versionCode` en 1 (cada subida necesita uno nuevo). El nombre de la versión, lo que ve la gente, sale solo de `CACHE` en `app/sw.js`.
 2. `npx cap sync android` y, en `android/`, `gradlew.bat bundleRelease` (con `JAVA_HOME` en el Java de Android Studio).
 3. Sube `android/app/build/outputs/bundle/release/app-release.aab`.
 

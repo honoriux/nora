@@ -3,10 +3,9 @@
    Hermana de SaveyCustom: misma estructura, mismas piezas (hojas, toast, tema, seguimiento de cambios).
    Los datos viven en el dispositivo (localStorage); la sincronización con GitHub llega en la fase 3. */
 
-// Versión de la app = fecha de publicación + nº de publicación de ese día ('panel-AAAA-MM-DD.N').
-// Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas en cada publicación.
-const APP_VERSION = 'panel-2026-12-12.1';
-// '2026-11-19.2' -> '19/11/2026 · 2' (las versiones antiguas, 'v7', se muestran tal cual)
+// Versión de la app ('panel-1.0.3'; se ve sin «panel-»). Sube en cada publicación, sea de la web o de Android, y es la misma en todas.
+// Tiene que coincidir siempre con CACHE de sw.js: se cambian las dos juntas. El versionName de Android se lee de sw.js.
+const APP_VERSION = 'panel-1.0.3';
 /* NATIVO = Nora dentro de la app de Android (Capacitor, carpeta android/). En la web y el iPhone es siempre false y nada de lo
    que depende de él cambia: todo lo de Android va detrás de esta comprobación. */
 const NATIVO = !!window.Capacitor?.isNativePlatform?.();
@@ -27,7 +26,7 @@ function tecladoAndroid() {
   return innerHeight < a - 150;
 }
 if (NATIVO) addEventListener('resize', () => document.documentElement.classList.toggle('teclado-abierto', tecladoAndroid()));
-const fmtVersion = v => { const m = String(v).replace('panel-', '').match(/^(\d{4}-\d{2}-\d{2})\.(\d+)$/); return m ? `${fmtDia(m[1])} · ${m[2]}` : String(v).replace('panel-', ''); };
+const fmtVersion = v => String(v).replace('panel-', '');
 const KEY = 'panel.db.v1';
 const $ = (s, r = document) => r.querySelector(s);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -65,6 +64,7 @@ function load() {
   normalize();
   takeSnap();
   if (actualizarNoLab()) save(); // año nuevo o datos de una versión anterior
+  ponerAlDia();
 }
 function normalize() {
   const d = defaultDB();
@@ -296,7 +296,8 @@ function render() {
 /* ---------------- Tareas (incluidas las periódicas: renovaciones, caducidades…) ----------------
    Una caducidad es una tarea con fecha, aviso y repetición. Todo vive en db.tareas:
    - repite: null o { cada: N, unidad: 'dias' | 'semanas' | 'meses' | 'años' } (necesita fecha)
-   - avisoDias: días de antelación con que aparece en Inicio (null = solo cuando llega su semana)
+   - avisoDias: días de antelación con que aparece en Inicio y en los avisos (null = solo la semana que toca; en Inicio, además, siempre 7 días antes)
+   - sola: si pasa su día sin marcarla, cambia sola a la próxima fecha (avanzarSolas) en vez de quedarse vencida
    - icono: emoji opcional, elegido del catálogo ICONOS_TAREA o escrito a mano
    - tipo: antiguo icono por categoría (vehículo, documento…); se sigue mostrando si no hay icono. 'cumple' = viene de Google Calendar */
 const TIPOS = {
@@ -336,8 +337,8 @@ const AMBITOS = { personal: 'Personal', trabajo: 'Trabajo' };
 const ambitosOn = () => !!db.perfil?.ambitos;
 const filtros = () => ambitosOn() ? [['todas', 'Todas'], ['personal', 'Personal'], ['trabajo', 'Trabajo'], ['repite', 'Periódicas']] : [['todas', 'Todas'], ['repite', 'Periódicas']];
 const tarea = id => db.tareas.find(t => t.id === id);
-// Domingo de esta semana (la semana empieza en lunes)
-const finSemana = () => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return dayKey(d); };
+// Domingo de esta semana (la semana empieza en lunes); con 1, el de la semana que viene
+const finSemana = (mas = 0) => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7 + 7 * mas); return dayKey(d); };
 // Por fecha; dentro del mismo día (o sin fecha), el orden puesto a mano (mantener pulsado y arrastrar) y luego la creación
 const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9) || (a.creada || '').localeCompare(b.creada || '');
 // Los cumpleaños (de Google Calendar) van en Periódicas, en su sección; en «Todas» solo cuando ya están dentro de su aviso, y nunca en Personal
@@ -348,22 +349,60 @@ const textoRepite = r => !r ? '' : r.cada === 1 ? CADA_UNO[r.unidad] : `Cada ${r
 // Ya dentro de su ventana de aviso (o vencida)
 const enAviso = t => t.estado !== 'hecha' && !!t.fecha && t.avisoDias != null && diasHasta(t.fecha) <= t.avisoDias;
 
-// Siguiente fecha de una repetición. En meses y años, si el día no existe (31, 29 de febrero) se usa el último del mes.
-function sumarRepeticion(fecha, r) {
-  const [y, m, d] = fecha.split('-').map(Number), n = Math.max(1, r.cada | 0);
+/* Repeticiones. Solo existe la tarea vigente; las siguientes se calculan (previstas) para verlas en el calendario y los
+   widgets. La misma cuenta está en acciones/scripts/avisos-logica.mjs y en widgets/nora-widget.js: cambiarla en las tres. */
+// La k-ésima fecha después de «fecha». En meses y años, si el día no existe (31, 29 de febrero) se usa el último del mes;
+// r.dia guarda entonces el día de verdad, para que el mes siguiente vuelva al suyo.
+function sumarRepeticion(fecha, r, k = 1) {
+  const [y, m, d] = fecha.split('-').map(Number), n = Math.max(1, r.cada | 0) * k;
   if (r.unidad === 'dias' || r.unidad === 'semanas') return dayKey(new Date(y, m - 1, d + n * (r.unidad === 'semanas' ? 7 : 1)));
   const meses = (m - 1) + (r.unidad === 'meses' ? n : n * 12), ny = y + Math.floor(meses / 12), nm = meses % 12;
-  return dayKey(new Date(ny, nm, Math.min(d, new Date(ny, nm + 1, 0).getDate())));
+  return dayKey(new Date(ny, nm, Math.min(r.dia || d, new Date(ny, nm + 1, 0).getDate())));
 }
+// La siguiente vez de una tarea que se repite: la primera fecha posterior a la suya que no haya pasado
+function siguienteVez(t) {
+  let k = 1, fecha = sumarRepeticion(t.fecha, t.repite);
+  while (fecha < hoy() && k < 20000) fecha = sumarRepeticion(t.fecha, t.repite, ++k);
+  const dia = t.repite.dia || +t.fecha.slice(8), porMes = t.repite.unidad === 'meses' || t.repite.unidad === 'años';
+  return { fecha, repite: porMes && +fecha.slice(8) !== dia ? { ...t.repite, dia } : t.repite };
+}
+// ¿Le toca también el día f (de hoy en adelante) a una tarea que se repite? Sin contar su propia fecha
+function repiteEn(t, f) {
+  if (!t.repite || !t.fecha || t.estado === 'hecha' || f <= t.fecha || f < hoy()) return false;
+  const n = Math.max(1, t.repite.cada | 0), u = t.repite.unidad;
+  if (u === 'dias' || u === 'semanas') return Math.round((parseDia(f) - parseDia(t.fecha)) / 864e5) % (u === 'semanas' ? n * 7 : n) === 0;
+  const [y, m, d] = t.fecha.split('-').map(Number), [y2, m2, d2] = f.split('-').map(Number), dif = (y2 - y) * 12 + m2 - m;
+  return dif > 0 && dif % (u === 'meses' ? n : n * 12) === 0 && d2 === Math.min(t.repite.dia || d, new Date(y2, m2, 0).getDate());
+}
+// Cada pocos días: en la lista del widget del mes solo sale la vigente, o la llenaría (los puntos del mes sí salen)
+const muySeguida = t => t.repite?.unidad === 'dias' && t.repite.cada < 7;
+const textoProxima = f => f === hoy() ? 'hoy' : f < hoy() ? `vencida el ${fmtDia(f)}` : `el ${fmtDia(f)}`;
+const previstas = f => db.tareas.filter(t => repiteEn(t, f)).sort((a, b) => a.titulo.localeCompare(b.titulo));
+/* «Pasar sola a la siguiente» (t.sola): si pasa su día sin marcarla, cambia a la próxima fecha en vez de quedarse vencida
+   (una clase, frente a una renovación). Es la misma tarea con otra fecha. No cuenta como un cambio hecho a mano: «u» sube
+   solo 1, así que si en otro dispositivo se marcó como hecha o se cambió, gana aquello. Si ya hay otra pendiente de la
+   misma serie (se desmarcó una pasada), esta queda como hecha. Devuelve si ha cambiado algo; guarda quien la llama. */
+function avanzarSolas() {
+  let cambios = false;
+  for (const t of db.tareas) {
+    if (!t.sola || !t.repite || !t.fecha || t.estado === 'hecha' || t.fecha >= hoy()) continue;
+    const serie = t.id.split('_')[0];
+    if (db.tareas.some(x => x !== t && x.estado !== 'hecha' && x.id.split('_')[0] === serie)) t.estado = 'hecha';
+    else Object.assign(t, siguienteVez(t));
+    t.u = (t.u || 0) + 1; cambios = true;
+  }
+  return cambios;
+}
+// Al abrir, al volver a Nora y al guardar una tarea con la fecha ya pasada
+function ponerAlDia() { if (avanzarSolas()) { saveRaw(); scheduleSync(); reprogramarAvisos(); } }
 // Marca una tarea como hecha; si se repite, crea la siguiente (la primera fecha que no haya pasado).
 // Id determinista (como los recurrentes de Savey): si dos dispositivos la completan a la vez, no se duplica.
 function completar(t) {
   t.estado = 'hecha';
   if (!t.repite || !t.fecha) return null;
-  let fecha = sumarRepeticion(t.fecha, t.repite);
-  for (let g = 0; fecha < hoy() && g < 1000; g++) fecha = sumarRepeticion(fecha, t.repite);
+  const { fecha, repite } = siguienteVez(t);
   const id = `${t.id.split('_')[0]}_${fecha}`;
-  if (!tarea(id) && !db.deleted[id]) db.tareas.push({ ...t, id, fecha, estado: 'pendiente', creada: hoy(), u: undefined });
+  if (!tarea(id) && !db.deleted[id]) db.tareas.push({ ...t, id, fecha, repite, estado: 'pendiente', creada: hoy(), u: undefined });
   return fecha;
 }
 function toggleTarea(t) {
@@ -398,8 +437,11 @@ function gruposTareas(list, sinFechaArriba = false, ordenable = false) {
   // Se pueden reordenar las sin fecha y las que comparten día (si hay más de una)
   const n = {}; for (const t of list) n[t.fecha || 'sin'] = (n[t.fecha || 'sin'] || 0) + 1;
   const ord = t => ordenable && n[t.fecha || 'sin'] > 1 ? t.fecha || 'sin' : null;
+  // Los grupos van solo por fecha (no por el aviso de cada una): dos del mismo día están siempre en el mismo grupo.
+  // En Inicio lo posterior al domingo es solo lo que ya está dentro de su aviso: «Se acerca»
+  const ps = finSemana(1);
   const g = [...(sinFechaArriba ? [['Sin fecha', t => !t.fecha]] : []), ['Vencidas', t => t.fecha && t.fecha < h], ['Hoy', t => t.fecha === h], ['Esta semana', t => t.fecha && t.fecha > h && t.fecha <= fs],
-    ['Se acerca', t => t.fecha && t.fecha > fs && enAviso(t)], ['Más adelante', t => t.fecha && t.fecha > fs && !enAviso(t)], ...(sinFechaArriba ? [] : [['Sin fecha', t => !t.fecha]])];
+    ...(sinFechaArriba ? [['La semana que viene', t => t.fecha && t.fecha > fs && t.fecha <= ps], ['Más adelante', t => t.fecha && t.fecha > ps]] : [['Se acerca', t => t.fecha && t.fecha > fs], ['Sin fecha', t => !t.fecha]])];
   return g.map(([titulo, f]) => { const l = list.filter(f); return l.length ? `<div class="grp">${titulo}</div>${l.map(t => tareaRow(t, ord(t))).join('')}` : ''; }).join('');
 }
 function viewTareas() {
@@ -419,9 +461,10 @@ function viewTareas() {
 // Configuración → Gastos → «Gastos en Inicio» (db.perfil.gastosInicio, se sincroniza; si falta, sí)
 const gastosEnInicio = () => db.perfil?.gastosInicio !== false;
 function viewHome() {
-  // Tareas vencidas, de hoy o de esta semana (hasta el domingo), las que ya están dentro de su aviso
-  // y los que no tienen fecha, que hay que tener en mente. El resto aparecerá cuando le llegue el momento.
-  const fs = finSemana(), lista = pendientes().filter(t => !t.fecha || t.fecha <= fs || enAviso(t));
+  // Tareas vencidas, las de los próximos 7 días (y siempre las de esta semana), las que ya están dentro de su aviso
+  // y las que no tienen fecha, que hay que tener en mente. Los cumpleaños, los de esta semana o dentro de su aviso.
+  // El resto aparecerá cuando le llegue el momento. La misma regla, en WidgetTareas.java (Android).
+  const fs = finSemana(), lista = pendientes().filter(t => !t.fecha || t.fecha <= fs || enAviso(t) || (!esCumple(t) && diasHasta(t.fecha) <= 7));
   const avisos = lista.filter(enAviso).length;
   const pend = `<h2 class="sec">Tareas${avisos ? ` <span class="tag red" style="vertical-align:middle">${plural(avisos, 'con aviso', 'con aviso')}</span>` : ''}</h2>
     ${lista.length ? gruposTareas(lista) : `<div class="empty-state" style="padding:18px 10px">${pendientes().length ? 'No tienes tareas para estos días.' : 'No tienes tareas pendientes.'}<br>Pulsa <b>+</b> para añadir una tarea.</div>`}`;
@@ -438,7 +481,7 @@ function viewHome() {
   // Notas con «Mostrar en Inicio» (menú de la nota): icono, título y las dos líneas siguientes
   const nIni = notasOrden().filter(n => n.inicio && n.texto.trim());
   const notas = nIni.length ? `<h2 class="sec">Notas</h2>${nIni.map(notaInicioRow).join('')}` : '';
-  return `${saludoInicio(lista)}${instalarBanner()}${backupBanner()}${avisosBanner()}${pend}${listas}${notas}${gasto}`;
+  return `${saludoInicio(lista)}${actualizarBanner()}${instalarBanner()}${backupBanner()}${avisosBanner()}${pend}${listas}${notas}${gasto}`;
 }
 
 // Aviso con que empieza una tarea nueva al ponerle fecha (mientras no se elija otro): según lo que falte, para no
@@ -467,7 +510,8 @@ function openTareaForm(existing, preset = {}) {
       <div class="frow"><span>Fecha</span><span class="v ${f.fecha ? '' : 'ph'}">${f.fecha ? `${fmtDia(f.fecha)} <span class="muted">· ${textoDias(diasHasta(f.fecha))}</span>` : 'Sin fecha ›'}</span><input type="date" data-valor="${f.fecha || ''}" data-on="fecha"></div>
       ${f.fecha ? `<button class="link" data-act="sinFecha">Quitar fecha</button>
         <div class="frow"><span>Se repite</span><span class="v">${f.repite ? textoRepite(f.repite) : 'No'} ›</span><select class="overlay" data-on="unidad">${opt('', 'No se repite', f.repite?.unidad)}${Object.entries(UNIDADES).map(([k, [, pl]]) => opt(k, 'Cada X ' + pl, f.repite?.unidad)).join('')}</select></div>
-        ${f.repite ? `<div class="field"><label>Cada cuántos ${UNIDADES[f.repite.unidad][1]}</label><input data-input="cada" inputmode="numeric" value="${esc(cadaTxt)}"></div>` : ''}
+        ${f.repite ? `<div class="field"><label>Cada ${f.repite.unidad === 'semanas' ? 'cuántas' : 'cuántos'} ${UNIDADES[f.repite.unidad][1]}</label><input data-input="cada" inputmode="numeric" value="${esc(cadaTxt)}"></div>` : ''}
+        ${f.repite && f.tipo !== 'cumple' ? `<button class="set-row" data-act="sola"><span class="t">Pasar sola a la siguiente<div class="small">${f.sola ? 'Si no la marcas ese día, cambia a la próxima fecha' : 'Si no la marcas ese día, se queda como vencida'}</div></span><span class="switch ${f.sola ? 'on' : ''}"></span></button>` : ''}
         <button class="set-row" data-act="cumple"><span class="t">🎂 Es un cumpleaños</span><span class="switch ${f.tipo === 'cumple' ? 'on' : ''}"></span></button>
         <div class="frow"><span>Avisar</span><span class="v" data-aviso-v>${avisoX ? textoAvisoX() : f.avisoDias == null ? 'Solo la semana que toca' : diasAntes(f.avisoDias)} ›</span><select class="overlay" data-on="aviso">${opt('', 'Solo la semana que toca', avisoX ? 'x' : f.avisoDias)}${AVISOS.map(n => opt(n, diasAntes(n), avisoX ? 'x' : f.avisoDias)).join('')}${opt('x', 'X días antes', avisoX ? 'x' : f.avisoDias)}</select></div>
         ${avisoX ? `<div class="field"><label>Cuántos días antes</label><input data-input="avisoTxt" inputmode="numeric" value="${esc(avisoTxt)}"></div>` : ''}`
@@ -495,6 +539,7 @@ function openTareaForm(existing, preset = {}) {
       },
       sinFecha: (t, s) => { f.fecha = null; f.repite = null; f.avisoDias = null; s.refresh(); },
       unidad: (t, s) => { f.repite = t.value ? { cada: parseInt(cadaTxt, 10) || 1, unidad: t.value } : null; s.refresh(); },
+      sola: (t, s) => { f.sola = !f.sola; s.refresh(); },
       aviso: (t, s) => {
         avisoElegido = true; avisoX = t.value === 'x';
         if (!avisoX) f.avisoDias = t.value === '' ? null : +t.value;
@@ -521,8 +566,9 @@ function openTareaForm(existing, preset = {}) {
         let repite = null;
         if (f.fecha && f.repite) {
           const cada = parseInt(cadaTxt, 10);
-          if (!(cada >= 1 && cada <= 99)) return toast('Escribe cada cuántos ' + UNIDADES[f.repite.unidad][1]);
+          if (!(cada >= 1 && cada <= 99)) return toast(`Escribe cada ${f.repite.unidad === 'semanas' ? 'cuántas' : 'cuántos'} ${UNIDADES[f.repite.unidad][1]}`);
           repite = { cada, unidad: f.repite.unidad };
+          if (f.repite.dia && f.fecha === existing?.fecha) repite.dia = f.repite.dia; // el 31 de una que ahora cae en 30 o 28
         }
         if (f.fecha && avisoX) {
           const n = parseInt(avisoTxt, 10);
@@ -530,10 +576,11 @@ function openTareaForm(existing, preset = {}) {
           f.avisoDias = n;
         }
         const d = { titulo: f.titulo.trim(), ambito: f.ambito, fecha: f.fecha || null, prioridad: f.prioridad || 'media', notas: f.notas.trim(), repite, avisoDias: f.fecha ? f.avisoDias : null,
-          icono: f.icono || null, tipo: f.tipo === 'cumple' ? 'cumple' : null }; // el «tipo» antiguo queda en su icono
+          icono: f.icono || null, tipo: f.tipo === 'cumple' ? 'cumple' : null, // el «tipo» antiguo queda en su icono
+          sola: !!(repite && f.sola && f.tipo !== 'cumple') };
         if (isEdit) Object.assign(existing, d);
         else db.tareas.push({ id: uid(), ...d, estado: 'pendiente', creada: hoy() });
-        save(); s.close(); render(); toast(isEdit ? 'Tarea guardada' : 'Tarea creada');
+        save(); ponerAlDia(); s.close(); render(); toast(isEdit ? 'Tarea guardada' : 'Tarea creada');
       },
       toggle: (t, s) => { s.close(); toggleTarea(existing); },
       del: (t, s) => {
@@ -903,9 +950,9 @@ const TIPOS_AUS = {
 const esFestivo = a => a.tipo === 'festivo';
 // Fechas de los festivos fijados por la empresa (para no contarlas como laborables en otras peticiones)
 const fechasFestivos = () => { const s = new Set(); for (const a of db.trabajo.ausencias) if (esFestivo(a)) for (let d = parseDia(a.desde); dayKey(d) <= a.hasta; d.setDate(d.getDate() + 1)) s.add(dayKey(d)); return s; };
-const ESTADOS = { por_pedir: 'Por pedir', pedido: 'Pedido', aprobado: 'Aprobado', disfrutado: 'Disfrutado' };
+const ESTADOS = { por_pedir: 'Planificado', pedido: 'Pedido', aprobado: 'Aprobado', disfrutado: 'Disfrutado' };
 // Lo que se elige: «Disfrutado» no, porque un aprobado ya pasado se muestra solo como disfrutado (estadoReal)
-const ESTADOS_ELEGIR = { por_pedir: 'Por pedir', pedido: 'Pedido', aprobado: 'Aprobado' };
+const ESTADOS_ELEGIR = { por_pedir: 'Planificado', pedido: 'Pedido', aprobado: 'Aprobado' };
 const descuenta = a => a.tipo === 'vacaciones' || a.tipo === 'asuntos_propios';
 const añoDe = a => (!esFestivo(a) && a['año']) || +a.desde.slice(0, 4); // un festivo es del año en que cae
 const aus = id => db.trabajo.ausencias.find(a => a.id === id);
@@ -1442,7 +1489,7 @@ function infoDia(f) {
   if (!conTurnos && (nl || (!finde && pedidos.some(esFestivo)))) cls = 'nac';
   else if (finde && !conTurnos) cls = 'fin';
   else if (pedidos.length) { const p = pedidos.find(a => a.tipo !== 'otro') || pedidos[0]; cls = p.tipo === 'otro' ? 'aotro' : CLASE_ESTADO[estadoReal(p)] || 'ok'; medio = !!p.medio; }
-  return { f, d, finde, nl, pedidos, tareas, cls: cls + (medio ? ' medio' : ''), medio };
+  return { f, d, finde, nl, pedidos, tareas, previstas: previstas(f), cls: cls + (medio ? ' medio' : ''), medio };
 }
 // En la vista mensual, los huecos de la primera y la última semana se rellenan con los días del mes anterior
 // y del siguiente, en tono apagado (como el calendario de Windows). En la anual se dejan en blanco.
@@ -1452,7 +1499,7 @@ function gridMes(y, m, mini = false) {
   const celda = (d, otro) => {
     const info = infoDia(dayKey(d));
     const tu = cal().turnos ? turnoDe(info.f) : null; // franja abajo del color de su área
-    return `<${mini ? 'div' : 'button'} class="d ${info.cls} ${info.f === h ? 'hoy' : ''} ${otro ? 'otro' : ''} ${!mini && info.tareas.length ? 'conTareas' : ''}" ${tu ? `style="box-shadow:inset 0 ${mini ? -2 : -4}px 0 ${tu.color}"` : ''} ${mini ? '' : `data-act="dia" data-f="${info.f}"`}>${d.getDate()}</${mini ? 'div' : 'button'}>`;
+    return `<${mini ? 'div' : 'button'} class="d ${info.cls} ${info.f === h ? 'hoy' : ''} ${otro ? 'otro' : ''} ${!mini && (info.tareas.length || info.previstas.length) ? 'conTareas' : ''}" ${tu ? `style="box-shadow:inset 0 ${mini ? -2 : -4}px 0 ${tu.color}"` : ''} ${mini ? '' : `data-act="dia" data-f="${info.f}"`}>${d.getDate()}</${mini ? 'div' : 'button'}>`;
   };
   let cells = ['L', 'M', 'X', 'J', 'V', 'S', 'D'].map(x => `<div class="h">${x}</div>`).join('');
   for (let i = pad; i > 0; i--) cells += mini ? '<div></div>' : celda(new Date(y, m, 1 - i), true);
@@ -1473,7 +1520,7 @@ function viewMes() {
     const info = infoDia(dayKey(new Date(y, m, i))), c = info.cls.split(' ')[0], v = info.medio ? .5 : 1;
     if (c === 'ok') ok += v; else if (c === 'pend') pend += v; else if (c === 'plan') plan += v;
   }
-  const resumen = [ok && plural(ok, 'día libre', 'días libres'), pend && `${num(pend)} sin aprobar`, plan && plural(plan, 'planificado', 'planificados')].filter(Boolean).join(' · ');
+  const resumen = [ok && plural(ok, 'día libre', 'días libres'), pend && plural(pend, 'pedido', 'pedidos'), plan && plural(plan, 'planificado', 'planificados')].filter(Boolean).join(' · ');
   return `<div class="calnav"><button class="iconbtn" data-act="calPrev" aria-label="Mes anterior">${I.left}</button>
       <button class="serif" data-act="calHoy" style="font-size:21px">${mesNombre(m)} <span style="color:var(--accent)">${y}</span></button>
       <button class="iconbtn" data-act="calNext" aria-label="Mes siguiente">${I.right}</button></div>
@@ -1504,9 +1551,11 @@ function openDia(f) {
     render: () => {
       const tareas = db.tareas.filter(t => t.estado !== 'hecha' && t.fecha === f).sort(porTarea);
       const tu = cal().turnos ? turnoDe(f) : null;
+      // Las que se repiten y también tocan ese día: aún no existen, así que no se marcan; al tocarlas se abre la vigente
+      const prev = previstas(f).map(t => `<button class="row" data-act="editTarea" data-id="${t.id}"><div class="main"><div class="name">${iconoTarea(t) ? `<span class="tico">${esc(iconoTarea(t))}</span>` : ''}${esc(t.titulo)}</div><div class="sub">🔁 ${textoRepite(t.repite)} · la próxima, ${textoProxima(t.fecha)}</div></div><span class="chev">›</span></button>`).join('');
       return `${head(longDate(info.d), fmtDia(f))}${tu ? `<div class="row"><i class="d sw" style="background:${tu.color}"></i><div class="main"><div class="name">${esc(tu.nombre)}</div><div class="sub">${horasTurno(tu)}</div></div><button class="tag" data-act="cambiarTurno">Cambiar</button><button class="tag" data-act="quitarTurno">Quitar</button></div>`
         : cal().turnos ? `<button class="set-row" data-act="ponerTurno"><span class="ic">${IC.turnos}</span><span class="t">Poner turno</span>›</button>` : ''}${lineas.join('')}
-      ${tareas.length ? `<h2 class="sec" style="margin-top:14px">Tareas</h2>${tareas.map(t => tareaRow(t)).join('')}` : ''}
+      ${tareas.length || prev ? `<h2 class="sec" style="margin-top:14px">Tareas</h2>${tareas.map(t => tareaRow(t)).join('')}${prev}` : ''}
       <div class="form-foot">${puedePedir ? '<button class="btn ghost" style="flex:1 1 0;padding:15px 8px" data-act="pedir">Pedir este día</button>' : ''}<button class="btn navy" style="flex:1 1 0;padding:15px 8px" data-act="nuevaTarea">Añadir tarea</button></div>`;
     },
     actions: {
@@ -1637,9 +1686,19 @@ function pickList(title, items, current, onPick) {
 // Versión publicada en la web (null mientras se comprueba, '' si no se puede). "?fresh" hace que el service worker no la sirva de caché.
 let nuevaVersion = null;
 const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.honoriux.nora';
+/* Android: aviso en Inicio cuando hay una versión nueva en Google Play (en la web y el iPhone, Nora se actualiza sola). Se
+   pregunta al abrir y al volver a Nora, como mucho una vez por hora; el aviso se queda hasta que se actualiza. */
+let hayEnPlay = false, miradoPlay = 0;
+function mirarPlay() {
+  if (!NATIVO || Date.now() - miradoPlay < 36e5) return;
+  miradoPlay = Date.now();
+  const antes = hayEnPlay;
+  comprobarVersion().then(() => { if (hayEnPlay !== antes) render(); });
+}
+const actualizarBanner = () => hayEnPlay ? `<a class="banner nueva" href="${PLAY_URL}" target="_blank" rel="noopener">${IC.importar}<span>Hay una versión nueva de Nora. <b>Toca para actualizarla.</b></span></a>` : '';
 async function comprobarVersion() {
   // Android: se pregunta a Google Play ('play' = hay una más nueva; '' = no se sabe, por ejemplo en las versiones de prueba)
-  if (NATIVO) { try { nuevaVersion = (await Nativo.NoraPlay.hayActualizacion()).hay ? 'play' : APP_VERSION; } catch (e) { nuevaVersion = ''; } return; }
+  if (NATIVO) { try { hayEnPlay = (await Nativo.NoraPlay.hayActualizacion()).hay; nuevaVersion = hayEnPlay ? 'play' : APP_VERSION; } catch (e) { nuevaVersion = ''; } return; }
   try {
     navigator.serviceWorker?.getRegistration().then(r => r?.update()).catch(() => { }); // que descargue ya la nueva si la hay
     const txt = await (await fetch('sw.js?fresh=1', { cache: 'no-store' })).text();
@@ -1795,6 +1854,7 @@ function openAvisos() {
     render: () => `${head('Aviso diario')}
       <p class="small">${NATIVO ? 'Cada día, a la hora que elijas, te aviso con una notificación de lo que toca. Si no hay nada, no te molesto.' : 'Cada día, a la hora que elijas, te llega un aviso con lo que toca: como notificación y, si lo configuras, también por WhatsApp.'}</p>
       ${NATIVO ? `<button class="set-row" data-act="notifNativo"><span class="ic">${IC.notif}</span><span class="t">Notificaciones<div class="small">${permisoNotif === 'denied' ? '<span class="red">Bloqueadas: dales permiso en Ajustes del móvil → Aplicaciones → Nora → Notificaciones</span>' : avisosNativos() ? 'Activadas en este móvil' : 'Desactivadas'}</div></span><span class="switch ${avisosNativos() && permisoNotif === 'granted' ? 'on' : ''}"></span></button>
+        ${avisosNativos() && permisoNotif === 'granted' ? `<button class="set-row" data-act="sonidoNativo"><span class="t">Con sonido<div class="small">${avisosConSonido() ? 'Suena al llegar' : 'Llega sin sonido ni vibración'}</div></span><span class="switch ${avisosConSonido() ? 'on' : ''}"></span></button>` : ''}
         ${avisosNativos() && permisoNotif === 'granted' ? '<button class="set-row" data-act="probarNativo"><span class="t">Ver cómo se ve<div class="small">Te llega ahora el aviso de hoy</div></span>›</button>' : ''}` : estado()}
       <div class="frow"><span>Hora</span><span class="v">${horaTxt(f.hora)} ›</span><select class="overlay" data-on="hora">${Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${h === f.hora ? 'selected' : ''}>${horaTxt(h)}</option>`).join('')}</select></div>
       <p class="small">${NATIVO ? 'Puede llegar con unos minutos de margen.' : 'GitHub suele lanzarlo con unos minutos de retraso. Si un intento falla, lo repite cada hora ese mismo día.'}</p>
@@ -1812,6 +1872,12 @@ function openAvisos() {
         try { if (avisosNativos() && permisoNotif === 'granted') { await desactivarAvisosNativos(); toast('Avisos desactivados'); } else { await activarAvisosNativos(); toast('Avisos activados'); } }
         catch (e) { alert(e.message || String(e)); }
         s.refresh(); render(); sheets.forEach(x => x.live && x.refreshLive());
+      },
+      sonidoNativo: async (t, s) => {
+        const on = !avisosConSonido();
+        localStorage.setItem(AVISOS_SONIDO_KEY, on ? 'si' : 'no');
+        s.refresh(); await programarAvisos(); // los ya programados llevan el canal de antes
+        toast(on ? 'Avisos con sonido' : 'Avisos sin sonido');
       },
       probarNativo: () => probarAvisoNativo().catch(e => alert(e.message || String(e))),
       modo: (t, s) => { f.modo = t.dataset.m; s.refresh(); },
@@ -2341,7 +2407,7 @@ function openMonthlyBackups() {
 function applyRemote(newDb) {
   const changed = canon(newDb) !== canon(db);
   if (newDb.gastos) Savey.aplicar(newDb.gastos);
-  db = { ...newDb, settings: db.settings }; normalize(); conGastos(); saveRaw();
+  db = { ...newDb, settings: db.settings }; normalize(); avanzarSolas(); conGastos(); saveRaw();
   if (actualizarNoLab()) save();
   if (changed) reprogramarAvisos(); // lo que llega de otro dispositivo también cambia los avisos de este
   return changed;
@@ -2632,6 +2698,11 @@ function openCopiasDrive() {
 // var (no const/let): save() y render() pueden llamar a esto al arrancar, antes de llegar a estas líneas
 var AVISOS_NATIVO_KEY = 'panel.avisos.nativo', DIAS_AVISOS = 30;
 function avisosNativos() { try { return NATIVO && localStorage.getItem(AVISOS_NATIVO_KEY) === 'si'; } catch (e) { return false; } }
+// Con o sin sonido, en este móvil (sin valor: con sonido). Android fija el sonido de un canal al crearlo y la app ya no
+// puede cambiarlo: por eso son dos canales, «avisos» y «avisos-silencio» (importancia baja: ni suena, ni vibra, ni salta).
+var AVISOS_SONIDO_KEY = 'panel.avisos.sonido';
+function avisosConSonido() { try { return localStorage.getItem(AVISOS_SONIDO_KEY) !== 'no'; } catch (e) { return true; } }
+function canalAvisos() { return avisosConSonido() ? 'avisos' : 'avisos-silencio'; }
 function avisaYa() { return !!sync?.token || avisosNativos(); } // ¿puede Nora avisar? (para los textos: «te aviso» o «lo verás en Inicio»)
 var permisoNotif = null, logicaAvisos = null, programarTimer = null;
 async function leerPermisoNotif() {
@@ -2659,7 +2730,7 @@ async function programarAvisos() {
       if (at <= ahora) continue; // el de hoy, si ya pasó la hora, no se manda tarde
       const n = logicaAvisos.notificacion(datos, dayKey(at));
       // isExactNotification: false, o el plugin abre la pantalla de «Alarmas y recordatorios» para pedir la hora exacta
-      if (n) lista.push({ id: 100 + i, title: n.title, body: n.body, largeBody: n.body, channelId: 'avisos', isExactNotification: false, schedule: { at, allowWhileIdle: true } });
+      if (n) lista.push({ id: 100 + i, title: n.title, body: n.body, largeBody: n.body, channelId: canalAvisos(), isExactNotification: false, schedule: { at, allowWhileIdle: true } });
     }
     if (lista.length) await LN.schedule({ notifications: lista });
   } catch (e) { console.warn('No se han podido programar los avisos', e); }
@@ -2670,7 +2741,9 @@ function reprogramarAvisos() { if (!NATIVO) return; clearTimeout(programarTimer)
 /* Widgets de Android (WidgetTareas y WidgetMes, en android/…/nora/). Nora les deja lo que necesitan ya calculado
    (NoraWidgetPlugin lo guarda en el móvil) y ellos solo lo pintan, así las reglas están solo aquí:
    - tareas: las pendientes, en el orden de Nora; el widget decide cada día cuáles salen, con las reglas de Inicio
-     (sin fecha, hasta el domingo o ya dentro de su aviso; los cumpleaños, solo dentro de su aviso).
+     (sin fecha, los próximos 7 días o ya dentro de su aviso; los cumpleaños, solo dentro de su aviso).
+     Las que se repiten llevan sus próximas veces (r, en días desde «desde»), si pasan solas a la siguiente (s: pasado su
+     día, el widget usa la próxima aunque Nora no se haya abierto) y si son muy seguidas (d: no van en la lista del mes).
    - dias: el color de cada día (como infoDia) de 12 meses atrás a 24 adelante, si tiene tareas y el color de su turno.
    - col: los colores de la paleta en claro y en oscuro; tema: el de Nora (auto = el del móvil). */
 function coloresWidget() {
@@ -2687,11 +2760,14 @@ function publicarWidgets() {
   try {
     // De 12 meses atrás a 24 adelante: hasta donde llegan las flechas del widget del mes (WidgetMes.MIN / MAX)
     const h = new Date(), desde = new Date(h.getFullYear(), h.getMonth() - 12, 1), hasta = new Date(h.getFullYear(), h.getMonth() + 25, 0), dias = {};
-    for (let d = new Date(desde); d <= hasta; d.setDate(d.getDate() + 1)) {
-      const info = infoDia(dayKey(d)), tu = cal().turnos ? turnoDe(info.f) : null;
-      if (info.cls || info.tareas.length || tu) dias[info.f] = [info.cls, info.tareas.length ? 1 : 0, tu?.color || ''];
+    const reps = {}; // las próximas veces de cada tarea que se repite, en días desde «desde»
+    for (let d = new Date(desde), i = 0; d <= hasta; d.setDate(d.getDate() + 1), i++) {
+      const info = infoDia(dayKey(d)), tu = cal().turnos ? turnoDe(info.f) : null, con = info.tareas.length || info.previstas.length;
+      if (info.cls || con || tu) dias[info.f] = [info.cls, con ? 1 : 0, tu?.color || ''];
+      for (const t of info.previstas) (reps[t.id] ||= []).push(i);
     }
-    const tareas = pendientes().map(t => ({ id: t.id, t: t.titulo, i: iconoTarea(t), f: t.fecha || null, h: t.hora || null, a: t.avisoDias ?? null, c: esCumple(t) ? 1 : 0 }));
+    const tareas = pendientes().map(t => ({ id: t.id, t: t.titulo, i: iconoTarea(t), f: t.fecha || null, h: t.hora || null, a: t.avisoDias ?? null, c: esCumple(t) ? 1 : 0,
+      ...(reps[t.id] ? { r: reps[t.id], s: t.sola ? 1 : 0, d: muySeguida(t) ? 1 : 0 } : {}) }));
     // Para el widget «Apuntar gasto»: lo gastado este mes (solo lo enseña mientras sea este mes)
     const g = Savey.resumenMes(), gastos = { mes: hoy().slice(0, 7), nombre: g.mes, gastado: g.gastado };
     const datos = { v: 1, tema: db.settings.theme || 'auto', col: coloresWidget(), desde: dayKey(desde), hasta: dayKey(hasta), dias, tareas, gastos };
@@ -2703,10 +2779,11 @@ async function probarAvisoNativo() {
   logicaAvisos = logicaAvisos || await import('./acciones/scripts/avisos-logica.mjs');
   const n = logicaAvisos.notificacion(syncPayload(db), hoy(), { prueba: true });
   // Sin «schedule»: sale al momento. isExactNotification: false también aquí, o el plugin abre antes «Alarmas y recordatorios»
-  await Nativo.LocalNotifications.schedule({ notifications: [{ id: 99, title: n.title, body: n.body, largeBody: n.body, channelId: 'avisos', isExactNotification: false }] });
+  await Nativo.LocalNotifications.schedule({ notifications: [{ id: 99, title: n.title, body: n.body, largeBody: n.body, channelId: canalAvisos(), isExactNotification: false }] });
 }
 if (NATIVO) {
   Nativo.LocalNotifications?.createChannel({ id: 'avisos', name: 'Aviso diario', description: 'Lo que toca cada día, a la hora que elijas', importance: 4 }).catch(() => { });
+  Nativo.LocalNotifications?.createChannel({ id: 'avisos-silencio', name: 'Aviso diario sin sonido', description: 'Lo mismo, sin sonido ni vibración', importance: 2 }).catch(() => { });
   setTimeout(() => { programarAvisos(); publicarWidgets(); }, 1000);
 }
 
@@ -3242,6 +3319,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) { ocultaDesde = Date.now(); if (syncTimer) syncNow(); Savey.alOcultar(); return; } // sube lo pendiente antes de que iOS congele la app
   if (ocultaDesde && Date.now() - ocultaDesde > REINICIO_MIN * 60e3 && !sheets.length) reiniciarUi(); // mucho rato fuera: como recién abierta
   ocultaDesde = 0;
+  ponerAlDia(); // las que pasan solas a la siguiente, si ha cambiado el día
   render(); // al volver a la app, recalcula los días restantes
   reprogramarAvisos(); // Android: los avisos de los próximos días, desde hoy
   syncNow();
@@ -3301,9 +3379,11 @@ function recargarSiSePuede() {
   location.reload();
 }
 function buscarVersionNueva() {
+  mirarPlay();
   if (recargarPendiente) return recargarSiSePuede();
   navigator.serviceWorker?.getRegistration().then(reg => reg?.update()).catch(() => { });
 }
+setTimeout(mirarPlay, 1500);
 // En Android no hace falta service worker (los ficheros ya van dentro de la app): si quedara uno, serviría una versión vieja
 if (NATIVO && navigator.serviceWorker?.controller) navigator.serviceWorker.getRegistrations().then(rs => Promise.all(rs.map(r => r.unregister()))).then(() => location.reload()).catch(() => { });
 if ('serviceWorker' in navigator && location.protocol !== 'file:' && !NATIVO) { // en Android, Nora va dentro de la app y se actualiza desde Google Play

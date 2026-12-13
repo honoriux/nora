@@ -318,7 +318,7 @@ function viewHome() {
       <div><div class="lbl red">Gastos</div><div class="val">${money(s.exp)}</div></div>
       <div><div class="lbl muted">Balance</div><div class="val">${money(s.bal, { sign: true })}</div></div>
     </div>
-    <h2 class="sec">Movimientos</h2>
+    <h2 class="sec">Resumen</h2>
     ${groups.length ? groups.map(g => `<button class="row" data-act="catDetail" data-cat="${g.id}">
         ${ico(g.cat)}<div class="main"><div class="name">${esc(g.cat?.name || '¿?')}${counts && g.n > 1 ? ` (${g.n})` : ''}</div></div>
         <div class="amt ${g.type === 'income' ? 'green' : ''}">${money(g.total)}</div></button>`).join('')

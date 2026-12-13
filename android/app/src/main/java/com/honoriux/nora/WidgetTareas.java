@@ -70,9 +70,9 @@ public class WidgetTareas extends AppWidgetProvider {
             for (int i = 0; i < tareas.length(); i++) {
                 JSONObject t = tareas.optJSONObject(i);
                 if (t == null) continue;
-                LocalDate f = WidgetDatos.fecha(t.optString("f", null));
+                LocalDate f = WidgetDatos.fechaDe(d, t);
                 boolean enAviso = f != null && !t.isNull("a") && WidgetDatos.dias(f) <= t.optInt("a");
-                boolean sale = t.optInt("c") == 1 ? enAviso : f == null || !f.isAfter(finSemana) || enAviso;
+                boolean sale = t.optInt("c") == 1 ? enAviso : f == null || !f.isAfter(finSemana) || enAviso || WidgetDatos.dias(f) <= 7;
                 if (!sale) continue;
                 int g = f == null ? 4 : f.isBefore(hoy) ? 0 : f.equals(hoy) ? 1 : !f.isAfter(finSemana) ? 2 : 3;
                 grupos.get(g).add(t);
@@ -91,7 +91,7 @@ public class WidgetTareas extends AppWidgetProvider {
                     String icono = t.optString("i", "");
                     r.setTextViewText(R.id.texto, (icono.isEmpty() || "null".equals(icono) ? "" : icono + " ") + t.optString("t", ""));
                     r.setTextColor(R.id.texto, c.text);
-                    LocalDate f = WidgetDatos.fecha(t.optString("f", null));
+                    LocalDate f = WidgetDatos.fechaDe(d, t);
                     String hora = t.isNull("h") ? "" : t.optString("h", "");
                     String cuando = f == null ? "" : g == 1 && !hora.isEmpty() ? hora
                         : g >= 2 && WidgetDatos.dias(f) > 1 ? diaCorto(f) : WidgetDatos.textoDias(WidgetDatos.dias(f));

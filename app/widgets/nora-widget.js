@@ -48,6 +48,37 @@ const TIPOS = { vehiculo: '🚗', documento: '🪪', seguro: '🛡️', impuesto
 const icono = t => t.icono || TIPOS[t.tipo] || '';
 const enAviso = t => !!t.fecha && t.avisoDias != null && diasHasta(t.fecha) <= t.avisoDias;
 const porTarea = (a, b) => (a.fecha || '9999').localeCompare(b.fecha || '9999') || (a.orden ?? 1e9) - (b.orden ?? 1e9);
+// Repeticiones, como en la app (sumarRepeticion, siguienteVez y repiteEn en app.js)
+function sumarRepeticion(fecha, r, k = 1) {
+  const [y, m, d] = fecha.split('-').map(Number), n = Math.max(1, r.cada | 0) * k;
+  if (r.unidad === 'dias' || r.unidad === 'semanas') return dayKey(new Date(y, m - 1, d + n * (r.unidad === 'semanas' ? 7 : 1)));
+  const meses = (m - 1) + (r.unidad === 'meses' ? n : n * 12), ny = y + Math.floor(meses / 12), nm = meses % 12;
+  return dayKey(new Date(ny, nm, Math.min(r.dia || d, new Date(ny, nm + 1, 0).getDate())));
+}
+// Las que «pasan solas a la siguiente» (sola), con su próxima fecha aunque Nora no se haya abierto desde entonces
+function alDia(datos) {
+  for (const t of datos.tareas) {
+    if (!t.sola || !t.repite || !t.fecha || t.estado === 'hecha' || t.fecha >= hoy()) continue;
+    let k = 1, f = sumarRepeticion(t.fecha, t.repite);
+    while (f < hoy() && k < 20000) f = sumarRepeticion(t.fecha, t.repite, ++k);
+    t.fecha = f;
+  }
+  return datos;
+}
+// ¿Le toca también el día f (de hoy en adelante)? Sin contar su propia fecha. Estas veces solo se ven en el calendario
+function repiteEn(t, f) {
+  if (!t.repite || !t.fecha || t.estado === 'hecha' || f <= t.fecha || f < hoy()) return false;
+  const n = Math.max(1, t.repite.cada | 0), u = t.repite.unidad;
+  if (u === 'dias' || u === 'semanas') return Math.round((parseDia(f) - parseDia(t.fecha)) / 864e5) % (u === 'semanas' ? n * 7 : n) === 0;
+  const [y, m, d] = t.fecha.split('-').map(Number), [y2, m2, d2] = f.split('-').map(Number), dif = (y2 - y) * 12 + m2 - m;
+  return dif > 0 && dif % (u === 'meses' ? n : n * 12) === 0 && d2 === Math.min(t.repite.dia || d, new Date(y2, m2, 0).getDate());
+}
+// Para las listas del mes: [{ t, f }]. De las que se repiten cada pocos días solo sale la vigente, o las llenarían
+function previstas(datos, y, m) {
+  const ts = (datos.tareas || []).filter(t => t.repite && !(t.repite.unidad === 'dias' && t.repite.cada < 7)), out = [];
+  for (let i = 1, n = new Date(y, m + 1, 0).getDate(); i <= n; i++) { const f = dayKey(new Date(y, m, i)); for (const t of ts) if (repiteEn(t, f)) out.push({ t, f }); }
+  return out;
+}
 // En el widget, por fecha: vencidas, hoy, esta semana, lo que viene en los próximos DIAS_PROXIMAS días (o ya dentro de su
 // aviso; lo que queda muy lejos, como una renovación dentro de dos años, no sale) y al final las sin fecha.
 // Los cumpleaños solo cuando ya están dentro de su aviso.
@@ -96,7 +127,7 @@ function infoDia(datos, f) {
   else if (!finde && !conTurnos && aus.some(a => a.tipo === 'festivo')) cls = 'nac';
   else if (finde && !conTurnos) cls = 'fin';
   else if (aus.length) { const p = aus.find(a => a.tipo !== 'otro') || aus[0]; cls = p.tipo === 'otro' ? 'aotro' : CLASE[estadoReal(p)] || 'ok'; }
-  const tareas = (datos.tareas || []).filter(t => t.estado !== 'hecha' && t.fecha === f).length;
+  const tareas = (datos.tareas || []).filter(t => t.estado !== 'hecha' && (t.fecha === f || repiteEn(t, f))).length;
   return { cls, medio: !!aus[0]?.medio && cls !== 'nac', tareas };
 }
 
@@ -127,9 +158,9 @@ async function cargarDatos(cfg) {
     const datos = JSON.parse(txt);
     if (!Array.isArray(datos.tareas)) throw new Error('No es el datos.json de Nora');
     fm.writeString(cache, txt);
-    return { datos, viejo: false };
+    return { datos: alDia(datos), viejo: false };
   } catch (e) {
-    if (fm.fileExists(cache)) return { datos: JSON.parse(fm.readString(cache)), viejo: true, error: e.message };
+    if (fm.fileExists(cache)) return { datos: alDia(JSON.parse(fm.readString(cache))), viejo: true, error: e.message };
     return { datos: null, error: e.message };
   }
 }
@@ -266,6 +297,7 @@ function proximos(datos, y, m) {
   const h = hoy(), ini = dayKey(new Date(y, m, 1)), fin = dayKey(new Date(y, m + 1, 0)), desde = h > ini ? h : ini, out = [];
   // El punto lleva el color del día (pedido, aprobado, festivo…); en un día normal o fin de semana, el de Nora
   for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= desde && t.fecha <= fin) { const k = claseTarea(datos, t.fecha); out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL_DIA()[k] || COL.accent, k }); }
+  for (const { t, f } of previstas(datos, y, m)) { const k = claseTarea(datos, f); out.push({ f, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL_DIA()[k] || COL.accent, k }); }
   // Las vencidas, aunque sean de otro mes: primero y en rojo fuerte
   for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha < h) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, c: COL.vencida, k: 'vencida', venc: true });
   return out.sort((a, b) => a.f.localeCompare(b.f));
@@ -366,9 +398,10 @@ function proximosTodo(datos, y, m) {
   for (const a of datos.trabajo?.ausencias || []) {
     const hasta = a.hasta || a.desde;
     if (hasta < ini || a.desde > fin) continue;
-    out.push({ f: a.desde < ini ? ini : a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Ausencia'), k: a.tipo === 'festivo' ? 'nac' : CLASE[estadoReal(a)] || 'ok' });
+    out.push({ f: a.desde < ini ? ini : a.desde, t: a.tipo === 'festivo' ? (a.nombre || 'Festivo') : (a.nombre || { vacaciones: 'Vacaciones', asuntos_propios: 'Libre disposición' }[a.tipo] || 'Otro'), k: a.tipo === 'festivo' ? 'nac' : CLASE[estadoReal(a)] || 'ok' });
   }
   for (const t of datos.tareas || []) if (t.estado !== 'hecha' && t.fecha && t.fecha >= ini && t.fecha <= fin) out.push({ f: t.fecha, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, k: t.fecha < hoy() ? 'vencida' : claseTarea(datos, t.fecha) });
+  for (const { t, f } of previstas(datos, y, m)) out.push({ f, t: `${icono(t) ? icono(t) + ' ' : ''}${t.titulo}`, k: claseTarea(datos, f) });
   return out.sort((a, b) => a.f.localeCompare(b.f));
 }
 

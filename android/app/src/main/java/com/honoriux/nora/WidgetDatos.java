@@ -10,11 +10,14 @@ import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Lo común de los widgets: los datos que deja Nora (NoraWidgetPlugin), los colores según el tema, abrir Nora en su sitio
@@ -96,6 +99,27 @@ final class WidgetDatos {
 
     static LocalDate fecha(String s) {
         try { return s == null || s.isEmpty() || "null".equals(s) ? null : LocalDate.parse(s); } catch (Exception e) { return null; }
+    }
+
+    /** Las próximas veces de una tarea que se repite («r», en días desde «desde»), de hoy en adelante. */
+    static List<LocalDate> proximasVeces(JSONObject d, JSONObject t) {
+        List<LocalDate> out = new ArrayList<>();
+        JSONArray r = t.optJSONArray("r");
+        LocalDate desde = fecha(d.optString("desde", null)), hoy = LocalDate.now();
+        if (r == null || desde == null) return out;
+        for (int i = 0; i < r.length(); i++) {
+            LocalDate f = desde.plusDays(r.optInt(i));
+            if (!f.isBefore(hoy)) out.add(f);
+        }
+        return out;
+    }
+
+    /** La fecha de una tarea; si pasa sola a la siguiente («s») y su día ya pasó, la próxima, aunque Nora no se haya abierto. */
+    static LocalDate fechaDe(JSONObject d, JSONObject t) {
+        LocalDate f = fecha(t.optString("f", null));
+        if (f == null || t.optInt("s") != 1 || !f.isBefore(LocalDate.now())) return f;
+        List<LocalDate> l = proximasVeces(d, t);
+        return l.isEmpty() ? f : l.get(0);
     }
 
     static long dias(LocalDate f) { return ChronoUnit.DAYS.between(LocalDate.now(), f); }

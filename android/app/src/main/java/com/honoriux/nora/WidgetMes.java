@@ -35,7 +35,7 @@ import java.util.List;
 /**
  * Widget del mes: como Calendario → Mes de Nora (festivos, fines de semana, días pedidos según su estado, medio día,
  * punto en los días con tareas, franja del color del turno y hoy marcado) y, según el tamaño, como el del iPhone:
- * pequeño, solo el mes; mediano (más ancho que alto), el mes y a la derecha lo que toca; grande, el mes y debajo.
+ * pequeño, solo el mes; mediano (más ancho que alto), el mes y a la derecha lo que toca; grande, el mes y debajo (más sitio para la lista cuantas más tareas haya, reparto()).
  * Las flechas ‹ › cambian de mes (de 12 atrás a 24 adelante, lo que deja Nora) y tocar el nombre vuelve al actual;
  * a medianoche vuelve solo. Tocar un día abre su hoja en Nora; tocar una tarea de la lista, la tarea sobre ese mes.
  * La rejilla se dibuja como imagen (42 casillas con colores y bordes no caben bien como vistas) y encima lleva una
@@ -114,7 +114,11 @@ public class WidgetMes extends AppWidgetProvider {
         int wDp = Math.max(110, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 250));
         int hDp = Math.max(110, o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 170));
         boolean peq = wDp < 250, med = !peq && hDp < wDp * .75f;
-        RemoteViews v = new RemoteViews(ctx.getPackageName(), peq ? R.layout.widget_mes_p : med ? R.layout.widget_mes_m : R.layout.widget_mes_g);
+        List<Proximo> l = peq ? null : proximos(d, info, hoy, mes, c);
+        LocalDate primero = mes.minusDays(mes.getDayOfWeek().getValue() - 1);
+        int semanas = (int) Math.ceil((mes.getDayOfWeek().getValue() - 1 + mes.lengthOfMonth()) / 7.0);
+        int rep = peq || med ? 0 : reparto(hDp - 54, l.size(), semanas, ctx.getResources().getConfiguration().fontScale);
+        RemoteViews v = new RemoteViews(ctx.getPackageName(), peq ? R.layout.widget_mes_p : med ? R.layout.widget_mes_m : GRANDES[rep]);
         v.setInt(R.id.fondo, "setColorFilter", c.card);
 
         // Cabecera: «Diciembre 2026» (en el pequeño, solo el mes, en el color de la app; si no cabe, la letra se encoge) y las flechas
@@ -133,10 +137,8 @@ public class WidgetMes extends AppWidgetProvider {
 
         // La rejilla, del tamaño aproximado que tendrá (se ajusta con fitXY), y una casilla tocable por día
         float gw = peq ? wDp - 20 : med ? (wDp - 30) * .53f : wDp - 24;
-        float gh = peq ? hDp - 50 : med ? hDp - 20 : (hDp - 54) * .75f;
+        float gh = peq ? hDp - 50 : med ? hDp - 20 : (hDp - 54) * REPARTO[rep];
         float dp = Math.min(ctx.getResources().getDisplayMetrics().density, 2.75f);
-        LocalDate primero = mes.minusDays(mes.getDayOfWeek().getValue() - 1);
-        int semanas = (int) Math.ceil((mes.getDayOfWeek().getValue() - 1 + mes.lengthOfMonth()) / 7.0);
         Bitmap bmp = Bitmap.createBitmap(Math.max(50, Math.round(gw * dp)), Math.max(50, Math.round(gh * dp)), Bitmap.Config.ARGB_8888);
         rejilla(new Canvas(bmp), bmp.getWidth(), bmp.getHeight(), dp, mes, primero, semanas, hoy, info, c);
         v.setImageViewBitmap(R.id.rejilla, bmp);
@@ -151,7 +153,6 @@ public class WidgetMes extends AppWidgetProvider {
 
         // Lo que toca: en el mes actual, las vencidas primero y lo que queda del mes; en otro, las de ese mes
         if (!peq) {
-            List<Proximo> l = proximos(d, info, hoy, mes, c);
             RemoteViewsCompat.RemoteCollectionItems.Builder items = new RemoteViewsCompat.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1);
             long n = 0;
             for (Proximo x : l) {
@@ -173,6 +174,21 @@ public class WidgetMes extends AppWidgetProvider {
             v.setViewVisibility(R.id.lista, l.isEmpty() ? View.GONE : View.VISIBLE);
         }
         m.updateAppWidget(widgetId, v);
+    }
+
+    // El grande, según las tareas que haya: la parte del alto que se lleva el mes (el resto, la lista) y su diseño
+    private static final float[] REPARTO = { .75f, .65f, .55f, .45f };
+    private static final int[] GRANDES = { R.layout.widget_mes_g, R.layout.widget_mes_g2, R.layout.widget_mes_g3, R.layout.widget_mes_g4 };
+
+    /**
+     * El mes se queda con todo lo que puede (hasta 3/4) mientras quepan las tareas; si no caben, va cediendo sitio a la
+     * lista sin que cada semana baje de 26 dp, para que los días se sigan leyendo y tocando. Lo que no quepa, deslizando.
+     */
+    private static int reparto(float alto, int tareas, int semanas, float letra) {
+        float lista = tareas * 26 * Math.max(1, letra);
+        int i = 0;
+        while (i < REPARTO.length - 1 && alto * (1 - REPARTO[i]) < lista && alto * REPARTO[i + 1] / (semanas + .5f) >= 26) i++;
+        return i;
     }
 
     private static void añadir(SpannableStringBuilder sb, String s, int color) {
@@ -218,21 +234,27 @@ public class WidgetMes extends AppWidgetProvider {
         boolean actual = mes.equals(hoy.withDayOfMonth(1));
         for (int i = 0; i < ts.length(); i++) {
             JSONObject t = ts.optJSONObject(i);
-            LocalDate f = t != null ? WidgetDatos.fecha(t.optString("f", null)) : null;
-            if (f == null) continue;
-            boolean venc = f.isBefore(hoy), deEste = f.withDayOfMonth(1).equals(mes);
-            if (actual ? !(venc || deEste) : !deEste) continue;
-            Proximo x = new Proximo();
-            String ic = t.optString("i", "");
-            x.f = f; x.id = t.optString("id"); x.venc = venc;
-            x.t = (ic.isEmpty() || "null".equals(ic) ? "" : ic + " ") + t.optString("t", "");
-            if (venc) x.color = VENCIDA;
-            else {
-                JSONArray k = info != null ? info.optJSONArray(f.toString()) : null;
-                String cls = k != null ? k.optString(0, "").split(" ")[0] : "";
-                x.color = "nac".equals(cls) ? NAC : "ok".equals(cls) ? OK : "pend".equals(cls) ? PEND : "plan".equals(cls) ? PLAN : "aotro".equals(cls) ? OTRO : c.accent;
+            LocalDate suya = t != null ? WidgetDatos.fechaDe(d, t) : null;
+            if (suya == null) continue;
+            // La tarea y, si se repite, sus próximas veces (salvo las de cada pocos días, «d», que llenarían la lista)
+            List<LocalDate> fechas = new ArrayList<>();
+            fechas.add(suya);
+            if (t.optInt("d") != 1) for (LocalDate otra : WidgetDatos.proximasVeces(d, t)) if (otra.isAfter(suya)) fechas.add(otra);
+            for (LocalDate f : fechas) {
+                boolean venc = f.isBefore(hoy), deEste = f.withDayOfMonth(1).equals(mes);
+                if (actual ? !(venc || deEste) : !deEste) continue;
+                Proximo x = new Proximo();
+                String ic = t.optString("i", "");
+                x.f = f; x.id = t.optString("id"); x.venc = venc;
+                x.t = (ic.isEmpty() || "null".equals(ic) ? "" : ic + " ") + t.optString("t", "");
+                if (venc) x.color = VENCIDA;
+                else {
+                    JSONArray k = info != null ? info.optJSONArray(f.toString()) : null;
+                    String cls = k != null ? k.optString(0, "").split(" ")[0] : "";
+                    x.color = "nac".equals(cls) ? NAC : "ok".equals(cls) ? OK : "pend".equals(cls) ? PEND : "plan".equals(cls) ? PLAN : "aotro".equals(cls) ? OTRO : c.accent;
+                }
+                out.add(x);
             }
-            out.add(x);
         }
         out.sort(Comparator.comparing(x -> x.f));
         return out;

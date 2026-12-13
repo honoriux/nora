@@ -128,7 +128,7 @@ El token queda guardado dentro del atajo: si se lo pasas a alguien, que añada e
 ## 7. Google Calendar (avanzado)
 
 Cada hora, en la misma ejecución que los avisos, tu repositorio de datos puede sincronizar con tu Google Calendar. Hace falta una cuenta de servicio de Google Cloud, así que es para quien se maneje con eso.
-- **Nora → Google:** los días libres (con su estado: «(pedido)», «(por pedir)»), los turnos y las tareas pendientes con fecha aparecen en un calendario propio llamado **Nora**. Lo pasado no sale. Solo títulos y fechas, nunca notas. Ese calendario lo lleva Nora: lo que cambies o crees allí a mano se sobrescribe o se borra. También salen las fiestas nacionales, el 24 y 31 de diciembre y los festivos que añadas en el Calendario.
+- **Nora → Google:** los días libres (con su estado: «(pedido)», «(planificado)»), los turnos y las tareas pendientes con fecha aparecen en un calendario propio llamado **Nora**. Lo pasado no sale. Solo títulos y fechas, nunca notas. Ese calendario lo lleva Nora: lo que cambies o crees allí a mano se sobrescribe o se borra. También salen las fiestas nacionales, el 24 y 31 de diciembre y los festivos que añadas en el Calendario.
 - **Cumpleaños:** los eventos que se repiten **cada año** de un calendario aparte de cumpleaños pasan a Nora como tareas periódicas 🎂; y los que marques en Nora como «🎂 Es un cumpleaños» se crean allí. Si cambias el nombre o el día en Google, se actualiza; si lo quitas de un lado, se quita del otro.
 - **Tu calendario principal → Nora** (opcional): los eventos con el **color por defecto** (los que crea Gmail y los que apuntas sin cambiar el color) pasan a Nora como tareas 📅 con su hora y aviso 7 días antes. Si no quieres uno en Nora, **cámbiale el color** en Google y se quita. No entran los que se repiten, los rechazados ni «Fuera de la oficina». Si la borras en Nora, no vuelve.
 
@@ -160,9 +160,9 @@ Si Google no te deja crear la clave en el paso 3 (aviso de una «política de la
 
 Las pestañas, de izquierda a derecha: Tareas, Notas, Inicio, Gastos y Calendario. Al abrir la app, Inicio. La primera vez, una presentación lo enseña todo (se puede volver a ver en **Configuración → Ayuda**, junto con unos cuantos trucos).
 
-- **Inicio**: un saludo con lo más urgente, las tareas vencidas, las de hoy o de esta semana, las que ya han entrado en su aviso y las que no tienen fecha; las listas marcadas para Inicio que tienen algo apuntado, y lo gastado este mes.
+- **Inicio**: un saludo con lo más urgente, las tareas vencidas, las de hoy y los próximos 7 días, las que ya han entrado en su aviso y las que no tienen fecha; las listas marcadas para Inicio que tienen algo apuntado, y lo gastado este mes.
 - **Tareas**: todas juntas, también las periódicas como renovaciones y caducidades. Cada una puede tener fecha, icono y notas, y si tiene fecha:
-  - **Se repite** cada N días, semanas, meses o años: al marcarla como hecha se crea sola la siguiente. Sirve para la ITV, el DNI o los seguros, y también para recibos.
+  - **Se repite** cada N días, semanas, meses o años: al marcarla como hecha se crea sola la siguiente. En el calendario se ven todas las veces que toca. Con **Pasar sola a la siguiente**, si no la marcas ese día cambia a la próxima fecha en vez de quedarse como vencida.
   - **Avisar** el mismo día o con N días de antelación: desde entonces aparece en Inicio y en el aviso diario. Al ponerle fecha, el aviso se ajusta solo a lo que falta (mañana → 1 día antes; más de una semana → 7).
   - **Es un cumpleaños**: cada año, con su icono, plegado al final de Periódicas hasta que se acerca.
   - Filtros: Todas y Periódicas (también deslizando). Las del mismo día se ordenan arrastrando las tres rayitas (como las notas, las listas, las cuentas y las categorías). Toca el círculo para completarla; las completadas quedan plegadas.
@@ -175,7 +175,7 @@ Las pestañas, de izquierda a derecha: Tareas, Notas, Inicio, Gastos y Calendari
 
 ## Actualizar la app (para quien la desarrolla)
 
-Si cambias algo en `app/`, cambia la versión en `CACHE` de `app/sw.js` y en `APP_VERSION` de `app/app.js` (las dos iguales) a `panel-AAAA-MM-DD.N`, con la fecha del día y el nº de publicación de ese día (`.1`, `.2`…), y sube los cambios. La app se actualiza sola la siguiente vez que se abre con conexión. Los datos no se tocan.
+Si cambias algo en `app/`, cambia la versión en `CACHE` de `app/sw.js` y en `APP_VERSION` de `app/app.js` (las dos iguales) al número siguiente (`panel-1.0.3`, `panel-1.0.4`…), y sube los cambios. La app se actualiza sola la siguiente vez que se abre con conexión. Los datos no se tocan.
 
 Las Actions de los avisos se cambian en `app/acciones/` (no en el repositorio de datos): Nora las instala desde ahí y actualiza sola las de cada uno.
 

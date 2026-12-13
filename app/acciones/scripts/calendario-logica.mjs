@@ -6,13 +6,15 @@
 //  - Google → Nora: los eventos de tu calendario principal con el color por defecto (los que crea Gmail, como las
 //    invitaciones a reuniones) pasan a tareas personales con su hora. Id "ge" + resumen del id del evento.
 
+import { fechaVigente } from './avisos-logica.mjs';
+
 const DIA = 864e5;
 const aUTC = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
 const deUTC = t => new Date(t).toISOString().slice(0, 10);
 export const masDias = (s, n) => deUTC(aUTC(s) + n * DIA);
 
-const TIPOS_AUS = { vacaciones: ['🏖️', 'Vacaciones'], asuntos_propios: ['🗓️', 'Libre disposición'], festivo: ['🎉', 'Festivo'], otro: ['📄', 'Ausencia'] };
-const ESTADO = { por_pedir: ' (por pedir)', pedido: ' (pedido)' };
+const TIPOS_AUS = { vacaciones: ['🏖️', 'Vacaciones'], asuntos_propios: ['🗓️', 'Libre disposición'], festivo: ['🎉', 'Festivo'], otro: ['📄', 'Otro'] };
+const ESTADO = { por_pedir: ' (planificado)', pedido: ' (pedido)' };
 const ICONO_TAREA = { vehiculo: '🚗', documento: '🪪', seguro: '🛡️', impuesto: '🧾', garantia: '📦', suscripcion: '📺', otro: '📄', cumple: '🎂' };
 export const esDeGoogle = id => /^gc[0-9a-f]+(_|$)/.test(id || '');
 export const esEvento = id => /^ge[0-9a-f]+$/.test(id || '');
@@ -35,7 +37,7 @@ export function eventosDeseados(datos, hoy) {
     if (t.estado === 'hecha' || !t.fecha || esDeGoogle(t.id) || esEvento(t.id) || t.tipo === 'cumple') continue; // los cumpleaños van a su calendario de Google; los eventos ya están en el principal
     out[t.id] = {
       summary: `${t.icono || ICONO_TAREA[t.tipo] || '☑️'} ${t.titulo}`, // icono = emoji elegido en la app; tipo = el antiguo
-      start: { date: t.fecha }, end: { date: masDias(t.fecha, 1) },
+      start: { date: fechaVigente(t, hoy) }, end: { date: masDias(fechaVigente(t, hoy), 1) }, // las que pasan solas a la siguiente, en la próxima
       transparency: 'transparent', description: 'Tarea · desde Nora',
     };
   }
